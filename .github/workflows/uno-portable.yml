@@ -1,7 +1,7 @@
 # FORK (feed-overlay): builds the native Uno host as a portable zip
 # on a real Windows runner.
 
-name: Build KikiVRCTan portable (fork)
+name: Build KikuVRCTan portable (fork)
 
 on:
   push:
@@ -96,14 +96,14 @@ jobs:
 
       - name: Create portable zip
         run: |
-          Compress-Archive -Path KikitanTranslator.Uno\publish\app\* -DestinationPath KikiVRCTan-portable.zip -Force
+          Compress-Archive -Path KikitanTranslator.Uno\publish\app\* -DestinationPath KikuVRCTan-portable.zip -Force
           Copy-Item KikitanTranslator.Uno\publish\app\version.txt -Destination version.txt
 
       - name: Upload portable zip
         uses: actions/upload-artifact@v4
         with:
-          name: KikiVRCTan-portable
-          path: KikiVRCTan-portable.zip
+          name: KikuVRCTan-portable
+          path: KikuVRCTan-portable.zip
           if-no-files-found: error
 
       - name: Publish to GitHub Release
@@ -114,24 +114,24 @@ jobs:
           gh release view $tag 2>$null
           if ($LASTEXITCODE -ne 0) {
             gh release create $tag --prerelease `
-              --title "KikiVRCTan (feed-overlay latest)" `
-              --notes "Latest automated build of the feed-overlay branch. Download KikiVRCTan-portable.zip, extract anywhere, run KikiVRCTan.exe."
+              --title "KikuVRCTan (feed-overlay latest)" `
+              --notes "Latest automated build of the feed-overlay branch. Download KikuVRCTan-portable.zip, extract anywhere, run KikuVRCTan.exe."
           }
-          $release = gh api "repos/MLG-SERBUR/KikiVRCTan/releases/tags/$tag" | ConvertFrom-Json
-          $uploadUrl = $release.upload_url -replace '\{\?name,label\}', '?name=KikiVRCTan-portable.zip'
+          $release = gh api "repos/MLG-SERBUR/KikuVRCTan/releases/tags/$tag" | ConvertFrom-Json
+          $uploadUrl = $release.upload_url -replace '\{\?name,label\}', '?name=KikuVRCTan-portable.zip'
           $uploaded = $false
           for ($attempt = 1; $attempt -le 4; $attempt++) {
-            $assets = gh api "repos/MLG-SERBUR/KikiVRCTan/releases/$($release.id)/assets" | ConvertFrom-Json
-            $previousAssets = @($assets | Where-Object { $_.name -eq "KikiVRCTan-portable.zip" })
+            $assets = gh api "repos/MLG-SERBUR/KikuVRCTan/releases/$($release.id)/assets" | ConvertFrom-Json
+            $previousAssets = @($assets | Where-Object { $_.name -eq "KikuVRCTan-portable.zip" })
             foreach ($asset in $previousAssets) {
-              $null = gh api --method DELETE "repos/MLG-SERBUR/KikiVRCTan/releases/assets/$($asset.id)"
+              $null = gh api --method DELETE "repos/MLG-SERBUR/KikuVRCTan/releases/assets/$($asset.id)"
               if ($LASTEXITCODE -ne 0) { throw "Could not remove incomplete portable zip asset $($asset.id)" }
             }
             curl.exe --fail-with-body --location --silent --show-error --request POST $uploadUrl `
               --header "Authorization: Bearer $env:GH_TOKEN" `
               --header "Accept: application/vnd.github+json" `
               --header "Content-Type: application/zip" `
-              --data-binary "@KikiVRCTan-portable.zip"
+              --data-binary "@KikuVRCTan-portable.zip"
             if ($LASTEXITCODE -eq 0) {
               $uploaded = $true
               break

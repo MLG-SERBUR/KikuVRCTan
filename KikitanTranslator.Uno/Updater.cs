@@ -1,6 +1,6 @@
 // FORK (feed-overlay): simple self-updater for the portable distribution.
 // Compares a version.txt on the feed-overlay-latest release against the local
-// one; on mismatch downloads KikiVRCTan-portable.zip, then applies it with a
+// one; on mismatch downloads KikuVRCTan-portable.zip, then applies it with a
 // batch script that copies the new files over after this process exits
 // (config.json is preserved). The user clicks "Restart to update" when ready.
 
@@ -12,9 +12,9 @@ namespace KikitanTranslator.Uno;
 
 public sealed class Updater
 {
-    private const string ReleaseBase = "https://github.com/MLG-SERBUR/KikiVRCTan/releases/download/feed-overlay-latest";
-    private const string ZipName = "KikiVRCTan-portable.zip";
-    private const string AppExe = "KikiVRCTan.exe";
+    private const string ReleaseBase = "https://github.com/MLG-SERBUR/KikuVRCTan/releases/download/feed-overlay-latest";
+    private const string ZipName = "KikuVRCTan-portable.zip";
+    private const string AppExe = "KikuVRCTan.exe";
 
     public event Action<string>? StatusChanged;
     public event Action? UpdateReady;
@@ -57,7 +57,7 @@ public sealed class Updater
         try
         {
             using var http = new HttpClient();
-            http.DefaultRequestHeaders.UserAgent.ParseAdd("KikiVRCTan-updater");
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("KikuVRCTan-updater");
 
             var local = LocalVersion();
             var remote = (await http.GetStringAsync($"{ReleaseBase}/version.txt")).Trim();
@@ -90,12 +90,12 @@ public sealed class Updater
         if (_downloadedZip == null || !File.Exists(_downloadedZip)) return;
 
         var appDir = AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar);
-        var stageDir = Path.Combine(Path.GetTempPath(), "KikiVRCTan-update");
+        var stageDir = Path.Combine(Path.GetTempPath(), "KikuVRCTan-update");
         if (Directory.Exists(stageDir)) Directory.Delete(stageDir, true);
         ZipFile.ExtractToDirectory(_downloadedZip, stageDir);
         DeleteStaleFiles(appDir, stageDir);
 
-        var bat = Path.Combine(Path.GetTempPath(), "KikiVRCTan-apply-update.bat");
+        var bat = Path.Combine(Path.GetTempPath(), "KikuVRCTan-apply-update.bat");
         File.WriteAllText(bat,
             "@echo off\r\n" +
             "timeout /t 3 /nobreak >nul\r\n" +
@@ -154,7 +154,7 @@ public sealed class Updater
         // used to ship beside the exe; installs updated before manifests
         // existed still carry the stale root copy.
         var staleRootOverlay = Path.Combine(appDir, "KikitanTranslator.Overlay.exe");
-        var newOverlay = Path.Combine(stageDir, "overlay", "KikiVRCTan.Overlay.exe");
+        var newOverlay = Path.Combine(stageDir, "overlay", "KikuVRCTan.Overlay.exe");
         if (File.Exists(newOverlay) && File.Exists(staleRootOverlay))
         {
             try { File.Delete(staleRootOverlay); }

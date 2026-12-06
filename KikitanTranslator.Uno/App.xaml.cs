@@ -61,7 +61,7 @@ public partial class App : Application
         MainWindow.SetWindowIcon();
         // FORK: title bar shows the short build SHA, like the WinForms host.
         var version = Updater.LocalVersion();
-        MainWindow.Title = version.Length >= 7 ? $"KikiVRCTan ({version[..7]})" : "KikiVRCTan";
+        MainWindow.Title = version.Length >= 7 ? $"KikuVRCTan ({version[..7]})" : "KikuVRCTan";
         // FORK: initial size, like the WinForms host (980x720).
         MainWindow.AppWindow?.Resize(new Windows.Graphics.SizeInt32(980, 720));
         // Ensure the current window is active

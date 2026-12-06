@@ -70,7 +70,7 @@ public sealed class FeedPipeStateDto
 
 public sealed class FeedPipeWriter : IDisposable
 {
-    private const string PipeName = "kikitan-feed";
+    private const string PipeName = "kiku-feed";
     private const int Capacity = 65536;
 
     private readonly MemoryMappedFile _mmf;

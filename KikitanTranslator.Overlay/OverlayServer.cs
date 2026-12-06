@@ -50,7 +50,7 @@ public class OverlayServer
         }
     }
 
-    // FORK (feed-overlay): polls the "kikitan-feed" pipe for the translation
+    // FORK (feed-overlay): polls the "kiku-feed" pipe for the translation
     // feed + overlay config, and routes rendered frames to both outputs.
     private async Task StartFeedReader()
     {

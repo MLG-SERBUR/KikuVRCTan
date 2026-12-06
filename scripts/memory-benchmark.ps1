@@ -30,7 +30,7 @@ $hosts = @(
     },
     [pscustomobject]@{
         Name = "Uno WinAppSDK"
-        Executable = Join-Path $BenchmarkRoot "uno-winappsdk\KikiVRCTan.exe"
+        Executable = Join-Path $BenchmarkRoot "uno-winappsdk\KikuVRCTan.exe"
     }
 )
 
@@ -57,7 +57,7 @@ foreach ($targetHost in $hosts) {
     }
 }
 
-$existingHosts = @(Get-Process -Name "KikiVRCTan", "KikitanTranslator" -ErrorAction SilentlyContinue)
+$existingHosts = @(Get-Process -Name "KikuVRCTan", "KikitanTranslator" -ErrorAction SilentlyContinue)
 $otherHosts = if ($ExistingProcessId -gt 0) {
     @($existingHosts | Where-Object { $_.Id -ne $ExistingProcessId })
 }
@@ -66,7 +66,7 @@ else {
 }
 if ($otherHosts.Count -gt 0) {
     $runningNames = ($otherHosts | ForEach-Object { "$($_.ProcessName) (PID $($_.Id))" }) -join ", "
-    throw "Close existing KikiVRCTan/WinForms host processes before testing: $runningNames"
+    throw "Close existing KikuVRCTan/WinForms host processes before testing: $runningNames"
 }
 
 $existingOverlays = @(Get-Process -Name "KikitanTranslator.Overlay" -ErrorAction SilentlyContinue)

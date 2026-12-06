@@ -36,7 +36,7 @@ public partial class Form1 : Form
         // exact color, so the renderer's semi-transparent background
         // came out opaque.)
         this.FormBorderStyle = FormBorderStyle.None;
-        this.Text = "KikiVRCTan Overlay";
+        this.Text = "KikuVRCTan Overlay";
         this.TopMost = true;
         this.ShowInTaskbar = true;
         this.Bounds = bounds;

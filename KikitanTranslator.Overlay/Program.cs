@@ -24,7 +24,7 @@ static class Program
     [STAThread]
     static void Main()
     {
-        if (Process.GetProcessesByName("KikiVRCTan.Overlay").Length > 1)
+        if (Process.GetProcessesByName("KikuVRCTan.Overlay").Length > 1)
         {
             Console.WriteLine("Another overlay is running!");
             
@@ -36,9 +36,9 @@ static class Program
             while (true)
                 // FORK (feed-overlay): also stay alive under the Uno host.
                 // (Was WinForms before the Uno migration; the host exe is
-                // KikiVRCTan.exe.)
+                // KikuVRCTan.exe.)
                 if (Process.GetProcessesByName("KikitanTranslator.Photino").Length == 0
-                    && Process.GetProcessesByName("KikiVRCTan").Length == 0)
+                    && Process.GetProcessesByName("KikuVRCTan").Length == 0)
                 {
                     Console.WriteLine("Kikitan is not running!");
                     

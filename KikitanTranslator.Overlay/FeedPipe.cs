@@ -90,7 +90,7 @@ public sealed class FeedPipeState
 
 public sealed class FeedPipeReader : IDisposable
 {
-    private const string PipeName = "kikitan-feed";
+    private const string PipeName = "kiku-feed";
 
     private MemoryMappedFile? _mmf;
     private MemoryMappedViewAccessor? _accessor;

@@ -6,10 +6,10 @@
          replacing the WinForms host. The Skia Desktop head was deleted
          outright (2026-11-26): the app is Windows-only (VRChat, OSC,
          net9.0-windows backend), so there is no cross-platform head to
-         keep. Exe name is KikiVRCTan.exe (renamed from
+         keep. Exe name is KikuVRCTan.exe (renamed from
          KikitanTranslator.exe; the updater restarts by that name). -->
     <OutputType>WinExe</OutputType>
-    <AssemblyName>KikiVRCTan</AssemblyName>
+    <AssemblyName>KikuVRCTan</AssemblyName>
     <RootNamespace>KikitanTranslator.Uno</RootNamespace>
     <Version>2.1.0</Version>
     <Nullable>enable</Nullable>
@@ -17,7 +17,7 @@
     <UnoSingleProject>true</UnoSingleProject>
 
     <!-- Display name -->
-    <ApplicationTitle>KikiVRCTan</ApplicationTitle>
+    <ApplicationTitle>KikuVRCTan</ApplicationTitle>
     <!-- App Identifier -->
     <ApplicationId>com.mlgserbur.kikitan</ApplicationId>
     <!-- Versions -->
@@ -26,7 +26,7 @@
     <!-- Package Publisher -->
     <ApplicationPublisher>MLG-SERBUR</ApplicationPublisher>
     <!-- Package Description -->
-    <Description>KikiVRCTan powered by Uno Platform.</Description>
+    <Description>KikuVRCTan powered by Uno Platform.</Description>
 
   </PropertyGroup>
 
@@ -67,7 +67,7 @@
   </ItemGroup>
 
   <!-- FORK (feed-overlay): build the overlay and stage it next to this exe,
-       since AppEngine launches KikiVRCTan.Overlay.exe from the app dir.
+       since AppEngine launches KikuVRCTan.Overlay.exe from the app dir.
        The overlay targets net9.0-windows, so its output path is hardcoded
        (this project's TFM is net10.0-windows10.0.19041 and would glob the wrong dir). -->
   <Target Name="BuildAndStageOverlay" AfterTargets="Build">

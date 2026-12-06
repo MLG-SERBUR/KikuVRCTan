@@ -41,7 +41,7 @@ heap, working set, private bytes) from the same benchmark work.
   `Recognizers/Gemini.cs` is a real 236-line Live implementation, and the
   Gemini API key box stays for it. Adds the translation feed as a plain
   `IOutput` (`Custom`) on both mic and desktop pipelines, and pushes feed
-  frames to the overlay through the `kikitan-feed` pipe. Own mic is always
+  frames to the overlay through the `kiku-feed` pipe. Own mic is always
   in the feed. The feed outputs also surface live (interim) transcription
   through `LiveFeedUpdated` — one provisional entry per side, cleared when
   its final lands; it never enters `TranslationFeed`, so the overlay never
@@ -51,7 +51,7 @@ heap, working set, private bytes) from the same benchmark work.
   and incoming speech are both in the feed now — the `feed_show_own`
   opt-in is gone.
 - `FeedPipeWriter.cs` — JSON over a named MMF (`kikitan-pipe` is upstream's
-  legacy single-message pipe; `kikitan-feed` is new and carries entries +
+  legacy single-message pipe; `kiku-feed` is new and carries entries +
   overlay config). The config carries `running` (the engine state): the
   overlay only shows while it is true. Stop pushes a false frame that
   hides everything, and while stopped a typed message or a settings
@@ -309,7 +309,7 @@ heap, working set, private bytes) from the same benchmark work.
 - `Form1.cs` — `SetFeedImage` (persistent, optional display duration) /
   `ClearImage`; feed drawn larger than legacy messages.
 - `Program.cs` — watchdog also accepts the Uno host process
-  (`KikiVRCTan.exe`); VR overlay
+  (`KikuVRCTan.exe`); VR overlay
   loop moved to a background thread so the desktop form runs alongside it.
 - `Form1.cs` — desktop overlay is a borderless layered window now
   (no title bar): the frame is pushed with `UpdateLayeredWindow`
@@ -335,7 +335,7 @@ heap, working set, private bytes) from the same benchmark work.
   touch the setting.) The frame padding is 32 canvas px (was 70).
 
 `sln` — Uno project added (WinForms project deleted). The Uno build also builds + stages
-`KikiVRCTan.Overlay.exe` in an `overlay/` subfolder next to the host exe — not
+`KikuVRCTan.Overlay.exe` in an `overlay/` subfolder next to the host exe — not
 in the same folder, because the Skia host shipped a loose `libSkiaSharp.dll` (SkiaSharp 4.156.0)
 while the overlay uses SkiaSharp 3.119.2; sharing the folder made the overlay load the
 host's native 156.0, fail SkiaSharp's native-version check, and die silently at startup
@@ -355,13 +355,13 @@ SkiaSharp can move independently.
 
 ## Distribution
 
-No installer — KikiVRCTan is portable. The workflow publishes a
+No installer — KikuVRCTan is portable. The workflow publishes a
 self-contained, single-file win-x64 build (`PublishSingleFile`; the zip holds
 the two exes, `silero_vad.onnx`, the `Assets/flags/` pictures, and `version.txt`) as
-`KikiVRCTan-portable.zip`, attached to the `feed-overlay-latest` prerelease
+`KikuVRCTan-portable.zip`, attached to the `feed-overlay-latest` prerelease
 (and as a workflow artifact).
 
-Download, extract anywhere, run `KikiVRCTan.exe`. Everything
+Download, extract anywhere, run `KikuVRCTan.exe`. Everything
 (app, `config.json`, `logs/`) stays in that one folder: no %APPDATA%, no
 registry, no install step, no admin rights. To update, extract the new zip
 over the same folder — the zip contains no `config.json`, so your settings

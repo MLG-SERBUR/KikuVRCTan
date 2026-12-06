@@ -2,10 +2,10 @@
 
     <PropertyGroup>
         <OutputType>Exe</OutputType>
-        <!-- FORK (feed-overlay): exe renamed to match the host (KikiVRCTan.exe).
+        <!-- FORK (feed-overlay): exe renamed to match the host (KikuVRCTan.exe).
              Project/dir name stays KikitanTranslator.Overlay, like the Uno
              host project stays KikitanTranslator.Uno. -->
-        <AssemblyName>KikiVRCTan.Overlay</AssemblyName>
+        <AssemblyName>KikuVRCTan.Overlay</AssemblyName>
         <TargetFramework>net9.0-windows</TargetFramework>
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>

@@ -9,7 +9,7 @@ internal static class WindowsStartup
 
     public static void Initialize()
     {
-        _singleInstance = new Mutex(true, "KikiVRCTan-single-instance", out bool createdNew);
+        _singleInstance = new Mutex(true, "KikuVRCTan-single-instance", out bool createdNew);
         if (!createdNew)
         {
             Environment.Exit(0);
