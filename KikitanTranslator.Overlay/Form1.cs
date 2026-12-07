@@ -117,16 +117,17 @@ public partial class Form1 : Form
     // FORK: the drawn size of the current frame. The frame is
     // content-width now (FeedRenderer shrinks the desktop PNG to the
     // longest line), so draw it at a fixed scale — half the screen per
-    // MaxCanvasWidth of canvas — instead of forcing half-screen wide.
-    // Short text gets a narrow window; long text still caps at half the
-    // screen. The text stays the same on-screen size either way (same
-    // scale factor). The scale also fits a wider-than-max image (legacy
-    // 4000px frames) to half the screen, so those still cap there.
+    // default 2000px of canvas — instead of forcing half-screen wide.
+    // The scale is constant, so the on-screen text size never changes
+    // when the max width changes: a wider canvas makes a wider window
+    // (up to full screen) instead of shrinking the text. Short text gets
+    // a narrow window. The scale also caps a wider-than-screen image
+    // (legacy 4000px frames) to the screen width.
     private Size DrawnSize()
     {
         if (img == null) return Size.Empty;
-        int maxW = (Screen.PrimaryScreen?.Bounds.Width ?? 1920) / 2;
-        double scale = Math.Min((double)maxW / FeedRenderer.MaxCanvasWidth, (double)maxW / img.Width);
+        int screenW = Screen.PrimaryScreen?.Bounds.Width ?? 1920;
+        double scale = Math.Min((double)screenW / 2 / FeedRenderer.MaxCanvasWidth, (double)screenW / img.Width);
         int w = Math.Max(1, (int)Math.Round(img.Width * scale));
         int h = Math.Max(1, (int)Math.Round(img.Height * scale));
         return new Size(w, h);
