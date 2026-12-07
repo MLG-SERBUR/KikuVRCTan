@@ -132,9 +132,11 @@ internal static class FeedRenderer
         Flush();
         return lines;
     }
-    // FORK: the frame's max canvas width. Form1 scales from this (half
-    // the screen per MaxCanvasWidth), so the text stays the same
-    // on-screen size when the canvas shrinks to content.
+    // FORK: the frame's default max canvas width. Form1 scales from this
+    // (half the screen per MaxCanvasWidth), so the text stays the same
+    // on-screen size when the canvas shrinks to content. The per-anchor
+    // max width (render.MaxWidthPx) overrides it for wrapping/canvas
+    // sizing; Form1 keeps this as the scale reference.
     internal const int MaxCanvasWidth = 2000;
 
     // FORK: renders one anchor's frame — font/max-entries/show-original
@@ -156,7 +158,9 @@ internal static class FeedRenderer
         float fontSize = Math.Clamp(render.FontSize, 24, 160);
         float lineHeight = fontSize * 1.42f;
         float entryGap = fontSize * 0.5f;
-        float maxTextWidth = MaxCanvasWidth - padding * 2f;
+        // FORK: the text wraps at this anchor's max width (px).
+        int maxWidthPx = Math.Clamp(render.MaxWidthPx, 400, 4000);
+        float maxTextWidth = maxWidthPx - padding * 2f;
 
         var paint = new SKPaint { IsAntialias = true };
         var tsPaint = new SKPaint { Color = new SKColor(0x99, 0x99, 0x99), IsAntialias = true };
@@ -205,7 +209,7 @@ internal static class FeedRenderer
         // this keeps the normal canvas size, just blank.)
         if (lines.Count == 0)
         {
-            int blankWidth = shrinkToContent ? 240 : MaxCanvasWidth;
+            int blankWidth = shrinkToContent ? 240 : maxWidthPx;
             var blankInfo = new SKImageInfo(blankWidth, 240, SKColorType.Rgba8888, SKAlphaType.Premul);
             using var blankSurface = SKSurface.Create(blankInfo);
             blankSurface.Canvas.Clear(SKColors.Transparent);
@@ -230,7 +234,7 @@ internal static class FeedRenderer
         // wide as the longest line plus padding, up to the full width.
         // Long text still wraps at maxTextWidth above, so this never
         // re-wraps, it just trims the empty space on the right.
-        int canvasWidth = MaxCanvasWidth;
+        int canvasWidth = maxWidthPx;
         if (shrinkToContent)
         {
             float contentWidth = padding * 2f;
@@ -241,7 +245,7 @@ internal static class FeedRenderer
                 w += MeasureWidthWithFallback(line.Body, fontSize, paint);
                 contentWidth = Math.Max(contentWidth, w);
             }
-            canvasWidth = Math.Clamp((int)Math.Ceiling(contentWidth), 240, MaxCanvasWidth);
+            canvasWidth = Math.Clamp((int)Math.Ceiling(contentWidth), 240, maxWidthPx);
         }
 
         int canvasHeight = Math.Max(240, (int)Math.Ceiling(TotalHeight()));

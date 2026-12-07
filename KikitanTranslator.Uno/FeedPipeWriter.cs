@@ -33,6 +33,8 @@ public sealed class FeedPipeAnchorConfigDto
     [JsonProperty("displayDurationSec")] public int DisplayDurationSec { get; set; }
     [JsonProperty("fadeoutDurationSec")] public int FadeoutDurationSec { get; set; } = 2;
     [JsonProperty("showOriginal")] public bool ShowOriginal { get; set; } = true;
+    // FORK: max canvas width in px — the width the text wraps at.
+    [JsonProperty("maxWidthPx")] public int MaxWidthPx { get; set; } = 2000;
 }
 
 public sealed class FeedPipeConfigDto

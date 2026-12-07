@@ -187,6 +187,15 @@
                                     <ColumnDefinition Width="100" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="MaxWidthDesktopLabel" Text="Max width (px):" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                <NumberBox x:Name="MaxWidthDesktopBox" Grid.Column="1" Minimum="400" Maximum="4000" SmallChange="1"
+                                           SpinButtonPlacementMode="Inline" />
+                            </Grid>
+                            <Grid Margin="0,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="DisplaySecDesktopLabel" Text="Display sec (0=always):" VerticalAlignment="Center" TextWrapping="Wrap" />
                                 <NumberBox x:Name="DisplaySecDesktopBox" Grid.Column="1" Minimum="0" Maximum="3600" SmallChange="1"
                                            SpinButtonPlacementMode="Inline" />

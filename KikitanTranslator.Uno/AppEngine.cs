@@ -184,7 +184,7 @@ public sealed class AppEngine : IDisposable
         }, null, 600, Timeout.Infinite);
     }
 
-    private static FeedPipeAnchorConfigDto AnchorConfig(int fontSize, int maxEntries, int widthCm, int opacity, int displaySec, int fadeoutSec, bool showOriginal) => new()
+    private static FeedPipeAnchorConfigDto AnchorConfig(int fontSize, int maxEntries, int widthCm, int opacity, int displaySec, int fadeoutSec, bool showOriginal, int maxWidthPx = 2000) => new()
     {
         FontSize = fontSize,
         MaxEntries = maxEntries,
@@ -193,6 +193,7 @@ public sealed class AppEngine : IDisposable
         DisplayDurationSec = displaySec,
         FadeoutDurationSec = fadeoutSec,
         ShowOriginal = showOriginal,
+        MaxWidthPx = maxWidthPx,
     };
 
     private FeedPipeConfigDto CurrentOverlayConfig()
@@ -212,7 +213,7 @@ public sealed class AppEngine : IDisposable
             DesktopOverlay = cfg.DesktopOverlayEnabled
                 && !(cfg.DesktopOverlayHideWhenSteamVr && IsSteamVrActive()),
             Running = _running,
-            Desktop = AnchorConfig(cfg.OverlayFontSizeDesktop, cfg.OverlayMaxEntriesDesktop, cfg.OverlayWidthCmDesktop, cfg.OverlayOpacityDesktop, cfg.OverlayDisplayDurationSecDesktop, cfg.OverlayFadeoutDurationSecDesktop, cfg.OverlayShowOriginalDesktop),
+            Desktop = AnchorConfig(cfg.OverlayFontSizeDesktop, cfg.OverlayMaxEntriesDesktop, cfg.OverlayWidthCmDesktop, cfg.OverlayOpacityDesktop, cfg.OverlayDisplayDurationSecDesktop, cfg.OverlayFadeoutDurationSecDesktop, cfg.OverlayShowOriginalDesktop, cfg.OverlayMaxWidthPx),
             Hmd = AnchorConfig(cfg.OverlayFontSizeHmd, cfg.OverlayMaxEntriesHmd, cfg.OverlayWidthCmHmd, cfg.OverlayOpacityHmd, cfg.OverlayDisplayDurationSecHmd, cfg.OverlayFadeoutDurationSecHmd, cfg.OverlayShowOriginalHmd),
             Left = AnchorConfig(cfg.OverlayFontSizeLeft, cfg.OverlayMaxEntriesLeft, cfg.OverlayWidthCmLeft, cfg.OverlayOpacityLeft, cfg.OverlayDisplayDurationSecLeft, cfg.OverlayFadeoutDurationSecLeft, cfg.OverlayShowOriginalLeft),
             Right = AnchorConfig(cfg.OverlayFontSizeRight, cfg.OverlayMaxEntriesRight, cfg.OverlayWidthCmRight, cfg.OverlayOpacityRight, cfg.OverlayDisplayDurationSecRight, cfg.OverlayFadeoutDurationSecRight, cfg.OverlayShowOriginalRight),

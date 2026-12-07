@@ -439,6 +439,24 @@ public class ConfigObject : INotifyPropertyChanged
         }
     }
 
+    // FORK: desktop overlay max width in canvas pixels — the width the
+    // text wraps at. Default 2000 (the old hardcoded canvas width).
+    [JsonProperty("overlay_max_width_px")] private int _overlayMaxWidthPx = 2000;
+
+    [JsonIgnore]
+    public int OverlayMaxWidthPx
+    {
+        get => _overlayMaxWidthPx;
+        set
+        {
+            if (_overlayMaxWidthPx != value)
+            {
+                _overlayMaxWidthPx = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
     [JsonProperty("overlay_font_size_hmd")] private int _overlayFontSizeHmd = 64;
 
     [JsonIgnore]

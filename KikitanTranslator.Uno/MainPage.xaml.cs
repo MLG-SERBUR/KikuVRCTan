@@ -456,6 +456,7 @@ public sealed partial class MainPage : Page
         OverlayFontSizeHmdLabel.Text = T("Font size:");
         OverlayFontSizeLeftLabel.Text = T("Font size:");
         OverlayFontSizeRightLabel.Text = T("Font size:");
+        MaxWidthDesktopLabel.Text = T("Max width (px):");
         WidthCmHmdLabel.Text = T("Width (cm):");
         WidthCmLeftLabel.Text = T("Width (cm):");
         WidthCmRightLabel.Text = T("Width (cm):");
@@ -587,6 +588,7 @@ public sealed partial class MainPage : Page
         });
         WireNum(MaxEntriesDesktopBox, v => _cfg.OverlayMaxEntriesDesktop = v);
         WireNum(OverlayFontSizeDesktopBox, v => _cfg.OverlayFontSizeDesktop = v);
+        WireNum(MaxWidthDesktopBox, v => _cfg.OverlayMaxWidthPx = v);
         WireNum(DisplaySecDesktopBox, v => _cfg.OverlayDisplayDurationSecDesktop = v);
         WireNum(MaxEntriesHmdBox, v => _cfg.OverlayMaxEntriesHmd = v);
         WireNum(OverlayFontSizeHmdBox, v => _cfg.OverlayFontSizeHmd = v);
@@ -695,6 +697,7 @@ public sealed partial class MainPage : Page
             UiScaleBox.Value = Math.Clamp(_cfg.UiScale, 80, 250);
             MaxEntriesDesktopBox.Value = Math.Clamp(_cfg.OverlayMaxEntriesDesktop, 1, 12);
             OverlayFontSizeDesktopBox.Value = Math.Clamp(_cfg.OverlayFontSizeDesktop, 24, 160);
+            MaxWidthDesktopBox.Value = Math.Clamp(_cfg.OverlayMaxWidthPx, 400, 4000);
             DisplaySecDesktopBox.Value = Math.Clamp(_cfg.OverlayDisplayDurationSecDesktop, 0, 3600);
             MaxEntriesHmdBox.Value = Math.Clamp(_cfg.OverlayMaxEntriesHmd, 1, 12);
             OverlayFontSizeHmdBox.Value = Math.Clamp(_cfg.OverlayFontSizeHmd, 24, 160);
