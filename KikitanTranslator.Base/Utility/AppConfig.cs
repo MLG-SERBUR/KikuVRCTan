@@ -440,8 +440,8 @@ public class ConfigObject : INotifyPropertyChanged
     }
 
     // FORK: desktop overlay max width in canvas pixels — the width the
-    // text wraps at. Default 2000 (the old hardcoded canvas width).
-    [JsonProperty("overlay_max_width_px")] private int _overlayMaxWidthPx = 2000;
+    // text wraps at. Default 1500.
+    [JsonProperty("overlay_max_width_px")] private int _overlayMaxWidthPx = 1500;
 
     [JsonIgnore]
     public int OverlayMaxWidthPx
@@ -474,8 +474,8 @@ public class ConfigObject : INotifyPropertyChanged
     }
 
     // FORK: HMD overlay max width in canvas pixels — the width the
-    // text wraps at. Default 2000.
-    [JsonProperty("overlay_max_width_px_hmd")] private int _overlayMaxWidthPxHmd = 2000;
+    // text wraps at. Default 1000.
+    [JsonProperty("overlay_max_width_px_hmd")] private int _overlayMaxWidthPxHmd = 1000;
 
     [JsonIgnore]
     public int OverlayMaxWidthPxHmd
@@ -508,8 +508,8 @@ public class ConfigObject : INotifyPropertyChanged
     }
 
     // FORK: left-hand overlay max width in canvas pixels — the width
-    // the text wraps at. Default 2000.
-    [JsonProperty("overlay_max_width_px_left")] private int _overlayMaxWidthPxLeft = 2000;
+    // the text wraps at. Default 1000.
+    [JsonProperty("overlay_max_width_px_left")] private int _overlayMaxWidthPxLeft = 1000;
 
     [JsonIgnore]
     public int OverlayMaxWidthPxLeft
@@ -542,8 +542,8 @@ public class ConfigObject : INotifyPropertyChanged
     }
 
     // FORK: right-hand overlay max width in canvas pixels — the width
-    // the text wraps at. Default 2000.
-    [JsonProperty("overlay_max_width_px_right")] private int _overlayMaxWidthPxRight = 2000;
+    // the text wraps at. Default 1000.
+    [JsonProperty("overlay_max_width_px_right")] private int _overlayMaxWidthPxRight = 1000;
 
     [JsonIgnore]
     public int OverlayMaxWidthPxRight
