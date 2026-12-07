@@ -85,7 +85,15 @@ public class Kikitan : IDisposable
 
     public void Start()
     {
-        _recognizer.Start(_isLoopback ? AppConfig.ConfigObject.TargetLanguage : AppConfig.ConfigObject.SourceLanguage, _errorHandler);
+        // FORK: transcription-only has no target language — the To
+        // dropdown shows "Transcription only" and TargetLanguage is
+        // whatever it was before (default "ja"), so the loopback
+        // recognizer would transcribe as that stale language. In that
+        // mode transcribe in the From language instead, like the mic.
+        var language = _isLoopback && !AppConfig.ConfigObject.SpeechToTextOnly
+            ? AppConfig.ConfigObject.TargetLanguage
+            : AppConfig.ConfigObject.SourceLanguage;
+        _recognizer.Start(language, _errorHandler);
         _running = true;
         Log.Information($"[KKTN] Recognizer start result: desktop={_isLoopback}, status={_recognizer.Status()}");
 
