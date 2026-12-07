@@ -473,6 +473,24 @@ public class ConfigObject : INotifyPropertyChanged
         }
     }
 
+    // FORK: HMD overlay max width in canvas pixels — the width the
+    // text wraps at. Default 2000.
+    [JsonProperty("overlay_max_width_px_hmd")] private int _overlayMaxWidthPxHmd = 2000;
+
+    [JsonIgnore]
+    public int OverlayMaxWidthPxHmd
+    {
+        get => _overlayMaxWidthPxHmd;
+        set
+        {
+            if (_overlayMaxWidthPxHmd != value)
+            {
+                _overlayMaxWidthPxHmd = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
     [JsonProperty("overlay_font_size_left")] private int _overlayFontSizeLeft = 64;
 
     [JsonIgnore]
@@ -489,6 +507,24 @@ public class ConfigObject : INotifyPropertyChanged
         }
     }
 
+    // FORK: left-hand overlay max width in canvas pixels — the width
+    // the text wraps at. Default 2000.
+    [JsonProperty("overlay_max_width_px_left")] private int _overlayMaxWidthPxLeft = 2000;
+
+    [JsonIgnore]
+    public int OverlayMaxWidthPxLeft
+    {
+        get => _overlayMaxWidthPxLeft;
+        set
+        {
+            if (_overlayMaxWidthPxLeft != value)
+            {
+                _overlayMaxWidthPxLeft = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
     [JsonProperty("overlay_font_size_right")] private int _overlayFontSizeRight = 64;
 
     [JsonIgnore]
@@ -500,6 +536,24 @@ public class ConfigObject : INotifyPropertyChanged
             if (_overlayFontSizeRight != value)
             {
                 _overlayFontSizeRight = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    // FORK: right-hand overlay max width in canvas pixels — the width
+    // the text wraps at. Default 2000.
+    [JsonProperty("overlay_max_width_px_right")] private int _overlayMaxWidthPxRight = 2000;
+
+    [JsonIgnore]
+    public int OverlayMaxWidthPxRight
+    {
+        get => _overlayMaxWidthPxRight;
+        set
+        {
+            if (_overlayMaxWidthPxRight != value)
+            {
+                _overlayMaxWidthPxRight = value;
                 OnPropertyChanged();
             }
         }
@@ -538,7 +592,7 @@ public class ConfigObject : INotifyPropertyChanged
         }
     }
 
-    [JsonProperty("overlay_opacity_left")] private int _overlayOpacityLeft = 85;
+    [JsonProperty("overlay_opacity_left")] private int _overlayOpacityLeft = 100;
 
     [JsonIgnore]
     public int OverlayOpacityLeft
@@ -554,7 +608,7 @@ public class ConfigObject : INotifyPropertyChanged
         }
     }
 
-    [JsonProperty("overlay_opacity_right")] private int _overlayOpacityRight = 85;
+    [JsonProperty("overlay_opacity_right")] private int _overlayOpacityRight = 100;
 
     [JsonIgnore]
     public int OverlayOpacityRight
@@ -654,7 +708,7 @@ public class ConfigObject : INotifyPropertyChanged
         }
     }
 
-    [JsonProperty("overlay_width_cm_left")] private int _overlayWidthCmLeft = 90;
+    [JsonProperty("overlay_width_cm_left")] private int _overlayWidthCmLeft = 25;
 
     [JsonIgnore]
     public int OverlayWidthCmLeft
@@ -670,7 +724,7 @@ public class ConfigObject : INotifyPropertyChanged
         }
     }
 
-    [JsonProperty("overlay_width_cm_right")] private int _overlayWidthCmRight = 90;
+    [JsonProperty("overlay_width_cm_right")] private int _overlayWidthCmRight = 25;
 
     [JsonIgnore]
     public int OverlayWidthCmRight
@@ -723,7 +777,7 @@ public class ConfigObject : INotifyPropertyChanged
 
     // Seconds each overlay stays visible after the last update; 0 = always show.
     // FORK: per-anchor (was a single shared overlay_display_duration_sec).
-    [JsonProperty("overlay_display_duration_sec_desktop")] private int _overlayDisplayDurationSecDesktop = 0;
+    [JsonProperty("overlay_display_duration_sec_desktop")] private int _overlayDisplayDurationSecDesktop = 30;
 
     [JsonIgnore]
     public int OverlayDisplayDurationSecDesktop
@@ -739,7 +793,7 @@ public class ConfigObject : INotifyPropertyChanged
         }
     }
 
-    [JsonProperty("overlay_display_duration_sec_hmd")] private int _overlayDisplayDurationSecHmd = 0;
+    [JsonProperty("overlay_display_duration_sec_hmd")] private int _overlayDisplayDurationSecHmd = 30;
 
     [JsonIgnore]
     public int OverlayDisplayDurationSecHmd
@@ -755,7 +809,7 @@ public class ConfigObject : INotifyPropertyChanged
         }
     }
 
-    [JsonProperty("overlay_display_duration_sec_left")] private int _overlayDisplayDurationSecLeft = 0;
+    [JsonProperty("overlay_display_duration_sec_left")] private int _overlayDisplayDurationSecLeft = 30;
 
     [JsonIgnore]
     public int OverlayDisplayDurationSecLeft
@@ -771,7 +825,7 @@ public class ConfigObject : INotifyPropertyChanged
         }
     }
 
-    [JsonProperty("overlay_display_duration_sec_right")] private int _overlayDisplayDurationSecRight = 0;
+    [JsonProperty("overlay_display_duration_sec_right")] private int _overlayDisplayDurationSecRight = 30;
 
     [JsonIgnore]
     public int OverlayDisplayDurationSecRight
@@ -1321,7 +1375,7 @@ public static class AppConfig
             cfg.OverlayFontSizeDesktop = cfg.OverlayFontSizeHmd = cfg.OverlayFontSizeLeft = cfg.OverlayFontSizeRight = (int?)raw["overlay_font_size"] ?? 64;
             cfg.OverlayOpacityDesktop = cfg.OverlayOpacityHmd = cfg.OverlayOpacityLeft = cfg.OverlayOpacityRight = (int?)raw["overlay_opacity"] ?? 85;
             cfg.OverlayWidthCmDesktop = cfg.OverlayWidthCmHmd = cfg.OverlayWidthCmLeft = cfg.OverlayWidthCmRight = (int?)raw["overlay_width_cm"] ?? 90;
-            cfg.OverlayDisplayDurationSecDesktop = cfg.OverlayDisplayDurationSecHmd = cfg.OverlayDisplayDurationSecLeft = cfg.OverlayDisplayDurationSecRight = (int?)raw["overlay_display_duration_sec"] ?? 0;
+            cfg.OverlayDisplayDurationSecDesktop = cfg.OverlayDisplayDurationSecHmd = cfg.OverlayDisplayDurationSecLeft = cfg.OverlayDisplayDurationSecRight = (int?)raw["overlay_display_duration_sec"] ?? 30;
             cfg.OverlayFadeoutDurationSecDesktop = cfg.OverlayFadeoutDurationSecHmd = cfg.OverlayFadeoutDurationSecLeft = cfg.OverlayFadeoutDurationSecRight = (int?)raw["overlay_fadeout_duration_sec"] ?? 2;
             cfg.OverlayShowOriginalDesktop = cfg.OverlayShowOriginalHmd = cfg.OverlayShowOriginalLeft = cfg.OverlayShowOriginalRight = (bool?)raw["overlay_show_original"] ?? true;
 

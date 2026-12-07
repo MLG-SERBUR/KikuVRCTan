@@ -273,6 +273,15 @@
                                     <ColumnDefinition Width="100" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="MaxWidthHmdLabel" Text="Max width (px):" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                <NumberBox x:Name="MaxWidthHmdBox" Grid.Column="1" Minimum="400" Maximum="4000" SmallChange="1"
+                                           SpinButtonPlacementMode="Inline" />
+                            </Grid>
+                            <Grid Margin="0,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="WidthCmHmdLabel" Text="Width (cm):" VerticalAlignment="Center" />
                                 <NumberBox x:Name="WidthCmHmdBox" Grid.Column="1" Minimum="40" Maximum="200" SmallChange="1"
                                            SpinButtonPlacementMode="Inline" />
@@ -383,8 +392,17 @@
                                     <ColumnDefinition Width="100" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="MaxWidthLeftLabel" Text="Max width (px):" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                <NumberBox x:Name="MaxWidthLeftBox" Grid.Column="1" Minimum="400" Maximum="4000" SmallChange="1"
+                                           SpinButtonPlacementMode="Inline" />
+                            </Grid>
+                            <Grid Margin="0,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="WidthCmLeftLabel" Text="Width (cm):" VerticalAlignment="Center" />
-                                <NumberBox x:Name="WidthCmLeftBox" Grid.Column="1" Minimum="40" Maximum="200" SmallChange="1"
+                                <NumberBox x:Name="WidthCmLeftBox" Grid.Column="1" Minimum="20" Maximum="200" SmallChange="1"
                                            SpinButtonPlacementMode="Inline" />
                             </Grid>
                             <Grid Margin="0,0,0,6">
@@ -493,8 +511,17 @@
                                     <ColumnDefinition Width="100" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="MaxWidthRightLabel" Text="Max width (px):" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                <NumberBox x:Name="MaxWidthRightBox" Grid.Column="1" Minimum="400" Maximum="4000" SmallChange="1"
+                                           SpinButtonPlacementMode="Inline" />
+                            </Grid>
+                            <Grid Margin="0,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="WidthCmRightLabel" Text="Width (cm):" VerticalAlignment="Center" />
-                                <NumberBox x:Name="WidthCmRightBox" Grid.Column="1" Minimum="40" Maximum="200" SmallChange="1"
+                                <NumberBox x:Name="WidthCmRightBox" Grid.Column="1" Minimum="20" Maximum="200" SmallChange="1"
                                            SpinButtonPlacementMode="Inline" />
                             </Grid>
                             <Grid Margin="0,0,0,6">

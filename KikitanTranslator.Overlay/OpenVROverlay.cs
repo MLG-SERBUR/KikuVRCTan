@@ -176,13 +176,27 @@ public class OpenVROverlay : Application
             {
                 try
                 {
+                    int imgWidth = 0;
                     using (feed)
                     using (Image image = Image.FromStream(feed))
+                    {
+                        imgWidth = image.Width;
                         image.Save(fileName);
+                    }
 
                     if (feedConfig != null)
                     {
-                        overlay.WidthInMeters = Math.Clamp(feedConfig.WidthCm / 100f, 0.2f, 3f);
+                        // FORK: shrink the physical width with the
+                        // content (the texture is shrunk to content, so
+                        // the fraction is how much of the max width the
+                        // text actually uses). The text size stays the
+                        // same because the width scales with the texture,
+                        // and the overlay stops taking up space it
+                        // doesn't need.
+                        float frac = feedConfig.MaxWidthPx > 0
+                            ? Math.Clamp((float)imgWidth / feedConfig.MaxWidthPx, 0f, 1f)
+                            : 1f;
+                        overlay.WidthInMeters = Math.Clamp(feedConfig.WidthCm / 100f * frac, 0.2f, 3f);
                         _baseAlpha = Math.Clamp(feedConfig.Opacity / 100f, 0.1f, 1f);
                         _feedConfig = feedConfig;
                         _feedPosition = feedPosition;

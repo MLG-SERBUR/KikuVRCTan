@@ -348,7 +348,11 @@ public class OverlayServer
                 {
                     _vrOverlays[anchor] ??= CreateVrOverlay(anchor);
                     var cfg = state.Config.ForAnchor(anchor);
-                    var png = FeedRenderer.DrawFeedOnCanvas(state, cfg);
+                    // FORK: shrink to content like the desktop overlay,
+                    // so the frame doesn't take up space it doesn't need.
+                    // OpenVROverlay scales the physical width with the
+                    // texture, so the text size stays the same.
+                    var png = FeedRenderer.DrawFeedOnCanvas(state, cfg, shrinkToContent: true);
                     _vrOverlays[anchor]!.ShowFeed(new MemoryStream(png), cfg, state.Config.PositionFor(anchor));
                 }
                 else
