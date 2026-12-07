@@ -423,7 +423,7 @@ public class ConfigObject : INotifyPropertyChanged
     }
 
     // FORK: per-anchor (was a single shared overlay_font_size).
-    [JsonProperty("overlay_font_size_desktop")] private int _overlayFontSizeDesktop = 64;
+    [JsonProperty("overlay_font_size_desktop")] private int _overlayFontSizeDesktop = 36;
 
     [JsonIgnore]
     public int OverlayFontSizeDesktop
@@ -1082,8 +1082,8 @@ public class ConfigObject : INotifyPropertyChanged
             }
         }
     }
-    // FORK: log text size in the app window. Default 10.
-    [JsonProperty("log_font_size")] private int _logFontSize = 10;
+    // FORK: log text size in the app window. Default 16.
+    [JsonProperty("log_font_size")] private int _logFontSize = 16;
 
     [JsonIgnore]
     public int LogFontSize
