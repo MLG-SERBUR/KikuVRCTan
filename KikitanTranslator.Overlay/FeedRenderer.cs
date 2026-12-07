@@ -15,6 +15,7 @@ internal static class FeedRenderer
         public string Body = "";
         public SKColor Color;
         public bool FirstOfEntry;
+        public bool IsLive;
     }
     private static bool ContainsRtl(string s)
     {
@@ -159,9 +160,17 @@ internal static class FeedRenderer
 
         var paint = new SKPaint { IsAntialias = true };
         var tsPaint = new SKPaint { Color = new SKColor(0x99, 0x99, 0x99), IsAntialias = true };
+        // FORK: live (interim) entries render dimmed (60% opacity, like
+        // the host feed's live entry) so they read as provisional.
+        var tsPaintLive = new SKPaint { Color = new SKColor(0x99, 0x99, 0x99, 153), IsAntialias = true };
 
         var lines = new List<FeedLine>();
-        var entries = state.Entries.TakeLast(Math.Max(1, render.MaxEntries)).ToList();
+        // FORK: the live (interim) entry is extra — it does not count
+        // against max-entries, so it never pushes a finalized entry off
+        // the frame. It is the newest, so it renders last (bottom).
+        var live = state.Entries.LastOrDefault(e => e.IsLive);
+        var entries = state.Entries.Where(e => !e.IsLive).TakeLast(Math.Max(1, render.MaxEntries)).ToList();
+        if (live != null) entries.Add(live);
         foreach (var e in entries)
         {
             var ts = state.Config.ShowTimestamps ? $"[{e.Timestamp:HH:mm:ss}] " : "";
@@ -174,7 +183,7 @@ internal static class FeedRenderer
             {
                 foreach (var (lts, lbody) in WrapFeedLine(ts, e.Original, maxTextWidth, fontSize, paint))
                 {
-                    lines.Add(new FeedLine { Ts = lts, Body = lbody, Color = color, FirstOfEntry = firstLine });
+                    lines.Add(new FeedLine { Ts = lts, Body = lbody, Color = color, FirstOfEntry = firstLine, IsLive = e.IsLive });
                     firstLine = false;
                 }
             }
@@ -183,7 +192,7 @@ internal static class FeedRenderer
                 var tts = firstLine ? ts : "";
                 foreach (var (lts, lbody) in WrapFeedLine(tts, e.Translation, maxTextWidth, fontSize, paint))
                 {
-                    lines.Add(new FeedLine { Ts = lts, Body = lbody, Color = color, FirstOfEntry = firstLine });
+                    lines.Add(new FeedLine { Ts = lts, Body = lbody, Color = color, FirstOfEntry = firstLine, IsLive = e.IsLive });
                     firstLine = false;
                 }
             }
@@ -264,11 +273,11 @@ internal static class FeedRenderer
             float x = padding;
             if (line.Ts.Length > 0)
             {
-                DrawTextLeftWithFallback(canvas, line.Ts, x, y, tsPaint, fontSize);
+                DrawTextLeftWithFallback(canvas, line.Ts, x, y, line.IsLive ? tsPaintLive : tsPaint, fontSize);
                 x += MeasureWidthWithFallback(line.Ts, fontSize, paint);
             }
 
-            using var bodyPaint = new SKPaint { Color = line.Color, IsAntialias = true };
+            using var bodyPaint = new SKPaint { Color = line.IsLive ? line.Color.WithAlpha(153) : line.Color, IsAntialias = true };
             DrawTextLeftWithFallback(canvas, line.Body, x, y, bodyPaint, fontSize);
 
             y += lineHeight;

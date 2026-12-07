@@ -14,6 +14,9 @@ public sealed class FeedPipeEntry
     [JsonProperty("desktop")] public bool FromDesktop { get; set; }
     [JsonProperty("original")] public string Original { get; set; } = "";
     [JsonProperty("translation")] public string Translation { get; set; } = "";
+    // FORK: live (interim) transcription — provisional, rendered dimmed.
+    // Mirrors FeedPipeEntryDto in the host writer; keep in sync.
+    [JsonProperty("live")] public bool IsLive { get; set; }
 }
 
 // FORK: per-anchor render/display settings (was 7 shared fields).

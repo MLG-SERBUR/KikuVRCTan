@@ -15,6 +15,10 @@ public sealed class FeedPipeEntryDto
     [JsonProperty("desktop")] public bool FromDesktop { get; set; }
     [JsonProperty("original")] public string Original { get; set; } = "";
     [JsonProperty("translation")] public string Translation { get; set; } = "";
+    // FORK: live (interim) transcription — a provisional entry, rendered
+    // dimmed by the overlay like the host feed's live entry. Not counted
+    // against max-entries; the writer appends at most one (desktop only).
+    [JsonProperty("live")] public bool IsLive { get; set; }
 }
 
 // FORK: per-anchor render/display settings (was 7 shared fields).
@@ -83,19 +87,36 @@ public sealed class FeedPipeWriter : IDisposable
         _accessor = _mmf.CreateViewAccessor();
     }
 
-    public void Write(FeedEntry[] entries, FeedPipeConfigDto config)
+    // FORK: liveEntry is the current desktop interim (null when none).
+    // It rides along after the finalized entries, marked live, so the
+    // overlay shows realtime transcription dimmed like the host feed.
+    // It is extra — it does not count against the caller's entry cap.
+    public void Write(FeedEntry[] entries, FeedPipeConfigDto config, FeedEntry? liveEntry = null)
     {
+        var dtos = entries.Select(e => new FeedPipeEntryDto
+        {
+            Timestamp = e.Timestamp,
+            FromDesktop = e.FromDesktop,
+            Original = e.Original,
+            Translation = e.Translation,
+        }).ToList();
+        if (liveEntry != null)
+        {
+            dtos.Add(new FeedPipeEntryDto
+            {
+                Timestamp = liveEntry.Timestamp,
+                FromDesktop = liveEntry.FromDesktop,
+                Original = liveEntry.Original,
+                Translation = liveEntry.Translation,
+                IsLive = true,
+            });
+        }
+
         var state = new FeedPipeStateDto
         {
             Counter = Interlocked.Increment(ref _counter),
             Config = config,
-            Entries = entries.Select(e => new FeedPipeEntryDto
-            {
-                Timestamp = e.Timestamp,
-                FromDesktop = e.FromDesktop,
-                Original = e.Original,
-                Translation = e.Translation,
-            }).ToList(),
+            Entries = dtos,
         };
 
         var json = JsonConvert.SerializeObject(state);

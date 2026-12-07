@@ -62,6 +62,15 @@ catch (PlatformNotSupportedException)
     Check(back?.Entries.Count == 1 && back.Entries[0].Original == "orig" && back.Entries[0].FromDesktop, "wire: entry survives");
     Check(back?.Config.LeftEnabled == true && back.Config.Left.ShowOriginal == false && back.Config.Left.DisplayDurationSec == 10
         && Math.Abs(back.Config.PosYLeft - (-0.2)) < 1e-9, "wire: config survives");
+    // FORK: live (interim) flag survives the wire.
+    var liveDto = new FeedPipeStateDto
+    {
+        Counter = 43,
+        Config = new FeedPipeConfigDto { ShowTimestamps = true, DesktopOverlay = true },
+        Entries = [new FeedPipeEntryDto { Timestamp = new DateTime(2026, 10, 10, 12, 0, 2), FromDesktop = true, Original = "live interim", Translation = "", IsLive = true }],
+    };
+    var liveBack = Newtonsoft.Json.JsonConvert.DeserializeObject<FeedPipeState>(Newtonsoft.Json.JsonConvert.SerializeObject(liveDto));
+    Check(liveBack?.Entries.Count == 1 && liveBack.Entries[0].IsLive && liveBack.Entries[0].Original == "live interim", "wire: live flag survives");
 }
 
 // ---------- 2. Renderer scenarios ----------
@@ -136,6 +145,45 @@ Render("stt-only", new FeedPipeState
         new() { Timestamp = new DateTime(2026, 10, 10, 12, 3, 0), FromDesktop = false, Original = "Transcription only mode, no translation available", Translation = "" },
     ],
 });
+
+// FORK: live (interim) entry renders dimmed after a finalized one.
+// Visual check: live.png should show the finalized line full-opacity
+// and the interim line dimmed below it.
+Render("live", new FeedPipeState
+{
+    Counter = 10,
+    Config = baseConfig,
+    Entries =
+    [
+        new() { Timestamp = new DateTime(2026, 10, 10, 12, 6, 0), FromDesktop = true, Original = "Finalized message", Translation = "確定したメッセージ" },
+        new() { Timestamp = new DateTime(2026, 10, 10, 12, 6, 5), FromDesktop = true, Original = "live interim transcription", Translation = "", IsLive = true },
+    ],
+});
+
+// FORK: the live entry does not count against max-entries — with
+// MaxEntries=1 and two finalized entries plus a live one, the frame
+// still shows the newest finalized entry AND the live entry (two
+// entries, taller than a single-entry frame).
+{
+    var oneConfig = new FeedPipeConfig { ShowTimestamps = true, DesktopOverlay = true, Desktop = new FeedPipeAnchorConfig { FontSize = 64, MaxEntries = 1, Opacity = 85, WidthCm = 90 } };
+    var png = FeedRenderer.DrawFeedOnCanvas(new FeedPipeState
+    {
+        Counter = 11,
+        Config = oneConfig,
+        Entries =
+        [
+            new() { Timestamp = new DateTime(2026, 10, 10, 12, 7, 0), FromDesktop = true, Original = "older finalized", Translation = "" },
+            new() { Timestamp = new DateTime(2026, 10, 10, 12, 7, 5), FromDesktop = true, Original = "newer finalized", Translation = "" },
+            new() { Timestamp = new DateTime(2026, 10, 10, 12, 7, 10), FromDesktop = true, Original = "live interim", Translation = "", IsLive = true },
+        ],
+    }, oneConfig.Desktop);
+    File.WriteAllBytes(Path.Combine("test-output", "live-maxentries.png"), png);
+    using var ms = new MemoryStream(png);
+    using var bmp = SkiaSharp.SKBitmap.Decode(ms);
+    // One single-line entry renders at the 240px minimum; two entries
+    // are 278px. If the live entry counted, only it would show (240px).
+    Check(bmp.Height > 240, $"render live max-entries: height {bmp.Height} (live extra, newest finalized kept)");
+}
 
 Render("no-timestamps", new FeedPipeState
 {

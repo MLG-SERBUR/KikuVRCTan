@@ -38,6 +38,10 @@ public sealed class AppEngine : IDisposable
 
     private Kikitan? _microphoneKikitan;
     private Kikitan? _desktopKikitan;
+    // FORK: the current desktop (incoming) interim, for the overlay's
+    // realtime transcription. Null when no utterance is in progress.
+    // The mic interim is not tracked here — the overlay is incoming-only.
+    private FeedEntry? _liveDesktopEntry;
     // FORK: last forwarded recognizer status per pipeline, for the dedupe
     // in ForwardRecognizerStatus.
     private RecognizerStatus _lastMicStatus = RecognizerStatus.NotStarted;
@@ -242,7 +246,7 @@ public sealed class AppEngine : IDisposable
                 .Where(e => e.FromDesktop)
                 .TakeLast(cap)
                 .ToArray();
-            _feedWriter?.Write(entries, CurrentOverlayConfig());
+            _feedWriter?.Write(entries, CurrentOverlayConfig(), _liveDesktopEntry);
         }
         catch (Exception e)
         {
@@ -333,17 +337,21 @@ public sealed class AppEngine : IDisposable
             _desktopKikitan = new Kikitan(rDesktop, _translator, errorHandler, true);
             _desktopKikitan.OnRecognizerStatusChanged += status => ForwardRecognizerStatus(true, status);
             // FORK: same live/final split as the mic side (see above).
+            // The desktop interim is also tracked for the overlay's
+            // realtime transcription and pushed on every update.
             _desktopKikitan.AddOutput(new Custom((r, t, f) =>
             {
                 if (f)
                 {
+                    _liveDesktopEntry = null;
                     LiveFeedUpdated?.Invoke(new LiveFeedUpdate(true, null));
                     Feed.Add(true, r, t);
                 }
                 else
                 {
-                    LiveFeedUpdated?.Invoke(new LiveFeedUpdate(true,
-                        new FeedEntry { Timestamp = DateTime.Now, FromDesktop = true, Original = r, Translation = t }));
+                    _liveDesktopEntry = new FeedEntry { Timestamp = DateTime.Now, FromDesktop = true, Original = r, Translation = t };
+                    LiveFeedUpdated?.Invoke(new LiveFeedUpdate(true, _liveDesktopEntry));
+                    PushFeedToOverlay();
                 }
             }, false));
             if (cfg.SendUserData) _desktopKikitan.AddOutput(new OSC("/desktop"));
