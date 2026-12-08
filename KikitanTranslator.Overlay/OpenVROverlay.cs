@@ -34,7 +34,7 @@ public class OpenVROverlay : Application
     // FORK: GPU texture path (D3D11). One fixed-size texture per anchor,
     // updated in place — never resized, never reloaded from a file.
     private D3D11OverlayTexture? _gpuTexture;
-    private bool _gpuTried;
+    private int _gpuTextureWidth;
 
     // FORK: one instance per anchor (0=HMD, 1=left, 2=right); each gets
     // its own overlay key, so several anchors can show at once.
@@ -155,17 +155,23 @@ public class OpenVROverlay : Application
     /// </summary>
     private bool TryShowGpuTexture(SkiaSharp.SKBitmap bitmap)
     {
-        if (!_gpuTried)
+        // FORK: the texture is fixed at this anchor's max width setting
+        // (height stays the max canvas height, 1500). If the user changes
+        // the max width, the texture is recreated once — a settings change,
+        // not a per-frame resize, so it doesn't hit the SteamVR
+        // alternating-resolution bug.
+        int maxWidth = Math.Clamp(_feedConfig?.MaxWidthPx ?? 2000, 400, 4000);
+        if (_gpuTexture == null || !_gpuTexture.IsValid || _gpuTextureWidth != maxWidth)
         {
-            _gpuTried = true;
+            _gpuTexture?.Dispose();
+            _gpuTexture = null;
+            _gpuTextureWidth = 0;
             if (D3D11OverlayTexture.IsAvailable)
             {
                 try
                 {
-                    // FORK: fixed at the largest canvas the renderer can
-                    // produce (max width 4000, max height 1500) so the
-                    // texture is never recreated or resized.
-                    _gpuTexture = new D3D11OverlayTexture(4000, 1500);
+                    _gpuTexture = new D3D11OverlayTexture(maxWidth, 1500);
+                    _gpuTextureWidth = maxWidth;
                 }
                 catch (Exception e)
                 {
