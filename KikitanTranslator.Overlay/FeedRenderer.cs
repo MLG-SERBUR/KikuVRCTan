@@ -152,6 +152,24 @@ internal static class FeedRenderer
     // text stays opaque and readable. VR keeps the near-opaque 235.
     internal static byte[] DrawFeedOnCanvas(FeedPipeState state, FeedPipeAnchorConfig render, bool shrinkToContent = false, byte backgroundAlpha = 235)
     {
+        using var bitmap = RenderFeed(state, render, shrinkToContent, backgroundAlpha, SKAlphaType.Premul);
+        using var image = SKImage.FromBitmap(bitmap);
+        using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+        return data.ToArray();
+    }
+
+    /// <summary>
+    /// FORK: render the feed to a bitmap with straight (unpremultiplied)
+    /// RGBA pixels, for the D3D11 GPU texture path. The caller owns the
+    /// returned bitmap. Pixels are Rgba8888, row-major, width*4 per row.
+    /// </summary>
+    internal static SKBitmap DrawFeedToBitmap(FeedPipeState state, FeedPipeAnchorConfig render, bool shrinkToContent = false, byte backgroundAlpha = 235)
+    {
+        return RenderFeed(state, render, shrinkToContent, backgroundAlpha, SKAlphaType.Unpremul);
+    }
+
+    private static SKBitmap RenderFeed(FeedPipeState state, FeedPipeAnchorConfig render, bool shrinkToContent, byte backgroundAlpha, SKAlphaType alphaType)
+    {
         const int maxCanvasHeight = 1500;
         const int padding = 32;
 
@@ -215,12 +233,11 @@ internal static class FeedRenderer
         if (lines.Count == 0)
         {
             int blankWidth = shrinkToContent ? 240 : maxWidthPx;
-            var blankInfo = new SKImageInfo(blankWidth, 240, SKColorType.Rgba8888, SKAlphaType.Premul);
-            using var blankSurface = SKSurface.Create(blankInfo);
-            blankSurface.Canvas.Clear(SKColors.Transparent);
-            using var blankImage = blankSurface.Snapshot();
-            using var blankData = blankImage.Encode(SKEncodedImageFormat.Png, 100);
-            return blankData.ToArray();
+            var blankInfo = new SKImageInfo(blankWidth, 240, SKColorType.Rgba8888, alphaType);
+            var blankBitmap = new SKBitmap(blankInfo);
+            using (var blankCanvas = new SKCanvas(blankBitmap))
+                blankCanvas.Clear(SKColors.Transparent);
+            return blankBitmap;
         }
 
         float TotalHeight()
@@ -255,48 +272,47 @@ internal static class FeedRenderer
 
         int canvasHeight = Math.Max(240, (int)Math.Ceiling(TotalHeight()));
 
-        var imageInfo = new SKImageInfo(canvasWidth, canvasHeight, SKColorType.Rgba8888, SKAlphaType.Premul);
-        using var surface = SKSurface.Create(imageInfo);
-        var canvas = surface.Canvas;
-        canvas.Clear(SKColors.Transparent);
-
-        using var bgPaint = new SKPaint { Color = new SKColor(0x14, 0x14, 0x14, backgroundAlpha), IsAntialias = true };
-        canvas.DrawRoundRect(new SKRoundRect(new SKRect(0, 0, canvasWidth, canvasHeight), 40, 40), bgPaint);
-
-        using var sepPaint = new SKPaint { Color = new SKColor(0x3A, 0x3A, 0x3A), IsAntialias = true, StrokeWidth = 2 };
-
-        using var font = new SKFont(SKTypeface.FromFamilyName("Arial"), fontSize);
-        font.GetFontMetrics(out var metrics);
-        float ascent = Math.Abs(metrics.Ascent);
-
-        float y = padding + ascent;
-        for (int i = 0; i < lines.Count; i++)
+        var imageInfo = new SKImageInfo(canvasWidth, canvasHeight, SKColorType.Rgba8888, alphaType);
+        var bitmap = new SKBitmap(imageInfo);
+        using (var canvas = new SKCanvas(bitmap))
         {
-            var line = lines[i];
-            if (line.FirstOfEntry && i > 0)
+            canvas.Clear(SKColors.Transparent);
+
+            using var bgPaint = new SKPaint { Color = new SKColor(0x14, 0x14, 0x14, backgroundAlpha), IsAntialias = true };
+            canvas.DrawRoundRect(new SKRoundRect(new SKRect(0, 0, canvasWidth, canvasHeight), 40, 40), bgPaint);
+
+            using var sepPaint = new SKPaint { Color = new SKColor(0x3A, 0x3A, 0x3A), IsAntialias = true, StrokeWidth = 2 };
+
+            using var font = new SKFont(SKTypeface.FromFamilyName("Arial"), fontSize);
+            font.GetFontMetrics(out var metrics);
+            float ascent = Math.Abs(metrics.Ascent);
+
+            float y = padding + ascent;
+            for (int i = 0; i < lines.Count; i++)
             {
-                float sepY = y - ascent - entryGap * 0.5f;
-                canvas.DrawLine(padding, sepY, canvasWidth - padding, sepY, sepPaint);
+                var line = lines[i];
+                if (line.FirstOfEntry && i > 0)
+                {
+                    float sepY = y - ascent - entryGap * 0.5f;
+                    canvas.DrawLine(padding, sepY, canvasWidth - padding, sepY, sepPaint);
+                }
+
+                float x = padding;
+                if (line.Ts.Length > 0)
+                {
+                    DrawTextLeftWithFallback(canvas, line.Ts, x, y, line.IsLive ? tsPaintLive : tsPaint, fontSize);
+                    x += MeasureWidthWithFallback(line.Ts, fontSize, paint);
+                }
+
+                using var bodyPaint = new SKPaint { Color = line.IsLive ? line.Color.WithAlpha(153) : line.Color, IsAntialias = true };
+                DrawTextLeftWithFallback(canvas, line.Body, x, y, bodyPaint, fontSize);
+
+                y += lineHeight;
+                bool entryEnds = i + 1 >= lines.Count || lines[i + 1].FirstOfEntry;
+                if (entryEnds && i + 1 < lines.Count) y += entryGap;
             }
-
-            float x = padding;
-            if (line.Ts.Length > 0)
-            {
-                DrawTextLeftWithFallback(canvas, line.Ts, x, y, line.IsLive ? tsPaintLive : tsPaint, fontSize);
-                x += MeasureWidthWithFallback(line.Ts, fontSize, paint);
-            }
-
-            using var bodyPaint = new SKPaint { Color = line.IsLive ? line.Color.WithAlpha(153) : line.Color, IsAntialias = true };
-            DrawTextLeftWithFallback(canvas, line.Body, x, y, bodyPaint, fontSize);
-
-            y += lineHeight;
-            bool entryEnds = i + 1 >= lines.Count || lines[i + 1].FirstOfEntry;
-            if (entryEnds && i + 1 < lines.Count) y += entryGap;
         }
-
-        using var image = surface.Snapshot();
-        using var data = image.Encode(SKEncodedImageFormat.Png, 100);
-        return data.ToArray();
+        return bitmap;
     }
 
     // Duplicated from OverlayServer (upstream) so this class stays self-contained.

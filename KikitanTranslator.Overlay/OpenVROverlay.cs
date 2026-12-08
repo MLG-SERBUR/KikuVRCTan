@@ -21,7 +21,7 @@ public class OpenVROverlay : Application
     // instance — one instance per enabled anchor. Feed display state.
     private readonly int _anchor;
     private readonly object _feedLock = new();
-    private MemoryStream? _pendingFeed;
+    private SkiaSharp.SKBitmap? _pendingFeedBitmap;
     private FeedPipeAnchorConfig? _pendingFeedConfig;
     private (double X, double Y, double Z) _pendingFeedPosition;
     private DateTime _legacyHideAt = DateTime.MinValue;
@@ -31,6 +31,10 @@ public class OpenVROverlay : Application
     private (double X, double Y, double Z) _feedPosition;
     private DateTime _feedHideAt = DateTime.MaxValue;
     private float _baseAlpha = 0.85f;
+    // FORK: GPU texture path (D3D11). One fixed-size texture per anchor,
+    // updated in place — never resized, never reloaded from a file.
+    private D3D11OverlayTexture? _gpuTexture;
+    private bool _gpuTried;
 
     // FORK: one instance per anchor (0=HMD, 1=left, 2=right); each gets
     // its own overlay key, so several anchors can show at once.
@@ -58,13 +62,14 @@ public class OpenVROverlay : Application
     /// <summary>
     /// FORK (feed-overlay): queue a freshly rendered feed frame. Displayed
     /// persistently (no auto-hide); replaces any previous feed frame.
+    /// Takes ownership of the bitmap.
     /// </summary>
-    public void ShowFeed(MemoryStream png, FeedPipeAnchorConfig anchor, (double X, double Y, double Z) position)
+    public void ShowFeed(SkiaSharp.SKBitmap bitmap, FeedPipeAnchorConfig anchor, (double X, double Y, double Z) position)
     {
         lock (_feedLock)
         {
-            _pendingFeed?.Dispose();
-            _pendingFeed = png;
+            _pendingFeedBitmap?.Dispose();
+            _pendingFeedBitmap = bitmap;
             _pendingFeedConfig = anchor;
             _pendingFeedPosition = position;
         }
@@ -78,8 +83,8 @@ public class OpenVROverlay : Application
     {
         lock (_feedLock)
         {
-            _pendingFeed?.Dispose();
-            _pendingFeed = null;
+            _pendingFeedBitmap?.Dispose();
+            _pendingFeedBitmap = null;
             _pendingFeedConfig = null;
             _pendingFeedPosition = default;
         }
@@ -143,6 +148,57 @@ public class OpenVROverlay : Application
         }
     }
 
+    /// <summary>
+    /// FORK: upload the frame to the fixed D3D11 texture and hand SteamVR
+    /// the same texture handle. Returns false when D3D11 is unavailable so
+    /// the caller falls back to the file path.
+    /// </summary>
+    private bool TryShowGpuTexture(SkiaSharp.SKBitmap bitmap)
+    {
+        if (!_gpuTried)
+        {
+            _gpuTried = true;
+            if (D3D11OverlayTexture.IsAvailable)
+            {
+                try
+                {
+                    // FORK: fixed at the largest canvas the renderer can
+                    // produce (max width 4000, max height 1500) so the
+                    // texture is never recreated or resized.
+                    _gpuTexture = new D3D11OverlayTexture(4000, 1500);
+                }
+                catch (Exception e)
+                {
+                    Console.WriteLine($"GPU texture creation failed: {e.Message}");
+                    _gpuTexture = null;
+                }
+            }
+        }
+        if (_gpuTexture == null || !_gpuTexture.IsValid) return false;
+        try
+        {
+            var pixels = bitmap.GetPixelSpan().ToArray();
+            var (uMax, vMax) = _gpuTexture.Upload(pixels, bitmap.Width, bitmap.Height, bitmap.RowBytes);
+            // FORK: show only the used region of the fixed texture, so
+            // the aspect ratio matches the content (shrink-to-content).
+            // DirectX textures are top-down, so the content sits at v 0.
+            overlay.TextureBounds = new Valve.VR.VRTextureBounds_t
+            {
+                uMin = 0f,
+                vMin = 0f,
+                uMax = uMax,
+                vMax = vMax,
+            };
+            overlay.SetTexture(_gpuTexture.ToTextureT());
+            return true;
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine($"GPU texture upload failed: {e.Message}");
+            return false;
+        }
+    }
+
     public void AddToQueue(MemoryStream data, int time)
     {
         images.Add(new ImageData { image = data, time = time });
@@ -161,13 +217,13 @@ public class OpenVROverlay : Application
         {
             UpdateOverlayTransforms();
 
-            MemoryStream? feed = null;
+            SkiaSharp.SKBitmap? feed = null;
             FeedPipeAnchorConfig? feedConfig = null;
             (double X, double Y, double Z) feedPosition = default;
             lock (_feedLock)
             {
-                feed = _pendingFeed;
-                _pendingFeed = null;
+                feed = _pendingFeedBitmap;
+                _pendingFeedBitmap = null;
                 feedConfig = _pendingFeedConfig;
                 _pendingFeedConfig = null;
                 feedPosition = _pendingFeedPosition;
@@ -178,13 +234,8 @@ public class OpenVROverlay : Application
             {
                 try
                 {
-                    int imgWidth = 0;
-                    using (feed)
-                    using (Image image = Image.FromStream(feed))
-                    {
-                        imgWidth = image.Width;
-                        image.Save(fileName);
-                    }
+                    int imgWidth = feed.Width;
+                    int imgHeight = feed.Height;
 
                     if (feedConfig != null)
                     {
@@ -210,13 +261,26 @@ public class OpenVROverlay : Application
 
                     overlay.Alpha = _baseAlpha;
                     overlay.Show();
-                    overlay.SetTextureFromFile(fileName);
+                    if (!TryShowGpuTexture(feed))
+                    {
+                        // FORK: D3D11 unavailable — fall back to the
+                        // file path (reloads from disk, may flash).
+                        using (var image = SkiaSharp.SKImage.FromBitmap(feed))
+                        using (var data = image.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100))
+                        using (var fs = new FileStream(fileName, FileMode.Create, FileAccess.Write))
+                            data.SaveTo(fs);
+                        overlay.SetTextureFromFile(fileName);
+                    }
                     _feedActive = true;
                     _legacyHideAt = DateTime.MinValue;
                 }
                 catch (Exception e)
                 {
                     Console.WriteLine($"Feed display failed: {e.Message}");
+                }
+                finally
+                {
+                    feed.Dispose();
                 }
             }
             else if (!_feedActive && images.Count > 0)

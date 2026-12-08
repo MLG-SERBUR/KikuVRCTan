@@ -352,8 +352,10 @@ public class OverlayServer
                     // so the frame doesn't take up space it doesn't need.
                     // OpenVROverlay scales the physical width with the
                     // texture, so the text size stays the same.
-                    var png = FeedRenderer.DrawFeedOnCanvas(state, cfg, shrinkToContent: true);
-                    _vrOverlays[anchor]!.ShowFeed(new MemoryStream(png), cfg, state.Config.PositionFor(anchor));
+                    // FORK: render to a bitmap for the GPU texture path
+                    // (D3D11, updated in place) with a file fallback.
+                    var bitmap = FeedRenderer.DrawFeedToBitmap(state, cfg, shrinkToContent: true);
+                    _vrOverlays[anchor]!.ShowFeed(bitmap, cfg, state.Config.PositionFor(anchor));
                 }
                 else
                 {
