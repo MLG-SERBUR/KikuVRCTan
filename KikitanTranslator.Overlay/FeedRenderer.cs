@@ -180,7 +180,12 @@ internal static class FeedRenderer
             var ts = state.Config.ShowTimestamps ? $"[{e.Timestamp:HH:mm:ss}] " : "";
             var color = e.FromDesktop ? new SKColor(0x9E, 0xCB, 0xFF) : SKColors.White;
             // FORK: transcription and translation on separate lines.
-            bool showOrig = render.ShowOriginal || e.Translation.Length == 0;
+            // A live entry is only the original transcription (Bing/Groq
+            // interims carry no translation), so it only shows the
+            // original when this anchor shows it. Finalized entries keep
+            // the fallback so transcription-only mode still shows
+            // something when there is no translation.
+            bool showOrig = render.ShowOriginal || (e.Translation.Length == 0 && !e.IsLive);
 
             bool firstLine = true;
             if (showOrig && e.Original.Trim().Length > 0)
