@@ -153,7 +153,9 @@ public class OpenVROverlay : Application
         // FORK (feed-overlay): restructured loop. Transforms update every tick
         // (required for hand tracking); feed frames display persistently; the
         // legacy single-message path keeps its timed show/hide via deadlines.
-        string fileName = Path.Combine(Path.GetTempPath(), "kikitan_overlay.png");
+        // FORK: one temp file per anchor — the three instances used to share
+        // one path and overwrite each other's texture mid-read.
+        string fileName = Path.Combine(Path.GetTempPath(), $"kikitan_overlay_{_anchor}.png");
 
         while (true)
         {
