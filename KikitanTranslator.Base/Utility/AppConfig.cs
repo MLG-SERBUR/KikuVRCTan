@@ -457,7 +457,7 @@ public class ConfigObject : INotifyPropertyChanged
         }
     }
 
-    [JsonProperty("overlay_font_size_hmd")] private int _overlayFontSizeHmd = 64;
+    [JsonProperty("overlay_font_size_hmd")] private int _overlayFontSizeHmd = 36;
 
     [JsonIgnore]
     public int OverlayFontSizeHmd
