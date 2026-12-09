@@ -160,6 +160,31 @@ Render("live", new FeedPipeState
     ],
 });
 
+// FORK: in transcription-only mode the live entry shows regardless of
+// the show-original switch — the transcription is the content, there is
+// no translation. With ShowOriginal=false and TranscriptionOnly=true,
+// the frame is taller than a single-entry frame (live entry renders).
+{
+    var sttConfig = new FeedPipeConfig { ShowTimestamps = true, DesktopOverlay = true, TranscriptionOnly = true, Desktop = new FeedPipeAnchorConfig { FontSize = 64, MaxEntries = 6, Opacity = 85, WidthCm = 90, ShowOriginal = false } };
+    var png = FeedRenderer.DrawFeedOnCanvas(new FeedPipeState
+    {
+        Counter = 12,
+        Config = sttConfig,
+        Entries =
+        [
+            new() { Timestamp = new DateTime(2026, 10, 10, 12, 8, 0), FromDesktop = true, Original = "Finalized transcription", Translation = "" },
+            new() { Timestamp = new DateTime(2026, 10, 10, 12, 8, 5), FromDesktop = true, Original = "live interim transcription", Translation = "", IsLive = true },
+        ],
+    }, sttConfig.Desktop);
+    File.WriteAllBytes(Path.Combine("test-output", "live-stt-only.png"), png);
+    using var ms = new MemoryStream(png);
+    using var bmp = SkiaSharp.SKBitmap.Decode(ms);
+    // Two single-line entries render taller than the 240px minimum for
+    // one. If the live entry were hidden (show-original off), only the
+    // finalized entry would show (240px).
+    Check(bmp.Height > 240, $"render live transcription-only: height {bmp.Height} (live shows despite show-original off)");
+}
+
 // FORK: the live entry does not count against max-entries — with
 // MaxEntries=1 and two finalized entries plus a live one, the frame
 // still shows the newest finalized entry AND the live entry (two

@@ -213,6 +213,7 @@ public sealed class AppEngine : IDisposable
             DesktopOverlay = cfg.DesktopOverlayEnabled
                 && !(cfg.DesktopOverlayHideWhenSteamVr && IsSteamVrActive()),
             Running = _running,
+            TranscriptionOnly = cfg.SpeechToTextOnly,
             Desktop = AnchorConfig(cfg.OverlayFontSizeDesktop, cfg.OverlayMaxEntriesDesktop, cfg.OverlayWidthCmDesktop, cfg.OverlayOpacityDesktop, cfg.OverlayDisplayDurationSecDesktop, cfg.OverlayFadeoutDurationSecDesktop, cfg.OverlayShowOriginalDesktop, cfg.OverlayMaxWidthPx),
             Hmd = AnchorConfig(cfg.OverlayFontSizeHmd, cfg.OverlayMaxEntriesHmd, cfg.OverlayWidthCmHmd, cfg.OverlayOpacityHmd, cfg.OverlayDisplayDurationSecHmd, cfg.OverlayFadeoutDurationSecHmd, cfg.OverlayShowOriginalHmd, cfg.OverlayMaxWidthPxHmd),
             Left = AnchorConfig(cfg.OverlayFontSizeLeft, cfg.OverlayMaxEntriesLeft, cfg.OverlayWidthCmLeft, cfg.OverlayOpacityLeft, cfg.OverlayDisplayDurationSecLeft, cfg.OverlayFadeoutDurationSecLeft, cfg.OverlayShowOriginalLeft, cfg.OverlayMaxWidthPxLeft),

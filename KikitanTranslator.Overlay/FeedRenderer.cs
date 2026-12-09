@@ -200,10 +200,12 @@ internal static class FeedRenderer
             // FORK: transcription and translation on separate lines.
             // A live entry is only the original transcription (Bing/Groq
             // interims carry no translation), so it only shows the
-            // original when this anchor shows it. Finalized entries keep
-            // the fallback so transcription-only mode still shows
-            // something when there is no translation.
-            bool showOrig = render.ShowOriginal || (e.Translation.Length == 0 && !e.IsLive);
+            // original when this anchor shows it — except in
+            // transcription-only mode, where the transcription IS the
+            // content and shows regardless of the switch. Finalized
+            // entries keep the fallback so transcription-only mode still
+            // shows something when there is no translation.
+            bool showOrig = render.ShowOriginal || state.Config.TranscriptionOnly || (e.Translation.Length == 0 && !e.IsLive);
 
             bool firstLine = true;
             if (showOrig && e.Original.Trim().Length > 0)

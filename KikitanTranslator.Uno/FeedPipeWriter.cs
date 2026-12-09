@@ -41,6 +41,10 @@ public sealed class FeedPipeConfigDto
 {
     [JsonProperty("showTimestamps")] public bool ShowTimestamps { get; set; } = true;
     [JsonProperty("desktopOverlay")] public bool DesktopOverlay { get; set; } = true;
+    // FORK: transcription-only mode. The live transcription is the
+    // content (there is no translation), so it shows on the overlay
+    // regardless of the show-original switch.
+    [JsonProperty("transcriptionOnly")] public bool TranscriptionOnly { get; set; }
     // FORK: the engine is running. The overlay only shows while this is
     // true — a stopped engine pushes a false frame (on Stop) that hides
     // everything, so a typed message or a settings tweak can't pop the

@@ -39,6 +39,9 @@ public sealed class FeedPipeConfig
 {
     [JsonProperty("showTimestamps")] public bool ShowTimestamps { get; set; } = true;
     [JsonProperty("desktopOverlay")] public bool DesktopOverlay { get; set; } = true;
+    // FORK: transcription-only mode (mirrors FeedPipeWriter.cs). The live
+    // transcription is the content, so it shows regardless of show-original.
+    [JsonProperty("transcriptionOnly")] public bool TranscriptionOnly { get; set; }
     // FORK: the engine is running (mirrors FeedPipeWriter.cs). False hides
     // everything — the host pushes a false frame on Stop.
     [JsonProperty("running")] public bool Running { get; set; } = true;
