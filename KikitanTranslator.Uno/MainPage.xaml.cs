@@ -101,9 +101,9 @@ public sealed class LeftWrapPanel : Panel
 
 // FORK: one feed entry as the virtualized list sees it. Transcription and
 // translation are separate lines (like VRCT); the header carries the
-// timestamp + speaker (You / Incoming). TranscriptionVisibility is fixed
-// at creation from the "Show transcription" setting; toggling it rebuilds
-// the list (RepopulateFeed). IsLive marks the provisional in-progress
+// timestamp + speaker (You / Incoming). The transcription line is always
+// shown when an entry has both a translation and an original.
+// IsLive marks the provisional in-progress
 // utterance (interim transcription); it renders dimmed with a trailing
 // "…" until its final replaces it.
 public sealed class FeedItemView : INotifyPropertyChanged
@@ -485,7 +485,6 @@ public sealed partial class MainPage : Page
 
         SendToChatboxBox.Content = T("Send to chatbox");
         DebugTypingLogsBox.Content = T("Debug typing logs");
-        ShowTranscriptionLabel.Text = T("Show transcription");
         TranslateMySpeechLabel.Text = T("Translate my speech");
         TranslateIncomingLabel.Text = T("Translate incoming speech");
         TranslationOnlyBox.Content = T("Translation only (no original)");
@@ -588,15 +587,6 @@ public sealed partial class MainPage : Page
         WireCheck(ShowOriginalHmdBox, v => _cfg.OverlayShowOriginalHmd = v);
         WireCheck(ShowOriginalLeftBox, v => _cfg.OverlayShowOriginalLeft = v);
         WireCheck(ShowOriginalRightBox, v => _cfg.OverlayShowOriginalRight = v);
-        // FORK: toggling transcription re-renders the feed, so existing
-        // entries gain/lose their transcription line too.
-        ShowTranscriptionBox.Toggled += (_, _) =>
-        {
-            if (_loading) return;
-            _cfg.FeedShowTranscription = ShowTranscriptionBox.IsOn;
-            RepopulateFeed();
-        };
-
         WireNum(LogSizeBox, v => { _cfg.LogFontSize = v; ApplyLogFont(); });
         WireNum(LogEntriesBox, v => _cfg.LogMaxEntries = v);
         WireNum(UiScaleBox, v =>
@@ -694,7 +684,6 @@ public sealed partial class MainPage : Page
 
             SendToChatboxBox.IsChecked = _cfg.SendToChatbox;
             DebugTypingLogsBox.IsChecked = _cfg.DebugTypingLogs;
-            ShowTranscriptionBox.IsOn = _cfg.FeedShowTranscription;
             TranslateMySpeechBox.IsOn = _cfg.MicTranslation;
             TranslateIncomingBox.IsOn = _cfg.DesktopTranslation;
             TranslationOnlyBox.IsChecked = _cfg.TranslationOnly;
@@ -887,7 +876,7 @@ public sealed partial class MainPage : Page
             Transcription = FeedEntry.Bidi(e.Original),
             MainText = FeedEntry.Bidi(hasTranslation ? e.Translation : e.Original),
             Accent = e.FromDesktop ? IncomingAccent : OwnAccent,
-            TranscriptionVisibility = _cfg.FeedShowTranscription && hasTranslation && e.Original.Length > 0
+            TranscriptionVisibility = hasTranslation && e.Original.Length > 0
                 ? Visibility.Visible : Visibility.Collapsed,
             IsLive = live,
             TranscriptionFontSize = TranscriptionFontSize(),

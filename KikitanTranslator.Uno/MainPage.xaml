@@ -127,14 +127,11 @@
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
-                        <TextBlock x:Name="ShowTranscriptionLabel" Text="Show transcription" VerticalAlignment="Center" TextWrapping="Wrap" />
-                        <ToggleSwitch x:Name="ShowTranscriptionBox" Grid.Column="1" OnContent="" OffContent="" MinWidth="0" />
-                        <TextBlock x:Name="TranslateMySpeechLabel" Grid.Row="1" Text="Translate my speech" VerticalAlignment="Center" TextWrapping="Wrap" />
-                        <ToggleSwitch x:Name="TranslateMySpeechBox" Grid.Row="1" Grid.Column="1" OnContent="" OffContent="" MinWidth="0" />
-                        <TextBlock x:Name="TranslateIncomingLabel" Grid.Row="2" Text="Translate incoming speech" VerticalAlignment="Center" TextWrapping="Wrap" />
-                        <ToggleSwitch x:Name="TranslateIncomingBox" Grid.Row="2" Grid.Column="1" OnContent="" OffContent="" MinWidth="0" />
+                        <TextBlock x:Name="TranslateMySpeechLabel" Text="Translate my speech" VerticalAlignment="Center" TextWrapping="Wrap" />
+                        <ToggleSwitch x:Name="TranslateMySpeechBox" Grid.Column="1" OnContent="" OffContent="" MinWidth="0" />
+                        <TextBlock x:Name="TranslateIncomingLabel" Grid.Row="1" Text="Translate incoming speech" VerticalAlignment="Center" TextWrapping="Wrap" />
+                        <ToggleSwitch x:Name="TranslateIncomingBox" Grid.Row="1" Grid.Column="1" OnContent="" OffContent="" MinWidth="0" />
                     </Grid>
                     </StackPanel>
                     </ScrollViewer>

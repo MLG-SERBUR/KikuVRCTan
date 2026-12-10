@@ -1084,23 +1084,6 @@ public class ConfigObject : INotifyPropertyChanged
         }
     }
 
-    // FORK: show the original transcription alongside the translation in the
-    // app log. Default true.
-    [JsonProperty("feed_show_transcription")] private bool _feedShowTranscription = true;
-
-    [JsonIgnore]
-    public bool FeedShowTranscription
-    {
-        get => _feedShowTranscription;
-        set
-        {
-            if (_feedShowTranscription != value)
-            {
-                _feedShowTranscription = value;
-                OnPropertyChanged();
-            }
-        }
-    }
     // FORK: run the microphone pipeline at all ("Translate my speech").
     // Default true. When false, Start() skips the mic pipeline entirely so
     // only incoming (desktop) speech is transcribed/translated.
