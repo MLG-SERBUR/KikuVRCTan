@@ -554,10 +554,7 @@ public sealed partial class MainPage : Page
         MicCombo.SelectionChanged += (_, _) =>
         {
             if (!_loading && MicCombo.SelectedItem is string name)
-            {
                 _cfg.Microphone = name;
-                UpdateMicLabel();
-            }
         };
         DesktopAudioCombo.SelectionChanged += (_, _) =>
         {
@@ -793,17 +790,20 @@ public sealed partial class MainPage : Page
                 var def = mics.FirstOrDefault(d => d.IsDefault);
                 MicCombo.SelectedIndex = def.Name != null ? MicCombo.Items.IndexOf(def.Name) : 0;
             }
+            _defaultMicName = mics.FirstOrDefault(d => d.IsDefault).Name ?? "";
             UpdateMicLabel();
         }
         finally { _loading = false; }
     }
 
-    // FORK: the Mic label shows the selected mic in parentheses, so the
-    // active device is visible at a glance.
+    // FORK: the Mic label shows the system default mic in parentheses,
+    // so the default device is visible at a glance when choosing.
+    private string _defaultMicName = "";
+
     private void UpdateMicLabel()
     {
-        if (MicCombo.SelectedItem is string name && name.Length > 0)
-            MicLabel.Text = $"{T("Mic:").TrimEnd(':')} ({name}):";
+        if (_defaultMicName.Length > 0)
+            MicLabel.Text = $"{T("Mic:").TrimEnd(':')} ({_defaultMicName}):";
         else
             MicLabel.Text = T("Mic:");
     }
