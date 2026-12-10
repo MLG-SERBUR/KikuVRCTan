@@ -585,40 +585,24 @@
                         <TextBlock x:Name="VoiceGroupHeader" FontWeight="SemiBold" Text="Voice" />
                     </Expander.Header>
                     <StackPanel>
-                        <Grid Margin="0,0,0,6">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="100" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock x:Name="FromVoiceLabel" Text="From:" VerticalAlignment="Center" />
-                            <ComboBox x:Name="FromComboSettings" Grid.Column="1" HorizontalAlignment="Stretch"
+                        <StackPanel Margin="0,0,0,6">
+                            <TextBlock x:Name="FromVoiceLabel" Text="From:" Margin="0,0,0,2" />
+                            <ComboBox x:Name="FromComboSettings" HorizontalAlignment="Stretch"
                                       DisplayMemberPath="Name" PointerWheelChanged="ComboBox_PointerWheelChanged" />
-                        </Grid>
-                        <Grid Margin="0,0,0,6">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="100" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock x:Name="RecognizerLabel" Text="Recognizer:" VerticalAlignment="Center" />
-                            <ComboBox x:Name="RecognizerCombo" Grid.Column="1" HorizontalAlignment="Stretch"
+                        </StackPanel>
+                        <StackPanel Margin="0,0,0,6">
+                            <TextBlock x:Name="RecognizerLabel" Text="Recognizer:" Margin="0,0,0,2" />
+                            <ComboBox x:Name="RecognizerCombo" HorizontalAlignment="Stretch"
                                       DisplayMemberPath="Name" PointerWheelChanged="ComboBox_PointerWheelChanged" />
-                        </Grid>
-                        <Grid Margin="0,0,0,6">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="100" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock x:Name="TranslatorLabel" Text="Translator:" VerticalAlignment="Center" />
-                            <ComboBox x:Name="TranslatorCombo" Grid.Column="1" HorizontalAlignment="Stretch"
+                        </StackPanel>
+                        <StackPanel Margin="0,0,0,6">
+                            <TextBlock x:Name="TranslatorLabel" Text="Translator:" Margin="0,0,0,2" />
+                            <ComboBox x:Name="TranslatorCombo" HorizontalAlignment="Stretch"
                                       DisplayMemberPath="Name" PointerWheelChanged="ComboBox_PointerWheelChanged" />
-                        </Grid>
-                        <Grid Margin="0,0,0,6">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="100" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock x:Name="MicLabel" Text="Mic:" VerticalAlignment="Center" />
-                            <Grid Grid.Column="1">
+                        </StackPanel>
+                        <StackPanel Margin="0,0,0,6">
+                            <TextBlock x:Name="MicLabel" Text="Mic:" Margin="0,0,0,2" />
+                            <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
@@ -629,14 +613,10 @@
                                         Width="80" MinHeight="36" Padding="6,4"
                                         Margin="4,0,0,0" Click="MicRefreshButton_Click" />
                             </Grid>
-                        </Grid>
-                        <Grid Margin="0,0,0,6">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="100" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock x:Name="DesktopAudioLabel" Text="Incoming:" VerticalAlignment="Center" />
-                            <Grid Grid.Column="1">
+                        </StackPanel>
+                        <StackPanel Margin="0,0,0,6">
+                            <TextBlock x:Name="DesktopAudioLabel" Text="Incoming:" Margin="0,0,0,2" />
+                            <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
@@ -647,7 +627,7 @@
                                         Width="80" MinHeight="36" Padding="6,4"
                                         Margin="4,0,0,0" Click="DesktopAudioRefreshButton_Click" />
                             </Grid>
-                        </Grid>
+                        </StackPanel>
                     </StackPanel>
                 </Expander>
                 <Expander HorizontalAlignment="Stretch" Margin="0,0,0,8">
