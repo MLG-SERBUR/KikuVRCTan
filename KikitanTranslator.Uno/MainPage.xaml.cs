@@ -230,7 +230,7 @@ public sealed partial class MainPage : Page
     {
         "Stopped" or "Running" or "Translator unavailable: check API key"
             or "Translation failed" or "Downloading update..." or "Update downloaded"
-            or "You're up to date" or "Update check failed"
+            or "You're up to date" or "Update check failed" or "Checking for updates..."
             or "Mic connecting…" or "Mic disconnected"
             or "Desktop connecting…" or "Desktop disconnected" => T(msg),
         _ => msg,
@@ -975,6 +975,10 @@ public sealed partial class MainPage : Page
     {
         ViewPivot.SelectedItem = MainPivotItem;
         CheckUpdatesButton.IsEnabled = false;
+        // FORK: show progress immediately — the version check takes a
+        // while, and without this the status sits on "Stopped" until the
+        // result lands.
+        StatusText.Text = TranslateStatus("Checking for updates...");
         var result = await _updater.CheckAsync();
         CheckUpdatesButton.IsEnabled = true;
         if (result == Updater.UpdateCheckResult.UpToDate)
