@@ -21,9 +21,9 @@
                     HorizontalAlignment="Stretch" Background="{ThemeResource LayerFillColorDefaultBrush}">
                 <StackPanel HorizontalAlignment="Stretch">
                     <TextBlock Text="{x:Bind Header}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                               FontSize="11" TextWrapping="WrapWholeWords" />
-                    <TextBlock Text="{x:Bind Transcription}" TextWrapping="WrapWholeWords" Visibility="{x:Bind TranscriptionVisibility}" FontSize="{x:Bind TranscriptionFontSize, Mode=OneWay}" />
-                    <TextBlock Text="{x:Bind MainText}" TextWrapping="WrapWholeWords" />
+                               FontSize="11" TextWrapping="WrapWholeWords" IsTextSelectionEnabled="True" />
+                    <TextBlock Text="{x:Bind Transcription}" TextWrapping="WrapWholeWords" Visibility="{x:Bind TranscriptionVisibility}" FontSize="{x:Bind TranscriptionFontSize, Mode=OneWay}" IsTextSelectionEnabled="True" />
+                    <TextBlock Text="{x:Bind MainText}" TextWrapping="WrapWholeWords" IsTextSelectionEnabled="True" />
                 </StackPanel>
             </Border>
         </DataTemplate>
@@ -714,6 +714,12 @@
             <ScrollViewer x:Name="FeedScroll" Grid.Row="1"
                           HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled"
                           Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+                <ScrollViewer.ContextFlyout>
+                    <MenuFlyout>
+                        <MenuFlyoutItem x:Name="CopyAllMenuItem" Text="Copy all" Click="CopyAllMenuItem_Click" />
+                        <MenuFlyoutItem x:Name="AdvancedCopyMenuItem" Text="Advanced copy..." Click="AdvancedCopyMenuItem_Click" />
+                    </MenuFlyout>
+                </ScrollViewer.ContextFlyout>
                 <ItemsRepeater x:Name="FeedList" HorizontalAlignment="Stretch"
                                ItemTemplate="{StaticResource FeedItemTemplate}">
                     <ItemsRepeater.Layout>

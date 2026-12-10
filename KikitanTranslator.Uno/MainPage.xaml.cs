@@ -17,6 +17,7 @@ using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Serilog;
+using Windows.ApplicationModel.DataTransfer;
 using Windows.Foundation;
 using Windows.System;
 using Windows.UI.Core;
@@ -432,6 +433,8 @@ public sealed partial class MainPage : Page
         CheckUpdatesButton.Content = T("Check for updates");
         SendButton.Content = T("Send");
         ManualBox.PlaceholderText = T("Send a chat message...");
+        CopyAllMenuItem.Text = T("Copy all");
+        AdvancedCopyMenuItem.Text = T("Advanced copy...");
         UpdateButton.Content = T("Restart to update");
         MicRefreshButton.Content = T("Refresh");
         StatusText.Text = TranslateStatus(_lastStatus);
@@ -987,6 +990,77 @@ public sealed partial class MainPage : Page
     }
 
     private void SendButton_Click(object sender, RoutedEventArgs e) => SendManualText();
+
+    // FORK: feed copy. "Copy all" copies the whole feed with the saved
+    // options; the feed shows newest first, the copy is oldest first by
+    // default (top to bottom). Live interim entries are not in the engine
+    // feed, so they never land in a copy.
+    private void CopyAllMenuItem_Click(object sender, RoutedEventArgs e) => CopyFeedToClipboard();
+
+    private void CopyFeedToClipboard()
+    {
+        var text = BuildCopyText();
+        if (text.Length == 0) return;
+        var package = new DataPackage { RequestedOperation = DataPackageOperation.Copy };
+        package.SetText(text);
+        Clipboard.SetContent(package);
+    }
+
+    private string BuildCopyText()
+    {
+        var entries = _engine.Feed.GetSnapshot().TakeLast(LogCap());
+        if (_cfg.CopyNewestFirst) entries = entries.Reverse();
+        var blocks = new List<string>();
+        foreach (var e in entries)
+        {
+            var lines = new List<string>();
+            var headerParts = new List<string>();
+            if (_cfg.CopyIncludeTimestamps) headerParts.Add($"[{e.Timestamp:HH:mm:ss}]");
+            if (_cfg.CopyIncludeSpeaker) headerParts.Add(e.FromDesktop ? T("FeedIncoming") : T("FeedYou"));
+            if (headerParts.Count > 0) lines.Add(string.Join(" ", headerParts));
+            var hasTranslation = e.Translation.Length > 0;
+            if (_cfg.CopyIncludeTranscription && hasTranslation && e.Original.Length > 0)
+                lines.Add(FeedEntry.Bidi(e.Original));
+            if (_cfg.CopyIncludeTranslation)
+                lines.Add(FeedEntry.Bidi(hasTranslation ? e.Translation : e.Original));
+            if (lines.Count > 0) blocks.Add(string.Join("\n", lines));
+        }
+        return string.Join("\n\n", blocks);
+    }
+
+    // FORK: "Advanced copy" edits the copy options, saves them for "Copy
+    // all", and copies with them.
+    private async void AdvancedCopyMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        var timestampsBox = new CheckBox { Content = T("Include timestamps"), IsChecked = _cfg.CopyIncludeTimestamps };
+        var speakerBox = new CheckBox { Content = T("Include speaker"), IsChecked = _cfg.CopyIncludeSpeaker };
+        var transcriptionBox = new CheckBox { Content = T("Include original transcription"), IsChecked = _cfg.CopyIncludeTranscription };
+        var translationBox = new CheckBox { Content = T("Include translation"), IsChecked = _cfg.CopyIncludeTranslation };
+        var oldestRadio = new RadioButton { Content = T("Oldest first"), IsChecked = !_cfg.CopyNewestFirst, GroupName = "CopyOrder" };
+        var newestRadio = new RadioButton { Content = T("Newest first"), IsChecked = _cfg.CopyNewestFirst, GroupName = "CopyOrder" };
+        var panel = new StackPanel { Spacing = 8 };
+        panel.Children.Add(timestampsBox);
+        panel.Children.Add(speakerBox);
+        panel.Children.Add(transcriptionBox);
+        panel.Children.Add(translationBox);
+        panel.Children.Add(oldestRadio);
+        panel.Children.Add(newestRadio);
+        var dialog = new ContentDialog
+        {
+            Title = T("Advanced copy"),
+            Content = panel,
+            PrimaryButtonText = T("Copy"),
+            CloseButtonText = T("Cancel"),
+            XamlRoot = this.XamlRoot,
+        };
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+        _cfg.CopyIncludeTimestamps = timestampsBox.IsChecked == true;
+        _cfg.CopyIncludeSpeaker = speakerBox.IsChecked == true;
+        _cfg.CopyIncludeTranscription = transcriptionBox.IsChecked == true;
+        _cfg.CopyIncludeTranslation = translationBox.IsChecked == true;
+        _cfg.CopyNewestFirst = newestRadio.IsChecked == true;
+        CopyFeedToClipboard();
+    }
 
     private void MicRefreshButton_Click(object sender, RoutedEventArgs e) => RefreshMics();
 

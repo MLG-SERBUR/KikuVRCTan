@@ -1135,6 +1135,90 @@ public class ConfigObject : INotifyPropertyChanged
             }
         }
     }
+
+    // FORK: "Copy all" / "Advanced copy" feed options. The advanced dialog
+    // edits these and saves them; "Copy all" uses them as-is. Defaults:
+    // everything included, oldest first (top to bottom).
+    [JsonProperty("copy_include_timestamps")] private bool _copyIncludeTimestamps = true;
+
+    [JsonIgnore]
+    public bool CopyIncludeTimestamps
+    {
+        get => _copyIncludeTimestamps;
+        set
+        {
+            if (_copyIncludeTimestamps != value)
+            {
+                _copyIncludeTimestamps = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    [JsonProperty("copy_include_speaker")] private bool _copyIncludeSpeaker = true;
+
+    [JsonIgnore]
+    public bool CopyIncludeSpeaker
+    {
+        get => _copyIncludeSpeaker;
+        set
+        {
+            if (_copyIncludeSpeaker != value)
+            {
+                _copyIncludeSpeaker = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    [JsonProperty("copy_include_transcription")] private bool _copyIncludeTranscription = true;
+
+    [JsonIgnore]
+    public bool CopyIncludeTranscription
+    {
+        get => _copyIncludeTranscription;
+        set
+        {
+            if (_copyIncludeTranscription != value)
+            {
+                _copyIncludeTranscription = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    [JsonProperty("copy_include_translation")] private bool _copyIncludeTranslation = true;
+
+    [JsonIgnore]
+    public bool CopyIncludeTranslation
+    {
+        get => _copyIncludeTranslation;
+        set
+        {
+            if (_copyIncludeTranslation != value)
+            {
+                _copyIncludeTranslation = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    [JsonProperty("copy_newest_first")] private bool _copyNewestFirst = false;
+
+    [JsonIgnore]
+    public bool CopyNewestFirst
+    {
+        get => _copyNewestFirst;
+        set
+        {
+            if (_copyNewestFirst != value)
+            {
+                _copyNewestFirst = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
     // FORK: Uno UI scale percent for touch/VR use. 100 = current size.
     // Applied live by MainPage; no restart needed.
     [JsonProperty("ui_scale")] private int _uiScale = 100;
