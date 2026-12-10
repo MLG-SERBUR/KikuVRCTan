@@ -78,6 +78,10 @@ public sealed class AppEngine : IDisposable
     // dropdown's "Default (<name>)" entry and the Mic label.
     public string GetDefaultMicrophoneName() => Loopback.GetDefaultCaptureDeviceName();
 
+    // FORK: FriendlyName of the system default output device, for the
+    // incoming dropdown's "Default Output (<name>)" entry.
+    public string GetDefaultOutputDeviceName() => Loopback.GetDefaultRenderDeviceName();
+
     public void Initialize()
     {
         LogMemorySnapshot();

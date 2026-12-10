@@ -562,9 +562,15 @@ public sealed partial class MainPage : Page
         DesktopAudioCombo.SelectionChanged += (_, _) =>
         {
             if (_loading || DesktopAudioCombo.SelectedItem is not string name) return;
-            // FORK: first item is the default (VRChat process loopback);
+            // FORK: "VRChat Only" is the default (process loopback);
+            // "Default Output (...)" follows the system default output;
             // a device name selects that render device instead.
-            _cfg.DesktopAudioDevice = name == T("Default (VRChat process)") ? "" : name;
+            _cfg.DesktopAudioDevice = name switch
+            {
+                var n when n == _vrchatOnlyItem => "",
+                var n when n == _defaultOutputItem => Loopback.DefaultOutputSentinel,
+                _ => name,
+            };
         };
 
         WireCheck(SendToChatboxBox, v => _cfg.SendToChatbox = v);
@@ -799,37 +805,40 @@ public sealed partial class MainPage : Page
                 ? MicCombo.Items.IndexOf(_cfg.Microphone)
                 : 0;
             MicCombo.SelectedIndex = idx >= 0 ? idx : 0;
-            UpdateMicLabel();
         }
         finally { _loading = false; }
     }
 
-    // FORK: the Mic label shows the system default mic in parentheses,
-    // so the default device is visible at a glance when choosing.
+    // FORK: the Mic label is plain "Mic:" — the dropdown's Default
+    // entry already shows the default device, so the label does not
+    // repeat it.
     private string _defaultMicName = "";
     private string _defaultMicItem = "";
 
-    private void UpdateMicLabel()
-    {
-        if (_defaultMicName.Length > 0)
-            MicLabel.Text = $"{T("Mic:").TrimEnd(':')} ({_defaultMicName}):";
-        else
-            MicLabel.Text = T("Mic:");
-    }
+    // FORK: incoming audio source. "VRChat Only" is the actual default
+    // (process loopback) and first; "Default Output (<name>)" follows
+    // the system default output; the rest are fixed render devices.
+    private string _vrchatOnlyItem = "";
+    private string _defaultOutputItem = "";
 
-    // FORK: incoming audio source. First item is the default (VRChat
-    // process loopback); the rest are render devices to loopback instead.
     private void RefreshDesktopAudio()
     {
         _loading = true;
         try
         {
-            var items = new List<string> { T("Default (VRChat process)") };
-            items.AddRange(_engine.GetPlaybackDevices());
+            _vrchatOnlyItem = T("VRChat Only");
+            var defaultOutputName = _engine.GetDefaultOutputDeviceName();
+            _defaultOutputItem = $"{T("Default Output")} ({defaultOutputName})";
+            var items = new List<string> { _vrchatOnlyItem, _defaultOutputItem };
+            items.AddRange(_engine.GetPlaybackDevices()
+                .Where(n => n != defaultOutputName));
             DesktopAudioCombo.ItemsSource = items;
-            var idx = _cfg.DesktopAudioDevice.Length > 0
-                ? DesktopAudioCombo.Items.IndexOf(_cfg.DesktopAudioDevice)
-                : 0;
+            var idx = _cfg.DesktopAudioDevice switch
+            {
+                "" => 0,
+                var d when d == Loopback.DefaultOutputSentinel => 1,
+                var name => DesktopAudioCombo.Items.IndexOf(name),
+            };
             DesktopAudioCombo.SelectedIndex = idx >= 0 ? idx : 0;
         }
         finally { _loading = false; }

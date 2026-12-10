@@ -47,6 +47,19 @@ public class Loopback : ICapture
         return enumerator.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Console).FriendlyName;
     }
 
+    // FORK: FriendlyName of the system default render device, for the
+    // incoming dropdown's "Default Output (<name>)" entry.
+    public static string GetDefaultRenderDeviceName()
+    {
+        using var enumerator = new MMDeviceEnumerator();
+        return enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Console).FriendlyName;
+    }
+
+    // FORK: config value meaning "loopback the system default output
+    // device" (follow the default), as opposed to a fixed device name
+    // or empty (VRChat process loopback).
+    public const string DefaultOutputSentinel = "__default_output__";
+
     public bool Start()
     {
         if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 20348))
@@ -72,7 +85,11 @@ public class Loopback : ICapture
             {
                 // FORK: a configured render device replaces the VRChat
                 // process loopback — capture that device's output instead.
+                // The Default Output sentinel resolves to the system
+                // default render device at start time.
                 var deviceName = AppConfig.ConfigObject.DesktopAudioDevice;
+                if (deviceName == DefaultOutputSentinel)
+                    deviceName = GetDefaultRenderDeviceName();
                 if (deviceName.Length > 0)
                 {
                     session = new CaptureSession(null, deviceName);
