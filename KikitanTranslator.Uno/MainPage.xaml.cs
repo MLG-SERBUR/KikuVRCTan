@@ -7,6 +7,7 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using KikitanTranslator.Capture;
 using KikitanTranslator.Utility;
 using Microsoft.UI.Input;
 using Microsoft.UI.Text;
