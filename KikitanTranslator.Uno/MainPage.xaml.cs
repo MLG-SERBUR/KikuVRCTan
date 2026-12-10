@@ -109,6 +109,7 @@ public sealed class LeftWrapPanel : Panel
 // "…" until its final replaces it.
 public sealed class FeedItemView : INotifyPropertyChanged
 {
+    public required FeedEntry Entry { get; init; }
     public required string Header { get; init; }
     public required string Transcription { get; init; }
     public required string MainText { get; init; }
@@ -116,6 +117,35 @@ public sealed class FeedItemView : INotifyPropertyChanged
     public required Visibility TranscriptionVisibility { get; init; }
     public required bool IsLive { get; init; }
     public double Opacity => IsLive ? 0.6 : 1;
+
+    // FORK: message selection ("Select messages"). IsSelected is the
+    // checkbox state; SelectionMode shows the checkboxes (live interim
+    // entries never get one — they are not copyable). The checkbox column
+    // collapses to zero width when hidden, so the feed looks unchanged
+    // outside selection mode.
+    private bool _isSelected;
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set { if (_isSelected != value) { _isSelected = value; OnPropertyChanged(); } }
+    }
+
+    private bool _selectionMode;
+    public bool SelectionMode
+    {
+        get => _selectionMode;
+        set
+        {
+            if (_selectionMode != value)
+            {
+                _selectionMode = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(CheckBoxVisibility));
+            }
+        }
+    }
+
+    public Visibility CheckBoxVisibility => SelectionMode && !IsLive ? Visibility.Visible : Visibility.Collapsed;
 
     // FORK: the original text renders smaller than the translation (0.8x
     // the log font size), so the translation is the primary line. Settable
@@ -145,6 +175,8 @@ public sealed partial class MainPage : Page
     private readonly AppEngine _engine;
     private readonly ConfigObject _cfg;
     private readonly ObservableCollection<FeedItemView> _feedItems = new();
+    // FORK: message selection ("Select messages"); see SetSelectionMode.
+    private bool _selectionMode;
     // FORK: the provisional live entries (one per side); see UpdateLiveFeedItem.
     private FeedItemView? _liveMicItem;
     private FeedItemView? _liveDesktopItem;
@@ -435,6 +467,10 @@ public sealed partial class MainPage : Page
         ManualBox.PlaceholderText = T("Send a chat message...");
         CopyAllMenuItem.Text = T("Copy all");
         AdvancedCopyMenuItem.Text = T("Advanced copy...");
+        SelectMessagesMenuItem.Text = T("Select messages");
+        CopySelectedButton.Content = T("Copy");
+        AdvancedCopySelectedButton.Content = T("Advanced copy...");
+        CancelSelectionButton.Content = T("Cancel");
         UpdateButton.Content = T("Restart to update");
         MicRefreshButton.Content = T("Refresh");
         StatusText.Text = TranslateStatus(_lastStatus);
@@ -875,6 +911,7 @@ public sealed partial class MainPage : Page
         var hasTranslation = e.Translation.Length > 0;
         return new FeedItemView
         {
+            Entry = e,
             Header = $"[{e.Timestamp:HH:mm:ss}] {(e.FromDesktop ? T("FeedIncoming") : T("FeedYou"))}" + (live ? " …" : ""),
             Transcription = FeedEntry.Bidi(e.Original),
             MainText = FeedEntry.Bidi(hasTranslation ? e.Translation : e.Original),
@@ -883,6 +920,7 @@ public sealed partial class MainPage : Page
                 ? Visibility.Visible : Visibility.Collapsed,
             IsLive = live,
             TranscriptionFontSize = TranscriptionFontSize(),
+            SelectionMode = _selectionMode,
         };
     }
 
@@ -959,6 +997,7 @@ public sealed partial class MainPage : Page
 
     private void ClearFeedButton_Click(object sender, RoutedEventArgs e)
     {
+        SetSelectionMode(false);
         _engine.Feed.Clear();
         _feedItems.Clear();
     }
@@ -998,18 +1037,52 @@ public sealed partial class MainPage : Page
     private void CopyAllMenuItem_Click(object sender, RoutedEventArgs e) => CopyFeedToClipboard();
 
     private void CopyFeedToClipboard()
+        => SetClipboardText(BuildCopyText(_engine.Feed.GetSnapshot().TakeLast(LogCap())));
+
+    private static void SetClipboardText(string text)
     {
-        var text = BuildCopyText();
         if (text.Length == 0) return;
         var package = new DataPackage { RequestedOperation = DataPackageOperation.Copy };
         package.SetText(text);
         Clipboard.SetContent(package);
     }
 
-    private string BuildCopyText()
+    // FORK: message selection ("Select messages"). The bar's Copy copies
+    // the checked entries (live interims excluded) with the saved options,
+    // then leaves selection mode.
+    private void SelectMessagesMenuItem_Click(object sender, RoutedEventArgs e) => SetSelectionMode(true);
+
+    private void SetSelectionMode(bool on)
     {
-        var entries = _engine.Feed.GetSnapshot().TakeLast(LogCap());
-        if (_cfg.CopyNewestFirst) entries = entries.Reverse();
+        _selectionMode = on;
+        foreach (var item in _feedItems)
+        {
+            item.SelectionMode = on;
+            item.IsSelected = false;
+        }
+        SelectionBar.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void CopySelectedButton_Click(object sender, RoutedEventArgs e)
+    {
+        CopySelectedToClipboard();
+        SetSelectionMode(false);
+    }
+
+    private void CopySelectedToClipboard()
+    {
+        var selected = _feedItems.Where(i => i.IsSelected && !i.IsLive).Select(i => i.Entry).Reverse();
+        SetClipboardText(BuildCopyText(selected));
+    }
+
+    private void CancelSelectionButton_Click(object sender, RoutedEventArgs e) => SetSelectionMode(false);
+
+    private async void AdvancedCopySelectedButton_Click(object sender, RoutedEventArgs e) => await ShowAdvancedCopyDialog(selectedOnly: true);
+
+    // `chronological` is oldest first; the order option flips it.
+    private string BuildCopyText(IEnumerable<FeedEntry> chronological)
+    {
+        var entries = _cfg.CopyNewestFirst ? chronological.Reverse() : chronological;
         var blocks = new List<string>();
         foreach (var e in entries)
         {
@@ -1029,8 +1102,11 @@ public sealed partial class MainPage : Page
     }
 
     // FORK: "Advanced copy" edits the copy options, saves them for "Copy
-    // all", and copies with them.
-    private async void AdvancedCopyMenuItem_Click(object sender, RoutedEventArgs e)
+    // all", and copies with them — all entries, or just the checked ones
+    // when called from the selection bar.
+    private async void AdvancedCopyMenuItem_Click(object sender, RoutedEventArgs e) => await ShowAdvancedCopyDialog(selectedOnly: false);
+
+    private async Task ShowAdvancedCopyDialog(bool selectedOnly)
     {
         var timestampsBox = new CheckBox { Content = T("Include timestamps"), IsChecked = _cfg.CopyIncludeTimestamps };
         var speakerBox = new CheckBox { Content = T("Include speaker"), IsChecked = _cfg.CopyIncludeSpeaker };
@@ -1059,7 +1135,15 @@ public sealed partial class MainPage : Page
         _cfg.CopyIncludeTranscription = transcriptionBox.IsChecked == true;
         _cfg.CopyIncludeTranslation = translationBox.IsChecked == true;
         _cfg.CopyNewestFirst = newestRadio.IsChecked == true;
-        CopyFeedToClipboard();
+        if (selectedOnly)
+        {
+            CopySelectedToClipboard();
+            SetSelectionMode(false);
+        }
+        else
+        {
+            CopyFeedToClipboard();
+        }
     }
 
     private void MicRefreshButton_Click(object sender, RoutedEventArgs e) => RefreshMics();

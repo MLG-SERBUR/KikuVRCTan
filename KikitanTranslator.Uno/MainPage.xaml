@@ -17,7 +17,14 @@
                        HorizontalAlignment="Stretch" VerticalAlignment="Center" />
         </DataTemplate>
                         <DataTemplate x:Key="FeedItemTemplate" x:DataType="local:FeedItemView">
-            <Border BorderThickness="3,0,0,0" BorderBrush="{x:Bind Accent}" Padding="6,4,6,4" Margin="0,0,0,2" Opacity="{x:Bind Opacity}"
+            <Grid HorizontalAlignment="Stretch" Margin="0,0,0,2">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <CheckBox IsChecked="{x:Bind IsSelected, Mode=TwoWay}" Visibility="{x:Bind CheckBoxVisibility, Mode=OneWay}"
+                          VerticalAlignment="Top" Margin="0,6,8,0" MinWidth="0" />
+                <Border Grid.Column="1" BorderThickness="3,0,0,0" BorderBrush="{x:Bind Accent}" Padding="6,4,6,4" Opacity="{x:Bind Opacity}"
                     HorizontalAlignment="Stretch" Background="{ThemeResource LayerFillColorDefaultBrush}">
                 <StackPanel HorizontalAlignment="Stretch">
                     <TextBlock Text="{x:Bind Header}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -26,6 +33,7 @@
                     <TextBlock Text="{x:Bind MainText}" TextWrapping="WrapWholeWords" IsTextSelectionEnabled="True" />
                 </StackPanel>
             </Border>
+            </Grid>
         </DataTemplate>
     </Page.Resources>
 
@@ -544,12 +552,6 @@
                     <ScrollViewer x:Name="SettingsScroll" HorizontalAlignment="Stretch"
                                   HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled">
                 <StackPanel>
-                <Button x:Name="ClearFeedButton" Content="Clear feed" ContentTemplate="{StaticResource ButtonTextTemplate}"
-                        HorizontalAlignment="Left" MinHeight="36" Padding="8,4" Margin="0,0,0,8"
-                        Click="ClearFeedButton_Click" />
-                <Button x:Name="CheckUpdatesButton" Content="Check for updates" ContentTemplate="{StaticResource ButtonTextTemplate}"
-                        HorizontalAlignment="Left" MinHeight="36" Padding="8,4" Margin="0,0,0,8"
-                        Click="CheckUpdatesButton_Click" />
                 <Expander HorizontalAlignment="Stretch" Margin="0,0,0,8">
                     <Expander.Header>
                         <TextBlock x:Name="VoiceGroupHeader" FontWeight="SemiBold" Text="Voice" />
@@ -670,6 +672,12 @@
                         </Grid>
                     </StackPanel>
                 </Expander>
+                <Button x:Name="ClearFeedButton" Content="Clear feed" ContentTemplate="{StaticResource ButtonTextTemplate}"
+                        HorizontalAlignment="Left" MinHeight="36" Padding="8,4" Margin="0,0,0,8"
+                        Click="ClearFeedButton_Click" />
+                <Button x:Name="CheckUpdatesButton" Content="Check for updates" ContentTemplate="{StaticResource ButtonTextTemplate}"
+                        HorizontalAlignment="Left" MinHeight="36" Padding="8,4" Margin="0,0,0,8"
+                        Click="CheckUpdatesButton_Click" />
                     </StackPanel>
                     </ScrollViewer>
                 </PivotItem>
@@ -698,6 +706,7 @@
         <Grid Grid.Column="2">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
             <Grid x:Name="ManualInputGrid" HorizontalAlignment="Stretch" Margin="0,8,8,8">
@@ -711,13 +720,26 @@
                 <Button x:Name="SendButton" Grid.Column="1" Content="Send" ContentTemplate="{StaticResource ButtonTextTemplate}"
                         Width="76" MinHeight="36" Padding="6,4" Margin="6,0,0,0" Click="SendButton_Click" />
             </Grid>
-            <ScrollViewer x:Name="FeedScroll" Grid.Row="1"
+            <!-- FORK: message-selection bar. A layout row, not a floating
+                 overlay, so it never covers a message — even scrolled, the
+                 feed sits below it. Hidden outside selection mode. -->
+            <StackPanel x:Name="SelectionBar" Grid.Row="1" Orientation="Horizontal" Spacing="8"
+                        Margin="0,0,8,8" Visibility="Collapsed">
+                <Button x:Name="CopySelectedButton" Content="Copy" ContentTemplate="{StaticResource ButtonTextTemplate}"
+                        MinHeight="36" Padding="8,4" Click="CopySelectedButton_Click" />
+                <Button x:Name="AdvancedCopySelectedButton" Content="Advanced copy..." ContentTemplate="{StaticResource ButtonTextTemplate}"
+                        MinHeight="36" Padding="8,4" Click="AdvancedCopySelectedButton_Click" />
+                <Button x:Name="CancelSelectionButton" Content="Cancel" ContentTemplate="{StaticResource ButtonTextTemplate}"
+                        MinHeight="36" Padding="8,4" Click="CancelSelectionButton_Click" />
+            </StackPanel>
+            <ScrollViewer x:Name="FeedScroll" Grid.Row="2"
                           HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled"
                           Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
                 <ScrollViewer.ContextFlyout>
                     <MenuFlyout>
                         <MenuFlyoutItem x:Name="CopyAllMenuItem" Text="Copy all" Click="CopyAllMenuItem_Click" />
                         <MenuFlyoutItem x:Name="AdvancedCopyMenuItem" Text="Advanced copy..." Click="AdvancedCopyMenuItem_Click" />
+                        <MenuFlyoutItem x:Name="SelectMessagesMenuItem" Text="Select messages" Click="SelectMessagesMenuItem_Click" />
                     </MenuFlyout>
                 </ScrollViewer.ContextFlyout>
                 <ItemsRepeater x:Name="FeedList" HorizontalAlignment="Stretch"

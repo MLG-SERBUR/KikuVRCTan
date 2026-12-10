@@ -1138,7 +1138,7 @@ public class ConfigObject : INotifyPropertyChanged
 
     // FORK: "Copy all" / "Advanced copy" feed options. The advanced dialog
     // edits these and saves them; "Copy all" uses them as-is. Defaults:
-    // everything included, oldest first (top to bottom).
+    // timestamps plus the message text, oldest first (top to bottom).
     [JsonProperty("copy_include_timestamps")] private bool _copyIncludeTimestamps = true;
 
     [JsonIgnore]
@@ -1155,7 +1155,7 @@ public class ConfigObject : INotifyPropertyChanged
         }
     }
 
-    [JsonProperty("copy_include_speaker")] private bool _copyIncludeSpeaker = true;
+    [JsonProperty("copy_include_speaker")] private bool _copyIncludeSpeaker = false;
 
     [JsonIgnore]
     public bool CopyIncludeSpeaker
@@ -1171,7 +1171,7 @@ public class ConfigObject : INotifyPropertyChanged
         }
     }
 
-    [JsonProperty("copy_include_transcription")] private bool _copyIncludeTranscription = true;
+    [JsonProperty("copy_include_transcription")] private bool _copyIncludeTranscription = false;
 
     [JsonIgnore]
     public bool CopyIncludeTranscription
