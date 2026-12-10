@@ -630,6 +630,24 @@
                                         Margin="4,0,0,0" Click="MicRefreshButton_Click" />
                             </Grid>
                         </Grid>
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="100" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="DesktopAudioLabel" Text="Incoming:" VerticalAlignment="Center" />
+                            <Grid Grid.Column="1">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <ComboBox x:Name="DesktopAudioCombo" HorizontalAlignment="Stretch"
+                                          PointerWheelChanged="ComboBox_PointerWheelChanged" />
+                                <Button x:Name="DesktopAudioRefreshButton" Grid.Column="1" Content="Refresh" ContentTemplate="{StaticResource ButtonTextTemplate}"
+                                        Width="80" MinHeight="36" Padding="6,4"
+                                        Margin="4,0,0,0" Click="DesktopAudioRefreshButton_Click" />
+                            </Grid>
+                        </Grid>
                     </StackPanel>
                 </Expander>
                 <Expander HorizontalAlignment="Stretch" Margin="0,0,0,8">

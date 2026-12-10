@@ -141,6 +141,25 @@ public class ConfigObject : INotifyPropertyChanged
         }
     }
 
+    // FORK: incoming (desktop/loopback) audio source. Empty = default
+    // (VRChat process loopback); otherwise the FriendlyName of a render
+    // device to loopback-capture instead.
+    [JsonProperty("desktop_audio_device")] private string _desktopAudioDevice = string.Empty;
+
+    [JsonIgnore]
+    public string DesktopAudioDevice
+    {
+        get => _desktopAudioDevice;
+        set
+        {
+            if (_desktopAudioDevice != value)
+            {
+                _desktopAudioDevice = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
     [JsonProperty("translation_only")] private bool _translationOnly = false;
 
     [JsonIgnore]

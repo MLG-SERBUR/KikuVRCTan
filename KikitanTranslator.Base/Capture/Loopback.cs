@@ -27,6 +27,16 @@ public class Loopback : ICapture
     public Loopback(string sileroModelPath) => _sileroModelPath = sileroModelPath;
     public uint GetSampleRate() => SampleRate;
 
+    // FORK: render (playback) devices available for incoming loopback
+    // capture. Used by the UI dropdown; the capture itself resolves the
+    // chosen FriendlyName back to an MMDevice at Start time.
+    public static string[] GetRenderDevices()
+    {
+        using var enumerator = new MMDeviceEnumerator();
+        return enumerator.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active)
+            .Select(d => d.FriendlyName).ToArray();
+    }
+
     public bool Start()
     {
         if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 20348))
@@ -50,35 +60,54 @@ public class Loopback : ICapture
             }
             else
             {
-                Process? process = null;
-                try
+                // FORK: a configured render device replaces the VRChat
+                // process loopback — capture that device's output instead.
+                var deviceName = AppConfig.ConfigObject.DesktopAudioDevice;
+                if (deviceName.Length > 0)
                 {
-                    process = FindVRChat();
-                    if (process == null)
-                    {
-                        Log.Warning("[LOOP] VRChat.exe is not running in this Windows session");
-                        return false;
-                    }
-
-                    session = new CaptureSession(process);
+                    session = new CaptureSession(null, deviceName);
                     session.Thread = new Thread(() => Capture(session))
                     {
                         IsBackground = true,
-                        Name = "VRChat process audio capture"
+                        Name = "Render device loopback capture"
                     };
 
                     _session = session;
 
                     session.Thread.Start();
                 }
-                catch (Exception e)
+                else
                 {
-                    _session?.Cancellation.Dispose();
-                    _session = null;
-                    process?.Dispose();
-                    Log.Error(e, "[LOOP] Unable to start VRChat process capture");
+                    Process? process = null;
+                    try
+                    {
+                        process = FindVRChat();
+                        if (process == null)
+                        {
+                            Log.Warning("[LOOP] VRChat.exe is not running in this Windows session");
+                            return false;
+                        }
 
-                    return false;
+                        session = new CaptureSession(process, null);
+                        session.Thread = new Thread(() => Capture(session))
+                        {
+                            IsBackground = true,
+                            Name = "VRChat process audio capture"
+                        };
+
+                        _session = session;
+
+                        session.Thread.Start();
+                    }
+                    catch (Exception e)
+                    {
+                        _session?.Cancellation.Dispose();
+                        _session = null;
+                        process?.Dispose();
+                        Log.Error(e, "[LOOP] Unable to start VRChat process capture");
+
+                        return false;
+                    }
                 }
             }
         }
@@ -154,11 +183,15 @@ public class Loopback : ICapture
         {
             var token = session.Cancellation.Token;
             using var ready = new AutoResetEvent(false);
-            using var client = ActivateProcess(session.Process.Id, token);
+            // FORK: device mode loops back a render device; process mode
+            // loops back the VRChat process. Same pipeline after this.
+            using var client = session.Process != null
+                ? ActivateProcess(session.Process.Id, token)
+                : ActivateDevice(session.DeviceName!, token);
             using var vad = new SileroVad(_sileroModelPath);
 
             token.ThrowIfCancellationRequested();
-            if (session.Process.HasExited)
+            if (session.Process is { HasExited: true })
                 throw new InvalidOperationException("VRChat exited before capture could start.");
 
             Log.Debug("[LOOP] Initializing audio client: sampleRate=16000, channels=1, bitsPerSample=16");
@@ -173,7 +206,10 @@ public class Loopback : ICapture
             try
             {
                 token.ThrowIfCancellationRequested();
-                Log.Information("[LOOP] Capturing VRChat.exe process tree (PID {ProcessId})", session.Process.Id);
+                if (session.Process != null)
+                    Log.Information("[LOOP] Capturing VRChat.exe process tree (PID {ProcessId})", session.Process.Id);
+                else
+                    Log.Information("[LOOP] Capturing render device ({DeviceName})", session.DeviceName);
                 session.Started.TrySetResult(true);
                 ReadPackets(session, capture, ready, vad);
             }
@@ -191,7 +227,7 @@ public class Loopback : ICapture
         }
         finally
         {
-            session.Process.Dispose();
+            session.Process?.Dispose();
             lock (_lifecycleLock)
             {
                 if (ReferenceEquals(_session, session)) _session = null;
@@ -219,7 +255,7 @@ public class Loopback : ICapture
             if (WaitHandle.WaitAny(waits, 250) == 0) break;
             if (processCheck.ElapsedMilliseconds >= 1000)
             {
-                if (session.Process.HasExited)
+                if (session.Process is { HasExited: true })
                 {
                     Log.Information("[LOOP] VRChat exited; stopping process capture");
                     break;
@@ -339,9 +375,23 @@ public class Loopback : ICapture
         }
     }
 
-    private sealed class CaptureSession(Process process)
+    // FORK: resolves a render device by FriendlyName and returns its
+    // audio client for loopback capture. Throws if the device is gone.
+    private static AudioClient ActivateDevice(string deviceName, CancellationToken token)
     {
-        public readonly Process Process = process;
+        using var enumerator = new MMDeviceEnumerator();
+        var device = enumerator.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active)
+            .FirstOrDefault(d => d.FriendlyName == deviceName)
+            ?? throw new InvalidOperationException($"Render device not found: {deviceName}");
+        token.ThrowIfCancellationRequested();
+        Log.Debug("[LOOP] Render device loopback activation: {DeviceName}", deviceName);
+        return device.AudioClient;
+    }
+
+    private sealed class CaptureSession(Process? process, string? deviceName)
+    {
+        public readonly Process? Process = process;
+        public readonly string? DeviceName = deviceName;
         public readonly CancellationTokenSource Cancellation = new();
         public readonly TaskCompletionSource<bool> Started = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public Thread Thread = null!;

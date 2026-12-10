@@ -69,6 +69,11 @@ public sealed class AppEngine : IDisposable
         return engine.CaptureDevices;
     }
 
+    // FORK: render (playback) devices for the incoming loopback source
+    // dropdown. Names are NAudio FriendlyNames, matching what the
+    // Loopback capture resolves.
+    public string[] GetPlaybackDevices() => Loopback.GetRenderDevices();
+
     public void Initialize()
     {
         LogMemorySnapshot();

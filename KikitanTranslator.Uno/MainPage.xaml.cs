@@ -443,6 +443,7 @@ public sealed partial class MainPage : Page
         RecognizerLabel.Text = T("Recognizer:");
         TranslatorLabel.Text = T("Translator:");
         MicLabel.Text = T("Mic:");
+        DesktopAudioLabel.Text = T("Incoming:");
         LogSizeLabel.Text = T("Log font size:");
         LogEntriesLabel.Text = T("Max log entries:");
         UiSizeLabel.Text = T("UI size %:");
@@ -552,7 +553,18 @@ public sealed partial class MainPage : Page
         };
         MicCombo.SelectionChanged += (_, _) =>
         {
-            if (!_loading && MicCombo.SelectedItem is string name) _cfg.Microphone = name;
+            if (!_loading && MicCombo.SelectedItem is string name)
+            {
+                _cfg.Microphone = name;
+                UpdateMicLabel();
+            }
+        };
+        DesktopAudioCombo.SelectionChanged += (_, _) =>
+        {
+            if (_loading || DesktopAudioCombo.SelectedItem is not string name) return;
+            // FORK: first item is the default (VRChat process loopback);
+            // a device name selects that render device instead.
+            _cfg.DesktopAudioDevice = name == T("Default (VRChat process)") ? "" : name;
         };
 
         WireCheck(SendToChatboxBox, v => _cfg.SendToChatbox = v);
@@ -742,6 +754,7 @@ public sealed partial class MainPage : Page
             OpacityRightValueLabel.Text = ((int)OpacityRightSlider.Value) + "%";
 
             RefreshMics();
+            RefreshDesktopAudio();
             RefreshTargetQuickButtons();
         }
         finally { _loading = false; }
@@ -780,6 +793,35 @@ public sealed partial class MainPage : Page
                 var def = mics.FirstOrDefault(d => d.IsDefault);
                 MicCombo.SelectedIndex = def.Name != null ? MicCombo.Items.IndexOf(def.Name) : 0;
             }
+            UpdateMicLabel();
+        }
+        finally { _loading = false; }
+    }
+
+    // FORK: the Mic label shows the selected mic in parentheses, so the
+    // active device is visible at a glance.
+    private void UpdateMicLabel()
+    {
+        if (MicCombo.SelectedItem is string name && name.Length > 0)
+            MicLabel.Text = $"{T("Mic:").TrimEnd(':')} ({name}):";
+        else
+            MicLabel.Text = T("Mic:");
+    }
+
+    // FORK: incoming audio source. First item is the default (VRChat
+    // process loopback); the rest are render devices to loopback instead.
+    private void RefreshDesktopAudio()
+    {
+        _loading = true;
+        try
+        {
+            var items = new List<string> { T("Default (VRChat process)") };
+            items.AddRange(_engine.GetPlaybackDevices());
+            DesktopAudioCombo.ItemsSource = items;
+            var idx = _cfg.DesktopAudioDevice.Length > 0
+                ? DesktopAudioCombo.Items.IndexOf(_cfg.DesktopAudioDevice)
+                : 0;
+            DesktopAudioCombo.SelectedIndex = idx >= 0 ? idx : 0;
         }
         finally { _loading = false; }
     }
@@ -944,6 +986,8 @@ public sealed partial class MainPage : Page
     private void SendButton_Click(object sender, RoutedEventArgs e) => SendManualText();
 
     private void MicRefreshButton_Click(object sender, RoutedEventArgs e) => RefreshMics();
+
+    private void DesktopAudioRefreshButton_Click(object sender, RoutedEventArgs e) => RefreshDesktopAudio();
 
     private void QuickButton_Click(object sender, RoutedEventArgs e)
     {
