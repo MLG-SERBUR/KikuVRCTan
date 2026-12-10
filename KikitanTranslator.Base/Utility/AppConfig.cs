@@ -492,25 +492,7 @@ public class ConfigObject : INotifyPropertyChanged
         }
     }
 
-    // FORK: HMD overlay max width in canvas pixels — the width the
-    // text wraps at. Default 1000.
-    [JsonProperty("overlay_max_width_px_hmd")] private int _overlayMaxWidthPxHmd = 1000;
-
-    [JsonIgnore]
-    public int OverlayMaxWidthPxHmd
-    {
-        get => _overlayMaxWidthPxHmd;
-        set
-        {
-            if (_overlayMaxWidthPxHmd != value)
-            {
-                _overlayMaxWidthPxHmd = value;
-                OnPropertyChanged();
-            }
-        }
-    }
-
-    [JsonProperty("overlay_font_size_left")] private int _overlayFontSizeLeft = 64;
+    [JsonProperty("overlay_font_size_left")] private int _overlayFontSizeLeft = 24;
 
     [JsonIgnore]
     public int OverlayFontSizeLeft
@@ -526,25 +508,7 @@ public class ConfigObject : INotifyPropertyChanged
         }
     }
 
-    // FORK: left-hand overlay max width in canvas pixels — the width
-    // the text wraps at. Default 1000.
-    [JsonProperty("overlay_max_width_px_left")] private int _overlayMaxWidthPxLeft = 1000;
-
-    [JsonIgnore]
-    public int OverlayMaxWidthPxLeft
-    {
-        get => _overlayMaxWidthPxLeft;
-        set
-        {
-            if (_overlayMaxWidthPxLeft != value)
-            {
-                _overlayMaxWidthPxLeft = value;
-                OnPropertyChanged();
-            }
-        }
-    }
-
-    [JsonProperty("overlay_font_size_right")] private int _overlayFontSizeRight = 64;
+    [JsonProperty("overlay_font_size_right")] private int _overlayFontSizeRight = 24;
 
     [JsonIgnore]
     public int OverlayFontSizeRight
@@ -555,24 +519,6 @@ public class ConfigObject : INotifyPropertyChanged
             if (_overlayFontSizeRight != value)
             {
                 _overlayFontSizeRight = value;
-                OnPropertyChanged();
-            }
-        }
-    }
-
-    // FORK: right-hand overlay max width in canvas pixels — the width
-    // the text wraps at. Default 1000.
-    [JsonProperty("overlay_max_width_px_right")] private int _overlayMaxWidthPxRight = 1000;
-
-    [JsonIgnore]
-    public int OverlayMaxWidthPxRight
-    {
-        get => _overlayMaxWidthPxRight;
-        set
-        {
-            if (_overlayMaxWidthPxRight != value)
-            {
-                _overlayMaxWidthPxRight = value;
                 OnPropertyChanged();
             }
         }

@@ -197,6 +197,11 @@ public sealed class AppEngine : IDisposable
         }, null, 600, Timeout.Infinite);
     }
 
+    // FORK: VR texture pixels per centimeter of panel width. The VR
+    // texture width is panel width times this, so panel width plus font
+    // size dictate wrapping with no separate width setting.
+    private const int VrTexturePxPerCm = 11;
+
     private static FeedPipeAnchorConfigDto AnchorConfig(int fontSize, int maxEntries, int widthCm, int opacity, int displaySec, int fadeoutSec, bool showOriginal, int maxWidthPx = 2000) => new()
     {
         FontSize = fontSize,
@@ -228,13 +233,13 @@ public sealed class AppEngine : IDisposable
             Running = _running,
             TranscriptionOnly = cfg.SpeechToTextOnly,
             Desktop = AnchorConfig(cfg.OverlayFontSizeDesktop, cfg.OverlayMaxEntriesDesktop, cfg.OverlayWidthCmDesktop, cfg.OverlayOpacityDesktop, cfg.OverlayDisplayDurationSecDesktop, cfg.OverlayFadeoutDurationSecDesktop, cfg.OverlayShowOriginalDesktop, cfg.OverlayMaxWidthPx),
-            // FORK: VR anchors have no font-size setting — the font is
-            // anchored to the text width (fixed 36px in the texture, so
-            // the text width sets the text size and the wrap point).
-            // Only the desktop overlay keeps a font-size setting.
-            Hmd = AnchorConfig(36, cfg.OverlayMaxEntriesHmd, cfg.OverlayWidthCmHmd, cfg.OverlayOpacityHmd, cfg.OverlayDisplayDurationSecHmd, cfg.OverlayFadeoutDurationSecHmd, cfg.OverlayShowOriginalHmd, cfg.OverlayMaxWidthPxHmd),
-            Left = AnchorConfig(36, cfg.OverlayMaxEntriesLeft, cfg.OverlayWidthCmLeft, cfg.OverlayOpacityLeft, cfg.OverlayDisplayDurationSecLeft, cfg.OverlayFadeoutDurationSecLeft, cfg.OverlayShowOriginalLeft, cfg.OverlayMaxWidthPxLeft),
-            Right = AnchorConfig(36, cfg.OverlayMaxEntriesRight, cfg.OverlayWidthCmRight, cfg.OverlayOpacityRight, cfg.OverlayDisplayDurationSecRight, cfg.OverlayFadeoutDurationSecRight, cfg.OverlayShowOriginalRight, cfg.OverlayMaxWidthPxRight),
+            // FORK: VR texture width is derived from the panel width, not
+            // a setting — panel width plus font size dictate wrapping.
+            // 11 px/cm keeps the HMD feel (90cm -> ~1000px, font 36 ->
+            // ~3.3cm tall text).
+            Hmd = AnchorConfig(cfg.OverlayFontSizeHmd, cfg.OverlayMaxEntriesHmd, cfg.OverlayWidthCmHmd, cfg.OverlayOpacityHmd, cfg.OverlayDisplayDurationSecHmd, cfg.OverlayFadeoutDurationSecHmd, cfg.OverlayShowOriginalHmd, cfg.OverlayWidthCmHmd * VrTexturePxPerCm),
+            Left = AnchorConfig(cfg.OverlayFontSizeLeft, cfg.OverlayMaxEntriesLeft, cfg.OverlayWidthCmLeft, cfg.OverlayOpacityLeft, cfg.OverlayDisplayDurationSecLeft, cfg.OverlayFadeoutDurationSecLeft, cfg.OverlayShowOriginalLeft, cfg.OverlayWidthCmLeft * VrTexturePxPerCm),
+            Right = AnchorConfig(cfg.OverlayFontSizeRight, cfg.OverlayMaxEntriesRight, cfg.OverlayWidthCmRight, cfg.OverlayOpacityRight, cfg.OverlayDisplayDurationSecRight, cfg.OverlayFadeoutDurationSecRight, cfg.OverlayShowOriginalRight, cfg.OverlayWidthCmRight * VrTexturePxPerCm),
             PosXHmd = cfg.OverlayPosXHmd,
             PosYHmd = cfg.OverlayPosYHmd,
             PosZHmd = cfg.OverlayPosZHmd,
