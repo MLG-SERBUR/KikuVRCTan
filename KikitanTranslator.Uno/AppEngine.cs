@@ -228,9 +228,13 @@ public sealed class AppEngine : IDisposable
             Running = _running,
             TranscriptionOnly = cfg.SpeechToTextOnly,
             Desktop = AnchorConfig(cfg.OverlayFontSizeDesktop, cfg.OverlayMaxEntriesDesktop, cfg.OverlayWidthCmDesktop, cfg.OverlayOpacityDesktop, cfg.OverlayDisplayDurationSecDesktop, cfg.OverlayFadeoutDurationSecDesktop, cfg.OverlayShowOriginalDesktop, cfg.OverlayMaxWidthPx),
-            Hmd = AnchorConfig(cfg.OverlayFontSizeHmd, cfg.OverlayMaxEntriesHmd, cfg.OverlayWidthCmHmd, cfg.OverlayOpacityHmd, cfg.OverlayDisplayDurationSecHmd, cfg.OverlayFadeoutDurationSecHmd, cfg.OverlayShowOriginalHmd, cfg.OverlayMaxWidthPxHmd),
-            Left = AnchorConfig(cfg.OverlayFontSizeLeft, cfg.OverlayMaxEntriesLeft, cfg.OverlayWidthCmLeft, cfg.OverlayOpacityLeft, cfg.OverlayDisplayDurationSecLeft, cfg.OverlayFadeoutDurationSecLeft, cfg.OverlayShowOriginalLeft, cfg.OverlayMaxWidthPxLeft),
-            Right = AnchorConfig(cfg.OverlayFontSizeRight, cfg.OverlayMaxEntriesRight, cfg.OverlayWidthCmRight, cfg.OverlayOpacityRight, cfg.OverlayDisplayDurationSecRight, cfg.OverlayFadeoutDurationSecRight, cfg.OverlayShowOriginalRight, cfg.OverlayMaxWidthPxRight),
+            // FORK: VR anchors have no font-size setting — the font is
+            // anchored to the text width (fixed 36px in the texture, so
+            // the text width sets the text size and the wrap point).
+            // Only the desktop overlay keeps a font-size setting.
+            Hmd = AnchorConfig(36, cfg.OverlayMaxEntriesHmd, cfg.OverlayWidthCmHmd, cfg.OverlayOpacityHmd, cfg.OverlayDisplayDurationSecHmd, cfg.OverlayFadeoutDurationSecHmd, cfg.OverlayShowOriginalHmd, cfg.OverlayMaxWidthPxHmd),
+            Left = AnchorConfig(36, cfg.OverlayMaxEntriesLeft, cfg.OverlayWidthCmLeft, cfg.OverlayOpacityLeft, cfg.OverlayDisplayDurationSecLeft, cfg.OverlayFadeoutDurationSecLeft, cfg.OverlayShowOriginalLeft, cfg.OverlayMaxWidthPxLeft),
+            Right = AnchorConfig(36, cfg.OverlayMaxEntriesRight, cfg.OverlayWidthCmRight, cfg.OverlayOpacityRight, cfg.OverlayDisplayDurationSecRight, cfg.OverlayFadeoutDurationSecRight, cfg.OverlayShowOriginalRight, cfg.OverlayMaxWidthPxRight),
             PosXHmd = cfg.OverlayPosXHmd,
             PosYHmd = cfg.OverlayPosYHmd,
             PosZHmd = cfg.OverlayPosZHmd,
