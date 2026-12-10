@@ -736,6 +736,7 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <TextBox x:Name="ManualBox" MinWidth="0" HorizontalAlignment="Stretch"
+                         PlaceholderText="Send a chat message..."
                          KeyDown="ManualBox_KeyDown" TextChanged="ManualBox_TextChanged" />
                 <Button x:Name="SendButton" Grid.Column="1" Content="Send" ContentTemplate="{StaticResource ButtonTextTemplate}"
                         Width="76" MinHeight="36" Padding="6,4" Margin="6,0,0,0" Click="SendButton_Click" />

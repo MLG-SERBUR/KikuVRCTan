@@ -37,6 +37,16 @@ public class Loopback : ICapture
             .Select(d => d.FriendlyName).ToArray();
     }
 
+    // FORK: FriendlyName of the system default capture device. MiniAudio
+    // reports the default as "Primary Sound Capture Driver", which is
+    // not a real device name — the dropdown and the Mic label show this
+    // instead, as "Default (<name>)".
+    public static string GetDefaultCaptureDeviceName()
+    {
+        using var enumerator = new MMDeviceEnumerator();
+        return enumerator.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Console).FriendlyName;
+    }
+
     public bool Start()
     {
         if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 20348))

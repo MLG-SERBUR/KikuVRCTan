@@ -55,8 +55,9 @@ public class Microphone : ICapture
         if (AppConfig.ConfigObject.Microphone.Length == 0)
         {
             device = _engine.CaptureDevices.First(d => d.IsDefault);
-            AppConfig.ConfigObject.Microphone = device.Value.Name;
-                
+            // FORK: empty means "Default" (follow the system default);
+            // do not persist the device name, or the Default choice
+            // would lock to one device.
             Log.Warning($"[MIC]  No microphone was selected, using the default device ({device.Value.Name}) for capture");
         }
         else if (_engine.CaptureDevices.Any(d => d.Name == AppConfig.ConfigObject.Microphone))

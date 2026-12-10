@@ -74,6 +74,10 @@ public sealed class AppEngine : IDisposable
     // Loopback capture resolves.
     public string[] GetPlaybackDevices() => Loopback.GetRenderDevices();
 
+    // FORK: FriendlyName of the system default mic, for the Mic
+    // dropdown's "Default (<name>)" entry and the Mic label.
+    public string GetDefaultMicrophoneName() => Loopback.GetDefaultCaptureDeviceName();
+
     public void Initialize()
     {
         LogMemorySnapshot();

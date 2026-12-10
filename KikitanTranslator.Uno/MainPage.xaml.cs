@@ -430,6 +430,7 @@ public sealed partial class MainPage : Page
         ClearFeedButton.Content = T("Clear feed");
         CheckUpdatesButton.Content = T("Check for updates");
         SendButton.Content = T("Send");
+        ManualBox.PlaceholderText = T("Send a chat message...");
         UpdateButton.Content = T("Restart to update");
         MicRefreshButton.Content = T("Refresh");
         StatusText.Text = TranslateStatus(_lastStatus);
@@ -553,8 +554,10 @@ public sealed partial class MainPage : Page
         };
         MicCombo.SelectionChanged += (_, _) =>
         {
-            if (!_loading && MicCombo.SelectedItem is string name)
-                _cfg.Microphone = name;
+            if (_loading || MicCombo.SelectedItem is not string name) return;
+            // FORK: the first item is the Default entry; picking it means
+            // follow the system default (empty config), not a fixed device.
+            _cfg.Microphone = name == _defaultMicItem ? "" : name;
         };
         DesktopAudioCombo.SelectionChanged += (_, _) =>
         {
@@ -782,15 +785,20 @@ public sealed partial class MainPage : Page
         try
         {
             var mics = _engine.GetMicrophones();
-            MicCombo.ItemsSource = mics.Select(m => m.Name).ToList();
-            var idx = MicCombo.Items.IndexOf(_cfg.Microphone);
-            MicCombo.SelectedIndex = idx >= 0 ? idx : -1;
-            if (MicCombo.SelectedIndex < 0 && MicCombo.Items.Count > 0)
-            {
-                var def = mics.FirstOrDefault(d => d.IsDefault);
-                MicCombo.SelectedIndex = def.Name != null ? MicCombo.Items.IndexOf(def.Name) : 0;
-            }
-            _defaultMicName = mics.FirstOrDefault(d => d.IsDefault).Name ?? "";
+            // FORK: the default device is offered as "Default (<name>)"
+            // instead of MiniAudio's "Primary Sound Capture Driver".
+            // That legacy alias is dropped from the list; the Default
+            // entry represents it.
+            _defaultMicName = _engine.GetDefaultMicrophoneName();
+            _defaultMicItem = $"{T("Default")} ({_defaultMicName})";
+            var items = new List<string> { _defaultMicItem };
+            items.AddRange(mics.Select(m => m.Name)
+                .Where(n => n != "Primary Sound Capture Driver" && n != _defaultMicName));
+            MicCombo.ItemsSource = items;
+            var idx = _cfg.Microphone.Length > 0
+                ? MicCombo.Items.IndexOf(_cfg.Microphone)
+                : 0;
+            MicCombo.SelectedIndex = idx >= 0 ? idx : 0;
             UpdateMicLabel();
         }
         finally { _loading = false; }
@@ -799,6 +807,7 @@ public sealed partial class MainPage : Page
     // FORK: the Mic label shows the system default mic in parentheses,
     // so the default device is visible at a glance when choosing.
     private string _defaultMicName = "";
+    private string _defaultMicItem = "";
 
     private void UpdateMicLabel()
     {
