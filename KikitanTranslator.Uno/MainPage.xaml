@@ -28,9 +28,9 @@
                     HorizontalAlignment="Stretch" Background="{ThemeResource LayerFillColorDefaultBrush}">
                 <StackPanel HorizontalAlignment="Stretch">
                     <TextBlock Text="{x:Bind Header}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                               FontSize="11" TextWrapping="WrapWholeWords" IsTextSelectionEnabled="True" />
-                    <TextBlock Text="{x:Bind Transcription}" TextWrapping="WrapWholeWords" Visibility="{x:Bind TranscriptionVisibility}" FontSize="{x:Bind TranscriptionFontSize, Mode=OneWay}" IsTextSelectionEnabled="True" />
-                    <TextBlock Text="{x:Bind MainText}" TextWrapping="WrapWholeWords" IsTextSelectionEnabled="True" />
+                               FontSize="11" TextWrapping="WrapWholeWords" />
+                    <TextBlock Text="{x:Bind Transcription}" TextWrapping="WrapWholeWords" Visibility="{x:Bind TranscriptionVisibility}" FontSize="{x:Bind TranscriptionFontSize, Mode=OneWay}" />
+                    <TextBlock Text="{x:Bind MainText}" TextWrapping="WrapWholeWords" />
                 </StackPanel>
             </Border>
             </Grid>
