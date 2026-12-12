@@ -1,5 +1,6 @@
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
+using Newtonsoft.Json;
 
 namespace KikitanTranslator.Overlay;
 
@@ -40,6 +41,7 @@ public partial class Form1 : Form
         this.TopMost = true;
         this.ShowInTaskbar = true;
         this.Bounds = bounds;
+        RestorePosition();
         
         this.DoubleBuffered = true;
         this.SetStyle(
@@ -273,7 +275,55 @@ public partial class Form1 : Form
     protected override void OnMouseUp(MouseEventArgs e)
     {
         base.OnMouseUp(e);
+        if (_dragging) SavePosition();
         _dragging = false;
+    }
+
+    // FORK: the desktop overlay position is remembered across runs in
+    // overlay-position.json beside the host exe (the parent of the
+    // overlay/ subfolder, next to config.json — no AppData). Stored
+    // bottom-anchored (Left + Bottom): FitWindowToImage keeps the
+    // bottom edge fixed as the feed grows, so that is the stable
+    // anchor. Best-effort: any failure keeps the centered default.
+    private static string PositionFilePath =>
+        Path.Combine(
+            Directory.GetParent(AppContext.BaseDirectory.TrimEnd(
+                Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))?.FullName
+            ?? AppContext.BaseDirectory,
+            "overlay-position.json");
+
+    private sealed class PositionState
+    {
+        public int Left { get; set; }
+        public int Bottom { get; set; }
+    }
+
+    private void SavePosition()
+    {
+        try
+        {
+            File.WriteAllText(PositionFilePath,
+                JsonConvert.SerializeObject(new PositionState { Left = Left, Bottom = Bottom }));
+        }
+        catch { /* best-effort */ }
+    }
+
+    private void RestorePosition()
+    {
+        try
+        {
+            if (!File.Exists(PositionFilePath)) return;
+            var saved = JsonConvert.DeserializeObject<PositionState>(
+                File.ReadAllText(PositionFilePath));
+            if (saved == null) return;
+            // Saved anchor off every screen (monitor unplugged,
+            // resolution changed): keep the centered default.
+            if (!Screen.AllScreens.Any(s => s.Bounds.Contains(saved.Left, saved.Bottom)))
+                return;
+            Left = saved.Left;
+            Top = saved.Bottom - Height;
+        }
+        catch { /* corrupt file: keep the centered default */ }
     }
 
     // FORK: fit the window to the drawn overlay — the frame hugs the
