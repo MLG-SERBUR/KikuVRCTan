@@ -59,6 +59,7 @@ public sealed class AppEngine : IDisposable
     private Loopback? _loopback;
     private FeedPipeWriter? _feedWriter;
     private OscWatcher? _oscWatcher;
+    private Process? _overlayProcess;
     private Chatbox? _manualChatbox;
 
     private bool _running;
@@ -141,15 +142,17 @@ public sealed class AppEngine : IDisposable
             Log.Warning(e, "[FORK] Overlay feed pipe unavailable; overlay will not receive the feed");
         }
 
-        // FORK: window closed during background init — do not launch the
-        // overlay process into an exiting app.
-        if (_disposed) return;
-        LaunchOverlay();
         WatchMicrophone();
     }
 
+    // FORK: launched from Start, not init — no idle overlay process
+    // before the first Start, and Start relaunches it if it died. Kept
+    // alive across Stop (which only hides it) so the desktop overlay's
+    // position and hidden-by-user state persist.
     private void LaunchOverlay()
     {
+        if (_overlayProcess is { HasExited: false }) return;
+
         // FORK: the overlay lives in its own subfolder so its SkiaSharp
         // 3.119.2 natives never collide with anything the host ships.
         var overlayExe = Path.Combine(AppContext.BaseDirectory, "overlay", "KikuVRCTan.Overlay.exe");
@@ -161,7 +164,7 @@ public sealed class AppEngine : IDisposable
 
         try
         {
-            Process.Start(new ProcessStartInfo(overlayExe) { CreateNoWindow = true, UseShellExecute = false });
+            _overlayProcess = Process.Start(new ProcessStartInfo(overlayExe) { CreateNoWindow = true, UseShellExecute = false });
             Log.Information("[FORK] Overlay process launched");
         }
         catch (Exception e)
@@ -315,6 +318,8 @@ public sealed class AppEngine : IDisposable
 
         _translator = CreateTranslator();
         if (_translator == null) return;
+
+        LaunchOverlay();
 
         var errorHandler = new WinErrorHandler(msg => StatusChanged?.Invoke(msg));
 
