@@ -146,9 +146,9 @@ public sealed class AppEngine : IDisposable
     }
 
     // FORK: launched from Start, not init — no idle overlay process
-    // before the first Start, and Start relaunches it if it died. Kept
-    // alive across Stop (which only hides it) so the desktop overlay's
-    // position and hidden-by-user state persist.
+    // before the first Start, and Start relaunches it if it died.
+    // Stop kills it (restart exempt); desktop position persists on
+    // disk, hidden-by-user resets.
     private void LaunchOverlay()
     {
         if (_overlayProcess is { HasExited: false }) return;
@@ -538,7 +538,11 @@ public sealed class AppEngine : IDisposable
         ManualChatbox.SetTyping(typing);
     }
 
-    public void Stop()
+    // FORK: killOverlay is false only for RestartIfRunning — a settings
+    // change while running must not relaunch the overlay process. A
+    // user Stop (and Dispose) kills it: Start launches it, Stop ends
+    // it. Desktop position persists on disk; hidden-by-user resets.
+    public void Stop(bool killOverlay = true)
     {
         _microphoneKikitan?.Dispose();
         _microphoneKikitan = null;
@@ -547,15 +551,34 @@ public sealed class AppEngine : IDisposable
         _running = false;
         StatusChanged?.Invoke("Stopped");
         // FORK: the overlay is only active while started — push the
-        // stopped frame so the overlay process hides it now, instead of
-        // leaving the last frame up.
+        // stopped frame so the overlay hides now, instead of leaving
+        // the last frame up. (Moot when killing it below; needed on
+        // the restart path, where the process stays alive.)
         PushFeedToOverlay();
+        if (killOverlay) KillOverlay();
+    }
+
+    private void KillOverlay()
+    {
+        try
+        {
+            if (_overlayProcess is { HasExited: false })
+            {
+                _overlayProcess.Kill();
+                // Wait for actual exit: the overlay's single-instance
+                // check would reject the next launch if the old process
+                // is still tearing down on a quick Stop→Start.
+                _overlayProcess.WaitForExit(2000);
+            }
+        }
+        catch { /* already gone */ }
+        _overlayProcess = null;
     }
 
     public void RestartIfRunning()
     {
         if (!_running) return;
-        Stop();
+        Stop(killOverlay: false);
         Start();
     }
 
