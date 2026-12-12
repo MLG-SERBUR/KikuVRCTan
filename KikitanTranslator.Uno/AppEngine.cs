@@ -36,6 +36,14 @@ public sealed class AppEngine : IDisposable
     public event Action<bool>? MuteChanged;
     public event Action? ManualSendCompleted;
 
+    // FORK: engine init runs on a background thread after the window is
+    // up (window first, Start disabled until ready). These fire on that
+    // thread; subscribers marshal to the UI thread themselves, like the
+    // other engine events.
+    public bool IsInitialized { get; private set; }
+    public event Action? Initialized;
+    public event Action<string>? InitializationFailed;
+
     private Kikitan? _microphoneKikitan;
     private Kikitan? _desktopKikitan;
     // FORK: the current desktop (incoming) interim, for the overlay's
@@ -84,6 +92,21 @@ public sealed class AppEngine : IDisposable
 
     public void Initialize()
     {
+        try
+        {
+            InitializeCore();
+            IsInitialized = true;
+            Initialized?.Invoke();
+        }
+        catch (Exception e)
+        {
+            Log.Error(e, "[FORK] Engine initialization failed");
+            InitializationFailed?.Invoke(e.Message);
+        }
+    }
+
+    private void InitializeCore()
+    {
         LogMemorySnapshot();
         _memoryTimer = new System.Threading.Timer(_ => LogMemorySnapshot(),
             null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
@@ -118,6 +141,9 @@ public sealed class AppEngine : IDisposable
             Log.Warning(e, "[FORK] Overlay feed pipe unavailable; overlay will not receive the feed");
         }
 
+        // FORK: window closed during background init — do not launch the
+        // overlay process into an exiting app.
+        if (_disposed) return;
         LaunchOverlay();
         WatchMicrophone();
     }

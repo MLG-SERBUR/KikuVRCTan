@@ -1,4 +1,5 @@
 using System;
+using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Windowing;
 using Uno.Resizetizer;
@@ -7,8 +8,9 @@ namespace KikitanTranslator.Uno;
 
 public partial class App : Application
 {
-    // FORK (feed-overlay): the pipeline, created in WindowsStartup.Initialize()
-    // from the App constructor before the host starts. MainPage reads it from here.
+    // FORK (feed-overlay): the pipeline, constructed in
+    // WindowsStartup.Initialize() from the App constructor, initialized on
+    // a background thread after the window shows. MainPage reads it here.
     public static AppEngine? Engine { get; set; }
 
     /// <summary>
@@ -66,6 +68,11 @@ public partial class App : Application
         MainWindow.AppWindow?.Resize(new Windows.Graphics.SizeInt32(980, 720));
         // Ensure the current window is active
         MainWindow.Activate();
+
+        // FORK: window first. Engine init (OSC watcher, overlay launch,
+        // feed pipe) runs on a background thread; MainPage keeps Start
+        // disabled until AppEngine.Initialized fires.
+        _ = Task.Run(() => Engine?.Initialize());
     }
 
     /// <summary>

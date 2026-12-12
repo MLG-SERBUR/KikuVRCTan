@@ -266,7 +266,7 @@ public sealed partial class MainPage : Page
     // text stays English — it is diagnostic, not UI).
     private string TranslateStatus(string msg) => msg switch
     {
-        "Stopped" or "Running" or "Translator unavailable: check API key"
+        "Stopped" or "Running" or "Starting…" or "Translator unavailable: check API key"
             or "Translation failed" or "Downloading update..." or "Update downloaded"
             or "You're up to date" or "Update check failed" or "Checking for updates..."
             or "Mic connecting…" or "Mic disconnected"
@@ -970,6 +970,30 @@ public sealed partial class MainPage : Page
 
     private void WireEngine()
     {
+        // FORK: window first — the engine initializes on a background
+        // thread after launch. Start stays disabled (status: Starting…)
+        // until it is ready; an init failure leaves Start disabled and
+        // puts the error in the status line instead of dying pre-window.
+        StartStopButton.IsEnabled = _engine.IsInitialized;
+        if (!_engine.IsInitialized)
+        {
+            _lastStatus = "Starting…";
+            StatusText.Text = TranslateStatus(_lastStatus);
+        }
+        _engine.Initialized += () => DispatcherQueue.TryEnqueue(() =>
+        {
+            StartStopButton.IsEnabled = true;
+            if (_lastStatus == "Starting…")
+            {
+                _lastStatus = "Stopped";
+                StatusText.Text = TranslateStatus(_lastStatus);
+            }
+        });
+        _engine.InitializationFailed += msg => DispatcherQueue.TryEnqueue(() =>
+        {
+            _lastStatus = msg;
+            StatusText.Text = msg;
+        });
         _engine.StatusChanged += msg => DispatcherQueue.TryEnqueue(() =>
         {
             _lastStatus = msg;

@@ -29,8 +29,11 @@ internal static class WindowsStartup
 
         App.InitializeLogging();
 
+        // FORK: construct the engine here (MainPage requires it), but do
+        // not Initialize it yet. App.OnLaunched initializes it on a
+        // background thread after the window is up, so the UI appears
+        // first and Start stays disabled until the engine is ready.
         var engine = new AppEngine();
-        engine.Initialize();
         App.Engine = engine;
     }
 }
