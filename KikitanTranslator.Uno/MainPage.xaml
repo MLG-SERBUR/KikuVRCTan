@@ -23,7 +23,7 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <CheckBox IsChecked="{x:Bind IsSelected, Mode=TwoWay}" Visibility="{x:Bind CheckBoxVisibility, Mode=OneWay}"
-                          VerticalAlignment="Top" Margin="0,6,8,0" MinWidth="0" />
+                          VerticalAlignment="Top" Margin="0,6,8,0" MinWidth="0" Click="FeedCheckBox_Click" />
                 <Border Grid.Column="1" BorderThickness="3,0,0,0" BorderBrush="{x:Bind Accent}" Padding="6,4,6,4" Opacity="{x:Bind Opacity}"
                     HorizontalAlignment="Stretch" Background="{ThemeResource LayerFillColorDefaultBrush}">
                 <StackPanel HorizontalAlignment="Stretch">

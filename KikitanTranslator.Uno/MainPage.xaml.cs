@@ -177,6 +177,10 @@ public sealed partial class MainPage : Page
     private readonly ObservableCollection<FeedItemView> _feedItems = new();
     // FORK: message selection ("Select messages"); see SetSelectionMode.
     private bool _selectionMode;
+    // FORK: shift-click range anchor — the last message checked or
+    // unchecked without Shift. Held by reference, not index, so a new
+    // message landing on top mid-selection cannot shift the range.
+    private FeedItemView? _selectionAnchor;
     // FORK: the provisional live entries (one per side); see UpdateLiveFeedItem.
     private FeedItemView? _liveMicItem;
     private FeedItemView? _liveDesktopItem;
@@ -1055,12 +1059,40 @@ public sealed partial class MainPage : Page
     private void SetSelectionMode(bool on)
     {
         _selectionMode = on;
+        _selectionAnchor = null;
         foreach (var item in _feedItems)
         {
             item.SelectionMode = on;
             item.IsSelected = false;
         }
         SelectionBar.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    // FORK: shift-click range select, Gmail style. A plain click sets the
+    // anchor; a shift-click applies the clicked box's new state to every
+    // message between the anchor and the clicked one. The anchor stays put
+    // on shift-click, so the range can be adjusted. Live interims are
+    // skipped (they have no checkbox and are never copied).
+    private void FeedCheckBox_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not CheckBox box || box.DataContext is not FeedItemView item) return;
+        var index = _feedItems.IndexOf(item);
+        if (index < 0) return;
+        var shift = InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Shift)
+            .HasFlag(CoreVirtualKeyStates.Down);
+        var anchorIndex = _selectionAnchor != null ? _feedItems.IndexOf(_selectionAnchor) : -1;
+        if (shift && anchorIndex >= 0 && anchorIndex != index)
+        {
+            var state = item.IsSelected;
+            var lo = Math.Min(anchorIndex, index);
+            var hi = Math.Max(anchorIndex, index);
+            for (var i = lo; i <= hi; i++)
+                if (!_feedItems[i].IsLive) _feedItems[i].IsSelected = state;
+        }
+        else
+        {
+            _selectionAnchor = item;
+        }
     }
 
     private void CopySelectedButton_Click(object sender, RoutedEventArgs e)
