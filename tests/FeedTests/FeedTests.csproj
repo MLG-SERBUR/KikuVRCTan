@@ -6,15 +6,15 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <RootNamespace>KikitanTranslator.Tests</RootNamespace>
-        <!-- FORK (feed-overlay): Linux-runnable verification for the feed pipe
-             and the SkiaSharp feed renderer (the Uno UI itself needs Windows). -->
+        <!-- FORK (feed-overlay): verification for the feed pipe and the
+             DirectWrite feed renderer. Windows-only at runtime since the
+             SkiaSharp removal (DirectWrite is a Windows system DLL); CI
+             runs this on windows-latest. -->
     </PropertyGroup>
 
     <ItemGroup>
       <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
-      <PackageReference Include="SkiaSharp" Version="3.119.2" />
-      <PackageReference Include="SkiaSharp.HarfBuzz" Version="3.119.2" />
-      <PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="3.119.2" />
+      <PackageReference Include="Vortice.Direct2D1" Version="3.8.3" />
     </ItemGroup>
 
     <ItemGroup>

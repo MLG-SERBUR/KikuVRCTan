@@ -1,11 +1,28 @@
 // FORK (feed-overlay): feed frame renderer, extracted from OverlayServer
 // into a static class so the rendering logic can be tested in isolation
-// (it depends only on SkiaSharp + the feed DTOs).
+// (tests/FeedTests). DirectWrite text layout + Direct2D drawing into a
+// WIC bitmap via Vortice — replaced SkiaSharp + HarfBuzz: DirectWrite
+// does shaping, bidi, and font fallback natively, and the only natives
+// are Windows system DLLs (dwrite/d2d1/windowscodecs).
 
-using SkiaSharp;
-using SkiaSharp.HarfBuzz;
+using System.IO.Compression;
+using System.Drawing;
+using System.Numerics;
+using Vortice.DCommon;
+using Vortice.Direct2D1;
+using Vortice.DirectWrite;
+using Vortice.Mathematics;
+using Vortice.WIC;
+using DXGIFormat = Vortice.DXGI.Format;
 
 namespace KikitanTranslator.Overlay;
+
+/// <summary>
+/// FORK: one rendered feed frame — straight (unpremultiplied) RGBA
+/// pixels, row-major, Width*4 bytes per row. Replaces the SKBitmap the
+/// renderer used to hand around.
+/// </summary>
+public sealed record FeedFrame(byte[] Pixels, int Width, int Height);
 
 internal static class FeedRenderer
 {
@@ -13,62 +30,97 @@ internal static class FeedRenderer
     {
         public string Ts = "";
         public string Body = "";
-        public SKColor Color;
+        public (byte R, byte G, byte B) Color;
         public bool FirstOfEntry;
         public bool IsLive;
     }
-    private static bool ContainsRtl(string s)
-    {
-        foreach (var c in s)
-            if (c is >= '\u0590' and <= '\u08FF') return true;
-        return false;
-    }
 
-    // FORK: HarfBuzz shaping for RTL text (Arabic/Hebrew). The char-by-char
-    // path below breaks Arabic joining and ordering; HarfBuzz does proper
-    // complex-text shaping, bidi, and glyph selection.
-    private static void DrawTextShaped(SKCanvas canvas, string text, float x, float y, SKPaint paint, float fontSize)
-    {
-        var style = new SKFontStyle(SKFontStyleWeight.Normal, SKFontStyleWidth.Normal, SKFontStyleSlant.Upright);
-        var typeface = SKFontManager.Default.MatchCharacter(null, style, null, 'ا')
-                       ?? SKTypeface.FromFamilyName("Arial");
-        using var font = new SKFont(typeface, fontSize);
-        using var shaper = new SKShaper(typeface);
-        using var dp = paint.Clone();
-        dp.TextAlign = SKTextAlign.Left;
-        canvas.DrawShapedText(shaper, text, x, y, SKTextAlign.Left, font, dp);
-    }
+    // FORK: factories are process-wide and thread-safe (shared DWrite
+    // factory, multi-threaded D2D factory); render targets, bitmaps,
+    // brushes, and layouts are per-render and disposed.
+    private static readonly Lazy<IDWriteFactory> DWriteFactory = new(() =>
+        DWrite.DWriteCreateFactory<IDWriteFactory>(Vortice.DirectWrite.FactoryType.Shared));
+    private static readonly Lazy<ID2D1Factory1> D2DFactory = new(() =>
+        D2D1.D2D1CreateFactory<ID2D1Factory1>(Vortice.Direct2D1.FactoryType.MultiThreaded));
+    private static readonly Lazy<IWICImagingFactory> WicFactory = new(() =>
+        new IWICImagingFactory());
 
-    private static void DrawTextLeftWithFallback(SKCanvas canvas, string text, float x, float y, SKPaint paint, float fontSize)
+    // FORK: whole-string DirectWrite measurement (shaping + font
+    // fallback included), cached per render — the wrap algorithm
+    // measures many overlapping candidates. Replaces the old
+    // char-by-char Skia measurement with per-char font matching.
+    private sealed class TextMeasurer : IDisposable
     {
-        if (ContainsRtl(text))
+        private readonly Dictionary<string, float> _cache = new();
+
+        public IDWriteTextFormat Format { get; }
+
+        public TextMeasurer(float fontSize)
         {
-            DrawTextShaped(canvas, text, x, y, paint, fontSize);
-            return;
+            Format = DWriteFactory.Value.CreateTextFormat(
+                "Arial", null, FontWeight.Normal, Vortice.DirectWrite.FontStyle.Normal,
+                FontStretch.Normal, fontSize, "en-us");
+            // Lines are pre-wrapped by WrapFeedLine; layouts must not
+            // wrap again.
+            Format.WordWrapping = WordWrapping.NoWrap;
         }
 
-        var fontManager = SKFontManager.Default;
-        var style = new SKFontStyle(
-            paint.FakeBoldText ? SKFontStyleWeight.Bold : SKFontStyleWeight.Normal,
-            SKFontStyleWidth.Normal,
-            SKFontStyleSlant.Upright);
-
-        float cursorX = x;
-        foreach (var c in text)
+        public float Measure(string text)
         {
-            var typeface = fontManager.MatchCharacter(null, style, null, c)
-                           ?? SKTypeface.FromFamilyName("Arial Unicode MS");
-            var charStr = c.ToString();
-            using var charPaint = paint.Clone();
-            charPaint.Typeface = typeface;
-            charPaint.TextSize = fontSize;
-            charPaint.TextAlign = SKTextAlign.Left;
+            if (text.Length == 0) return 0;
+            if (_cache.TryGetValue(text, out var w)) return w;
+            using var layout = DWriteFactory.Value.CreateTextLayout(
+                text, Format, float.MaxValue, float.MaxValue);
+            w = layout.Metrics.WidthIncludingTrailingWhitespace;
+            _cache[text] = w;
+            return w;
+        }
 
-            canvas.DrawText(charStr, cursorX, y, charPaint);
-            cursorX += charPaint.MeasureText(charStr);
+        public void Dispose() => Format.Dispose();
+    }
+
+    // FORK: draw one pre-wrapped line with its baseline at baselineY.
+    // DirectWrite shapes and bidi-reorders the whole string (Arabic
+    // joining included — the old renderer needed HarfBuzz for that).
+    // Color font (emoji) when the device context is available.
+    private static void DrawText(ID2D1RenderTarget rt, ID2D1DeviceContext? dc,
+        TextMeasurer measurer, string text, float x, float baselineY, ID2D1Brush brush)
+    {
+        using var layout = DWriteFactory.Value.CreateTextLayout(
+            text, measurer.Format, float.MaxValue, float.MaxValue);
+        var lineMetrics = new LineMetrics[1];
+        layout.GetLineMetrics(lineMetrics, out _);
+        float baseline = lineMetrics[0].Baseline;
+        var origin = new Vector2(x, baselineY - baseline);
+        if (dc != null)
+            dc.DrawTextLayout(origin, layout, brush, DrawTextOptions.EnableColorFont);
+        else
+            rt.DrawTextLayout(origin, layout, brush);
+    }
+
+    // FORK: Arial ascent in px, for the first line's baseline — same
+    // font metric the Skia renderer read via GetFontMetrics.
+    private static float ArialAscent(float fontSize)
+    {
+        try
+        {
+            using var collection = DWriteFactory.Value.GetSystemFontCollection(false);
+            if (!collection.FindFamilyName("Arial", out uint index))
+                return fontSize * 0.8f;
+            using var family = collection.GetFontFamily(index);
+            using var font = family.GetFirstMatchingFont(
+                FontWeight.Normal, FontStretch.Normal, Vortice.DirectWrite.FontStyle.Normal);
+            using var face = font.CreateFontFace();
+            var metrics = face.Metrics;
+            return metrics.Ascent * fontSize / metrics.DesignUnitsPerEm;
+        }
+        catch
+        {
+            return fontSize * 0.8f;
         }
     }
-    private static List<(string ts, string body)> WrapFeedLine(string ts, string body, float maxWidth, float fontSize, SKPaint paint)
+
+    private static List<(string ts, string body)> WrapFeedLine(string ts, string body, float maxWidth, TextMeasurer measurer)
     {
         var lines = new List<(string ts, string body)>();
         bool charWrap = !body.Contains(' ');
@@ -78,7 +130,7 @@ internal static class FeedRenderer
         var current = "";
         bool first = true;
 
-        float TsWidth(string t) => t.Length > 0 ? MeasureWidthWithFallback(t, fontSize, paint) : 0;
+        float TsWidth(string t) => t.Length > 0 ? measurer.Measure(t) : 0;
 
         void Flush()
         {
@@ -92,7 +144,7 @@ internal static class FeedRenderer
             var candidate = current.Length == 0 ? w : current + sep + w;
             float avail = first ? maxWidth - TsWidth(ts) : maxWidth;
 
-            if (MeasureWidthWithFallback(candidate, fontSize, paint) <= avail)
+            if (measurer.Measure(candidate) <= avail)
             {
                 current = candidate;
                 continue;
@@ -112,13 +164,13 @@ internal static class FeedRenderer
             avail = maxWidth - TsWidth(pendingTs);
             candidate = w;
             bool firstChunk = true;
-            while (MeasureWidthWithFallback(candidate, fontSize, paint) > avail && candidate.Length > 1)
+            while (measurer.Measure(candidate) > avail && candidate.Length > 1)
             {
                 int lo = 1, hi = candidate.Length;
                 while (lo < hi)
                 {
                     int mid = (lo + hi + 1) / 2;
-                    if (MeasureWidthWithFallback(candidate[..mid], fontSize, paint) <= avail) lo = mid;
+                    if (measurer.Measure(candidate[..mid]) <= avail) lo = mid;
                     else hi = mid - 1;
                 }
                 lines.Add((firstChunk ? pendingTs : "", candidate[..lo]));
@@ -139,36 +191,20 @@ internal static class FeedRenderer
     // sizing; Form1 keeps this as the scale reference.
     internal const int MaxCanvasWidth = 2000;
 
-    // FORK: renders one anchor's frame — font/max-entries/show-original
-    // come from that anchor's settings, timestamps stay shared.
-    // shrinkToContent is desktop-only: the canvas is only as wide as the
-    // longest line (plus padding), so short text doesn't leave a wide
-    // empty window. VR anchors keep the full width — their overlay width
-    // is fixed in meters and the height follows the texture aspect ratio,
-    // so a narrower texture would make the text bigger in VR.
-    // backgroundAlpha is the background round-rect's opacity (0-255).
-    // The desktop frame uses a translucent one (120) so the overlay is
-    // see-through — the layered window blends it per-pixel — while the
-    // text stays opaque and readable. VR keeps the near-opaque 235.
-    internal static byte[] DrawFeedOnCanvas(FeedPipeState state, FeedPipeAnchorConfig render, bool shrinkToContent = false, byte backgroundAlpha = 235)
-    {
-        using var bitmap = RenderFeed(state, render, shrinkToContent, backgroundAlpha, SKAlphaType.Premul);
-        using var image = SKImage.FromBitmap(bitmap);
-        using var data = image.Encode(SKEncodedImageFormat.Png, 100);
-        return data.ToArray();
-    }
-
     /// <summary>
-    /// FORK: render the feed to a bitmap with straight (unpremultiplied)
-    /// RGBA pixels, for the D3D11 GPU texture path. The caller owns the
-    /// returned bitmap. Pixels are Rgba8888, row-major, width*4 per row.
+    /// FORK: renders one anchor's frame — font/max-entries/show-original
+    /// come from that anchor's settings, timestamps stay shared.
+    /// shrinkToContent is desktop-only: the canvas is only as wide as the
+    /// longest line (plus padding), so short text doesn't leave a wide
+    /// empty window. VR anchors keep the full width — their overlay width
+    /// is fixed in meters and the height follows the texture aspect ratio,
+    /// so a narrower texture would make the text bigger in VR.
+    /// backgroundAlpha is the background round-rect's opacity (0-255).
+    /// The desktop frame uses a translucent one (120) so the overlay is
+    /// see-through — the layered window blends it per-pixel — while the
+    /// text stays opaque and readable. VR keeps the near-opaque 235.
     /// </summary>
-    internal static SKBitmap DrawFeedToBitmap(FeedPipeState state, FeedPipeAnchorConfig render, bool shrinkToContent = false, byte backgroundAlpha = 235)
-    {
-        return RenderFeed(state, render, shrinkToContent, backgroundAlpha, SKAlphaType.Unpremul);
-    }
-
-    private static SKBitmap RenderFeed(FeedPipeState state, FeedPipeAnchorConfig render, bool shrinkToContent, byte backgroundAlpha, SKAlphaType alphaType)
+    internal static FeedFrame DrawFeedToFrame(FeedPipeState state, FeedPipeAnchorConfig render, bool shrinkToContent = false, byte backgroundAlpha = 235)
     {
         const int maxCanvasHeight = 1500;
         const int padding = 32;
@@ -180,11 +216,7 @@ internal static class FeedRenderer
         int maxWidthPx = Math.Clamp(render.MaxWidthPx, 400, 4000);
         float maxTextWidth = maxWidthPx - padding * 2f;
 
-        var paint = new SKPaint { IsAntialias = true };
-        var tsPaint = new SKPaint { Color = new SKColor(0x99, 0x99, 0x99), IsAntialias = true };
-        // FORK: live (interim) entries render dimmed (60% opacity, like
-        // the host feed's live entry) so they read as provisional.
-        var tsPaintLive = new SKPaint { Color = new SKColor(0x99, 0x99, 0x99, 153), IsAntialias = true };
+        using var measurer = new TextMeasurer(fontSize);
 
         var lines = new List<FeedLine>();
         // FORK: the live (interim) entry is extra — it does not count
@@ -196,7 +228,7 @@ internal static class FeedRenderer
         foreach (var e in entries)
         {
             var ts = state.Config.ShowTimestamps ? $"[{e.Timestamp:HH:mm:ss}] " : "";
-            var color = e.FromDesktop ? new SKColor(0x9E, 0xCB, 0xFF) : SKColors.White;
+            (byte, byte, byte) color = e.FromDesktop ? ((byte)0x9E, (byte)0xCB, (byte)0xFF) : ((byte)0xFF, (byte)0xFF, (byte)0xFF);
             // FORK: transcription and translation on separate lines.
             // A live entry is only the original transcription (Bing/Groq
             // interims carry no translation), so it only shows the
@@ -210,7 +242,7 @@ internal static class FeedRenderer
             bool firstLine = true;
             if (showOrig && e.Original.Trim().Length > 0)
             {
-                foreach (var (lts, lbody) in WrapFeedLine(ts, e.Original, maxTextWidth, fontSize, paint))
+                foreach (var (lts, lbody) in WrapFeedLine(ts, e.Original, maxTextWidth, measurer))
                 {
                     lines.Add(new FeedLine { Ts = lts, Body = lbody, Color = color, FirstOfEntry = firstLine, IsLive = e.IsLive });
                     firstLine = false;
@@ -219,7 +251,7 @@ internal static class FeedRenderer
             if (e.Translation.Trim().Length > 0)
             {
                 var tts = firstLine ? ts : "";
-                foreach (var (lts, lbody) in WrapFeedLine(tts, e.Translation, maxTextWidth, fontSize, paint))
+                foreach (var (lts, lbody) in WrapFeedLine(tts, e.Translation, maxTextWidth, measurer))
                 {
                     lines.Add(new FeedLine { Ts = lts, Body = lbody, Color = color, FirstOfEntry = firstLine, IsLive = e.IsLive });
                     firstLine = false;
@@ -235,11 +267,7 @@ internal static class FeedRenderer
         if (lines.Count == 0)
         {
             int blankWidth = shrinkToContent ? 240 : maxWidthPx;
-            var blankInfo = new SKImageInfo(blankWidth, 240, SKColorType.Rgba8888, alphaType);
-            var blankBitmap = new SKBitmap(blankInfo);
-            using (var blankCanvas = new SKCanvas(blankBitmap))
-                blankCanvas.Clear(SKColors.Transparent);
-            return blankBitmap;
+            return new FeedFrame(new byte[blankWidth * 240 * 4], blankWidth, 240);
         }
 
         float TotalHeight()
@@ -265,8 +293,8 @@ internal static class FeedRenderer
             foreach (var line in lines)
             {
                 float w = padding * 2f;
-                if (line.Ts.Length > 0) w += MeasureWidthWithFallback(line.Ts, fontSize, paint);
-                w += MeasureWidthWithFallback(line.Body, fontSize, paint);
+                if (line.Ts.Length > 0) w += measurer.Measure(line.Ts);
+                w += measurer.Measure(line.Body);
                 contentWidth = Math.Max(contentWidth, w);
             }
             canvasWidth = Math.Clamp((int)Math.Ceiling(contentWidth), 240, maxWidthPx);
@@ -274,21 +302,44 @@ internal static class FeedRenderer
 
         int canvasHeight = Math.Max(240, (int)Math.Ceiling(TotalHeight()));
 
-        var imageInfo = new SKImageInfo(canvasWidth, canvasHeight, SKColorType.Rgba8888, alphaType);
-        var bitmap = new SKBitmap(imageInfo);
-        using (var canvas = new SKCanvas(bitmap))
+        using var wicBitmap = WicFactory.Value.CreateBitmap(
+            (uint)canvasWidth, (uint)canvasHeight,
+            Vortice.WIC.PixelFormat.Format32bppPBGRA, BitmapCreateCacheOption.CacheOnLoad);
+        var rtProps = new RenderTargetProperties(
+            RenderTargetType.Default,
+            new Vortice.DCommon.PixelFormat(DXGIFormat.B8G8R8A8_UNorm, AlphaMode.Premultiplied),
+            96, 96, RenderTargetUsage.None, FeatureLevel.Default);
+        using var rt = D2DFactory.Value.CreateWicBitmapRenderTarget(wicBitmap, rtProps);
+        // Grayscale AA like the Skia renderer — ClearType fringes on a
+        // transparent background.
+        rt.TextAntialiasMode = Vortice.Direct2D1.TextAntialiasMode.Grayscale;
+        // Color-font (emoji) drawing needs the device context; the WIC
+        // render target supports it on Windows 8+. Fall back to plain
+        // DrawTextLayout (monochrome glyphs) if unavailable.
+        ID2D1DeviceContext? dc = null;
+        try { dc = rt.QueryInterface<ID2D1DeviceContext>(); }
+        catch { /* plain path */ }
+
+        var brushes = new Dictionary<(byte, byte, byte, byte), ID2D1SolidColorBrush>();
+        ID2D1SolidColorBrush Brush(byte r, byte g, byte b, byte a)
         {
-            canvas.Clear(SKColors.Transparent);
+            if (!brushes.TryGetValue((r, g, b, a), out var brush))
+            {
+                brush = rt.CreateSolidColorBrush(new Color4(r / 255f, g / 255f, b / 255f, a / 255f));
+                brushes[(r, g, b, a)] = brush;
+            }
+            return brush;
+        }
 
-            using var bgPaint = new SKPaint { Color = new SKColor(0x14, 0x14, 0x14, backgroundAlpha), IsAntialias = true };
-            canvas.DrawRoundRect(new SKRoundRect(new SKRect(0, 0, canvasWidth, canvasHeight), 40, 40), bgPaint);
+        try
+        {
+            rt.BeginDraw();
+            rt.Clear(new Color4(0, 0, 0, 0));
+            rt.FillRoundedRectangle(
+                new RoundedRectangle(new RectangleF(0, 0, canvasWidth, canvasHeight), 40, 40),
+                Brush(0x14, 0x14, 0x14, backgroundAlpha));
 
-            using var sepPaint = new SKPaint { Color = new SKColor(0x3A, 0x3A, 0x3A), IsAntialias = true, StrokeWidth = 2 };
-
-            using var font = new SKFont(SKTypeface.FromFamilyName("Arial"), fontSize);
-            font.GetFontMetrics(out var metrics);
-            float ascent = Math.Abs(metrics.Ascent);
-
+            float ascent = ArialAscent(fontSize);
             float y = padding + ascent;
             for (int i = 0; i < lines.Count; i++)
             {
@@ -296,49 +347,145 @@ internal static class FeedRenderer
                 if (line.FirstOfEntry && i > 0)
                 {
                     float sepY = y - ascent - entryGap * 0.5f;
-                    canvas.DrawLine(padding, sepY, canvasWidth - padding, sepY, sepPaint);
+                    rt.DrawLine(new Vector2(padding, sepY),
+                        new Vector2(canvasWidth - padding, sepY),
+                        Brush(0x3A, 0x3A, 0x3A, 255), 2);
                 }
 
                 float x = padding;
                 if (line.Ts.Length > 0)
                 {
-                    DrawTextLeftWithFallback(canvas, line.Ts, x, y, line.IsLive ? tsPaintLive : tsPaint, fontSize);
-                    x += MeasureWidthWithFallback(line.Ts, fontSize, paint);
+                    // FORK: live (interim) entries render dimmed (60%
+                    // opacity, like the host feed's live entry) so they
+                    // read as provisional.
+                    DrawText(rt, dc, measurer, line.Ts, x, y,
+                        Brush(0x99, 0x99, 0x99, line.IsLive ? (byte)153 : (byte)255));
+                    x += measurer.Measure(line.Ts);
                 }
 
-                using var bodyPaint = new SKPaint { Color = line.IsLive ? line.Color.WithAlpha(153) : line.Color, IsAntialias = true };
-                DrawTextLeftWithFallback(canvas, line.Body, x, y, bodyPaint, fontSize);
+                DrawText(rt, dc, measurer, line.Body, x, y,
+                    Brush(line.Color.R, line.Color.G, line.Color.B,
+                        line.IsLive ? (byte)153 : (byte)255));
 
                 y += lineHeight;
                 bool entryEnds = i + 1 >= lines.Count || lines[i + 1].FirstOfEntry;
                 if (entryEnds && i + 1 < lines.Count) y += entryGap;
             }
+            rt.EndDraw();
         }
-        return bitmap;
+        finally
+        {
+            foreach (var brush in brushes.Values) brush.Dispose();
+            dc?.Dispose();
+        }
+
+        // Read back premultiplied BGRA, convert to straight RGBA.
+        var pixels = new byte[canvasWidth * canvasHeight * 4];
+        using var bmpLock = wicBitmap.Lock(BitmapLockFlags.Read);
+        int stride = (int)bmpLock.Stride;
+        var src = bmpLock.GetDataPointer();
+        var row = new byte[canvasWidth * 4];
+        for (int yy = 0; yy < canvasHeight; yy++)
+        {
+            src.Slice(yy * stride, row.Length).CopyTo(row);
+            int dst = yy * canvasWidth * 4;
+            for (int xx = 0; xx < canvasWidth; xx++)
+            {
+                int s = xx * 4, d = dst + xx * 4;
+                byte b = row[s], g = row[s + 1], r = row[s + 2], a = row[s + 3];
+                if (a == 0) continue;
+                if (a == 255)
+                {
+                    pixels[d] = r; pixels[d + 1] = g; pixels[d + 2] = b; pixels[d + 3] = 255;
+                }
+                else
+                {
+                    pixels[d] = (byte)Math.Min(255, (r * 255 + a / 2) / a);
+                    pixels[d + 1] = (byte)Math.Min(255, (g * 255 + a / 2) / a);
+                    pixels[d + 2] = (byte)Math.Min(255, (b * 255 + a / 2) / a);
+                    pixels[d + 3] = a;
+                }
+            }
+        }
+        return new FeedFrame(pixels, canvasWidth, canvasHeight);
     }
 
-    // Duplicated from OverlayServer (upstream) so this class stays self-contained.
-    private static float MeasureWidthWithFallback(string text, float fontSize, SKPaint paint)
+    /// <summary>
+    /// FORK: encode a frame as PNG (straight RGBA, zlib IDAT). Used by
+    /// the VR file fallback and test render outputs — the desktop path
+    /// and GPU texture consume pixels directly. Hand-rolled so the
+    /// renderer needs no image library.
+    /// </summary>
+    internal static byte[] EncodePng(FeedFrame frame)
     {
-        var fontManager = SKFontManager.Default;
-        var style = new SKFontStyle(
-            paint.FakeBoldText ? SKFontStyleWeight.Bold : SKFontStyleWeight.Normal,
-            SKFontStyleWidth.Normal,
-            SKFontStyleSlant.Upright);
+        using var ms = new MemoryStream();
+        ms.Write(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 });
 
-        float totalWidth = 0f;
-        foreach (var c in text)
+        var ihdr = new byte[13];
+        WriteBE32(ihdr, 0, frame.Width);
+        WriteBE32(ihdr, 4, frame.Height);
+        ihdr[8] = 8; // bit depth
+        ihdr[9] = 6; // color type RGBA
+        WriteChunk(ms, "IHDR", ihdr);
+
+        using (var idat = new MemoryStream())
         {
-            var typeface = fontManager.MatchCharacter(null, style, null, c)
-                           ?? SKTypeface.FromFamilyName("Arial Unicode MS");
-
-            using var measurePaint = paint.Clone();
-            measurePaint.Typeface = typeface;
-            measurePaint.TextSize = fontSize;
-            measurePaint.TextAlign = SKTextAlign.Left;
-
-            totalWidth += measurePaint.MeasureText(c.ToString());
+            using (var zlib = new ZLibStream(idat, CompressionLevel.Fastest, leaveOpen: true))
+            {
+                int rowBytes = frame.Width * 4;
+                for (int y = 0; y < frame.Height; y++)
+                {
+                    zlib.WriteByte(0); // filter: none
+                    zlib.Write(frame.Pixels, y * rowBytes, rowBytes);
+                }
+            }
+            WriteChunk(ms, "IDAT", idat.ToArray());
         }
-        return totalWidth;
+
+        WriteChunk(ms, "IEND", Array.Empty<byte>());
+        return ms.ToArray();
+    }
+
+    private static void WriteBE32(byte[] buf, int offset, int value)
+    {
+        buf[offset] = (byte)(value >> 24);
+        buf[offset + 1] = (byte)(value >> 16);
+        buf[offset + 2] = (byte)(value >> 8);
+        buf[offset + 3] = (byte)value;
+    }
+
+    private static void WriteChunk(Stream stream, string type, byte[] data)
+    {
+        var header = new byte[8];
+        WriteBE32(header, 0, data.Length);
+        for (int i = 0; i < 4; i++) header[4 + i] = (byte)type[i];
+        stream.Write(header);
+        stream.Write(data);
+        var crc = new byte[4];
+        WriteBE32(crc, 0, (int)Crc32(header.AsSpan(4), data));
+        stream.Write(crc);
+    }
+
+    private static readonly uint[] CrcTable = BuildCrcTable();
+
+    private static uint[] BuildCrcTable()
+    {
+        var table = new uint[256];
+        for (uint n = 0; n < 256; n++)
+        {
+            uint c = n;
+            for (int k = 0; k < 8; k++)
+                c = (c & 1) != 0 ? 0xEDB88320u ^ (c >> 1) : c >> 1;
+            table[n] = c;
+        }
+        return table;
+    }
+
+    private static uint Crc32(ReadOnlySpan<byte> type, byte[] data)
+    {
+        uint c = 0xFFFFFFFFu;
+        foreach (var b in type) c = CrcTable[(c ^ b) & 0xFF] ^ (c >> 8);
+        foreach (var b in data) c = CrcTable[(c ^ b) & 0xFF] ^ (c >> 8);
+        return c ^ 0xFFFFFFFFu;
     }
 }

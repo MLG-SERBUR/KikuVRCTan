@@ -7,7 +7,6 @@ namespace KikitanTranslator.Overlay;
 public partial class Form1 : Form
 {
     private Image img;
-    private int time;
     private Bitmap _backBuffer;
     // FORK (feed-overlay): feed frames persist until replaced (no clear timer).
     private bool _feedMode;
@@ -339,35 +338,6 @@ public partial class Form1 : Form
         var bottom = this.Top + this.Height;
         ClientSize = target;
         this.Top = bottom - this.Height;
-    }
-
-    public void SetImage(Image newImg, int timeLeft)
-    {
-        _feedMode = false;
-        var old = Interlocked.Exchange(ref img, newImg);
-        old?.Dispose();
-
-        this.time = timeLeft;
-
-        Invoke(() =>
-        {
-            FitWindowToImage();
-            RebuildBackBuffer();
-        });
-
-        Task.Run(() =>
-        {
-            Image captured = this.img;
-            Console.WriteLine($"Waiting {timeLeft}ms...");
-            Thread.Sleep(timeLeft);
-            if (this.img != captured || _feedMode) return;
-
-            var cleared = Interlocked.Exchange(ref img, null);
-            cleared?.Dispose();
-
-            Invoke(RebuildBackBuffer);
-            Console.WriteLine("Image cleared.");
-        });
     }
 
     // FORK (feed-overlay): persistent feed frame (desktop overlay).

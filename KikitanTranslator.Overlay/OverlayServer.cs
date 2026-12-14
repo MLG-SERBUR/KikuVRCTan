@@ -1,6 +1,5 @@
-﻿using System.IO.MemoryMappedFiles;
+using System.Drawing.Imaging;
 using KikitanTranslator.Overlay;
-using SkiaSharp;
 
 
 public class OverlayServer
@@ -17,36 +16,16 @@ public class OverlayServer
     private readonly object _readersLock = new();
 
     // FORK: StartForm and StartOpenVR can both run (desktop + VR side by side);
-    // start the pipe readers only once.
+    // start the pipe reader only once. (The legacy upstream "kikitan-pipe"
+    // reader and its Skia single-message renderer were deleted with the
+    // SkiaSharp removal — the Uno host never creates that pipe.)
     private void EnsureReaders()
     {
         lock (_readersLock)
         {
             if (_readersStarted) return;
             _readersStarted = true;
-            Task.Run(StartReader);
             Task.Run(StartFeedReader);
-        }
-    }
-
-    private async Task StartReader()
-    {
-        // FORK (feed-overlay): the Uno host does not create the legacy
-        // "kikitan-pipe"; tolerate its absence instead of throwing.
-        OverlayReader? reader = null;
-        try { reader = new OverlayReader(); }
-        catch (Exception e)
-        {
-            Console.WriteLine($"Legacy overlay pipe unavailable, skipping: {e.GetType().Name}");
-            return;
-        }
-
-        var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(250));
-
-        while (await timer.WaitForNextTickAsync())
-        {
-            var state = reader.Read();
-            if (state is not null) SendText(state.Value.Text, state.Value.NoLanguageSpace, state.Value.Time);
         }
     }
 
@@ -90,216 +69,46 @@ public class OverlayServer
         return vr;
     }
 
-    public void SendText(string text, bool noLanguageSpace, int time = 5000)
+    // FORK: desktop frame pixels (straight RGBA) into a GDI+ bitmap
+    // (premultiplied BGRA) for Form1. Replaces the old PNG round-trip.
+    private static Bitmap BitmapFromFrame(FeedFrame frame)
     {
-        var img = DrawTextOnCanvas(text, noLanguageSpace, time);
-        var ms = new MemoryStream(img);
-        if (_desktop)
+        var bmp = new Bitmap(frame.Width, frame.Height, PixelFormat.Format32bppPArgb);
+        var data = bmp.LockBits(
+            new Rectangle(0, 0, frame.Width, frame.Height),
+            ImageLockMode.WriteOnly, PixelFormat.Format32bppPArgb);
+        try
         {
-            Image image = Image.FromStream(ms);
-            ms.Close();
-
-            _form.SetImage(image, time);
-        }
-        // FORK: desktop and VR run side by side now; feed both, not either/or.
-        foreach (var vr in _vrOverlays)
-            vr?.AddToQueue(new MemoryStream(img), time);
-
-        Console.WriteLine("Image received!");
-    }
-
-    private byte[] DrawTextOnCanvas(string text, bool noSpaceLanguage, int time)
-    {
-        const int canvasWidth = 4000;
-        const int canvasHeight = 1250;
-        const int maxLines = 8;
-        const float minTextSize = 150f;
-        const float paddingX = 100f;
-        const float paddingY = 50f;
-        float fontSize = 500f;
-
-        float maxTextWidth = canvasWidth - paddingX * 2;
-        float maxTextHeight = canvasHeight - paddingY * 2;
-
-        var imageInfo = new SKImageInfo(canvasWidth, canvasHeight, SKColorType.Rgba8888, SKAlphaType.Premul);
-
-        using var surface = SKSurface.Create(imageInfo);
-        var canvas = surface.Canvas;
-
-        canvas.Clear(new SKColor(0x33, 0x33, 0x33));
-        
-        var paint = new SKPaint
-        {
-            Color = SKColors.White,
-            IsAntialias = true,
-            TextAlign = SKTextAlign.Center,
-        };
-        
-        var typeface = SKTypeface.FromFamilyName("Arial", SKFontStyle.Normal);
-        var font = new SKFont(typeface, fontSize);
-
-        string currentText = text;
-
-        while ((MeasureWidthWithFallback(currentText, font.Size, paint) > maxTextWidth || MeasureHeightWithFallback(currentText, font.Size, paint) > maxTextHeight)
-               && font.Size > minTextSize)
-        {
-            font.Size -= 1f;
-        }
-
-
-        if (MeasureWidthWithFallback(currentText, font.Size, paint) > maxTextWidth || MeasureHeightWithFallback(currentText, font.Size, paint) > maxTextHeight)
-        {
-            IEnumerable<string> tokens = noSpaceLanguage
-                ? currentText.Select(c => c.ToString())
-                : currentText.Split(' ');
-
-            var lines = new List<string>();
-            string newLine = "";
-
-            foreach (var word in tokens)
+            var row = new byte[frame.Width * 4];
+            for (int y = 0; y < frame.Height; y++)
             {
-                string candidate = newLine + word + (noSpaceLanguage ? "" : " ");
-                if (MeasureWidthWithFallback(candidate, font.Size, paint) > maxTextWidth)
+                int src = y * frame.Width * 4;
+                for (int x = 0; x < frame.Width; x++)
                 {
-                    lines.Add(newLine.TrimEnd());
-                    newLine = "";
+                    int s = src + x * 4, d = x * 4;
+                    byte r = frame.Pixels[s], g = frame.Pixels[s + 1],
+                         b = frame.Pixels[s + 2], a = frame.Pixels[s + 3];
+                    if (a == 255)
+                    {
+                        row[d] = b; row[d + 1] = g; row[d + 2] = r; row[d + 3] = 255;
+                    }
+                    else
+                    {
+                        row[d] = (byte)(b * a / 255);
+                        row[d + 1] = (byte)(g * a / 255);
+                        row[d + 2] = (byte)(r * a / 255);
+                        row[d + 3] = a;
+                    }
                 }
-
-                newLine += word + (noSpaceLanguage ? "" : " ");
+                System.Runtime.InteropServices.Marshal.Copy(
+                    row, 0, IntPtr.Add(data.Scan0, y * data.Stride), row.Length);
             }
-
-            if (newLine.Trim() != "")
-                lines.Add(newLine.TrimEnd());
-
-            if (lines.Count > maxLines)
-            {
-                for (int i = maxLines; i < lines.Count; i++)
-                    lines[maxLines - 1] += " " + lines[i];
-                lines = lines.Take(maxLines).ToList();
-            }
-            
-            string longestLine = lines.OrderByDescending(l => MeasureWidthWithFallback(l, font.Size, paint)).First();
-            while (font.Size > minTextSize)
-            {
-                float blockHeight = font.Size * 1.2f * lines.Count;
-                if (MeasureWidthWithFallback(longestLine, font.Size, paint) <= maxTextWidth && blockHeight <= maxTextHeight)
-                    break;
-                font.Size -= 1f;
-            }
-
-            currentText = string.Join("\n", lines);
         }
-
-        var splitLines = currentText.Split('\n');
-        font.GetFontMetrics(out var metrics);
-
-        float lineHeight = font.Size * 1.2f;
-        float totalBlockHeight = lineHeight * splitLines.Length;
-
-        float centerX = canvasWidth / 2f;
-        float centerY = canvasHeight / 2f;
-        
-        float startY = centerY - totalBlockHeight / 2f + Math.Abs(metrics.Ascent);
-
-        for (int i = 0; i < splitLines.Length; i++)
+        finally
         {
-            float y = startY + i * lineHeight;
-            DrawTextWithFallback(canvas, splitLines[i], centerX, y, paint, font.Size);
+            bmp.UnlockBits(data);
         }
-
-        var image = surface.Snapshot();
-        var data = image.Encode(SKEncodedImageFormat.Jpeg, 90);
-        
-        return data.ToArray();
-    }
-    
-    public void DrawTextWithFallback(SKCanvas canvas, string text, float x, float y, SKPaint paint, float fontSize)
-    {
-        var fontManager = SKFontManager.Default;
-        var style = new SKFontStyle(
-            paint.FakeBoldText ? SKFontStyleWeight.Bold : SKFontStyleWeight.Normal,
-            SKFontStyleWidth.Normal,
-            SKFontStyleSlant.Upright);
-        
-        float totalWidth = 0f;
-        var charData = new List<(string ch, SKTypeface typeface)>();
-
-        foreach (var c in text)
-        {
-            var typeface = fontManager.MatchCharacter(null, style, null, c) ?? SKTypeface.FromFamilyName("Arial Unicode MS");
-
-            var charStr = c.ToString();
-            using var measurePaint = paint.Clone();
-            measurePaint.Typeface = typeface;
-            measurePaint.TextSize = fontSize;
-            measurePaint.TextAlign = SKTextAlign.Left;
-
-            totalWidth += measurePaint.MeasureText(charStr);
-            charData.Add((charStr, typeface));
-        }
-        
-        float cursorX = x - totalWidth / 2f;
-
-        foreach (var (charStr, typeface) in charData)
-        {
-            using var charPaint = paint.Clone();
-            charPaint.Typeface = typeface;
-            charPaint.TextSize = fontSize;
-            charPaint.TextAlign = SKTextAlign.Left;
-
-            canvas.DrawText(charStr, cursorX, y, charPaint);
-            cursorX += charPaint.MeasureText(charStr);
-        }
-    }
-
-    private float MeasureWidthWithFallback(string text, float fontSize, SKPaint paint)
-    {
-        var fontManager = SKFontManager.Default;
-        var style = new SKFontStyle(
-            paint.FakeBoldText ? SKFontStyleWeight.Bold : SKFontStyleWeight.Normal,
-            SKFontStyleWidth.Normal,
-            SKFontStyleSlant.Upright);
-
-        float totalWidth = 0f;
-        foreach (var c in text)
-        {
-            var typeface = fontManager.MatchCharacter(null, style, null, c)
-                           ?? SKTypeface.FromFamilyName("Arial Unicode MS");
-
-            using var measurePaint = paint.Clone();
-            measurePaint.Typeface = typeface;
-            measurePaint.TextSize = fontSize;
-            measurePaint.TextAlign = SKTextAlign.Left;
-
-            totalWidth += measurePaint.MeasureText(c.ToString());
-        }
-        return totalWidth;
-    }
-
-    private float MeasureHeightWithFallback(string text, float fontSize, SKPaint paint)
-    {
-        var fontManager = SKFontManager.Default;
-        var style = new SKFontStyle(
-            paint.FakeBoldText ? SKFontStyleWeight.Bold : SKFontStyleWeight.Normal,
-            SKFontStyleWidth.Normal,
-            SKFontStyleSlant.Upright);
-
-        float maxAscent = 0f, maxDescent = 0f;
-        var seen = new HashSet<SKTypeface>();
-
-        foreach (var c in text)
-        {
-            var typeface = fontManager.MatchCharacter(null, style, null, c)
-                           ?? SKTypeface.FromFamilyName("Arial Unicode MS");
-            if (!seen.Add(typeface)) continue;
-
-            using var f = new SKFont(typeface, fontSize);
-            f.GetFontMetrics(out var m);
-            maxAscent = Math.Max(maxAscent, Math.Abs(m.Ascent));
-            maxDescent = Math.Max(maxDescent, Math.Abs(m.Descent));
-        }
-
-        return maxAscent + maxDescent;
+        return bmp;
     }
 
     // FORK (feed-overlay): routes rendered feed frames (see FeedRenderer) to the
@@ -328,10 +137,8 @@ public class OverlayServer
                 // FeedRenderer) — short text gets a narrow window — and
                 // its background is translucent (120) so the overlay is
                 // see-through while the text stays opaque.
-                var png = FeedRenderer.DrawFeedOnCanvas(state, state.Config.Desktop, shrinkToContent: true, backgroundAlpha: 120);
-                using var ms = new MemoryStream(png);
-                using var image = Image.FromStream(ms);
-                _form.SetFeedImage(new Bitmap(image), state.Config.Desktop.DisplayDurationSec);
+                var frame = FeedRenderer.DrawFeedToFrame(state, state.Config.Desktop, shrinkToContent: true, backgroundAlpha: 120);
+                _form.SetFeedImage(BitmapFromFrame(frame), state.Config.Desktop.DisplayDurationSec);
             }
             else
             {
@@ -352,10 +159,10 @@ public class OverlayServer
                     // so the frame doesn't take up space it doesn't need.
                     // OpenVROverlay scales the physical width with the
                     // texture, so the text size stays the same.
-                    // FORK: render to a bitmap for the GPU texture path
+                    // FORK: render to a frame for the GPU texture path
                     // (D3D11, updated in place) with a file fallback.
-                    var bitmap = FeedRenderer.DrawFeedToBitmap(state, cfg, shrinkToContent: true);
-                    _vrOverlays[anchor]!.ShowFeed(bitmap, cfg, state.Config.PositionFor(anchor));
+                    var frame = FeedRenderer.DrawFeedToFrame(state, cfg, shrinkToContent: true);
+                    _vrOverlays[anchor]!.ShowFeed(frame, cfg, state.Config.PositionFor(anchor));
                 }
                 else
                 {

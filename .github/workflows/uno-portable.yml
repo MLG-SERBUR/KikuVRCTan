@@ -14,7 +14,9 @@ permissions:
 jobs:
   feed-tests:
     name: Feed pipe + renderer tests
-    runs-on: ubuntu-latest
+    # Windows since the SkiaSharp removal: the feed renderer is
+    # DirectWrite now, a Windows system DLL.
+    runs-on: windows-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -78,11 +80,10 @@ jobs:
           dotnet publish KikitanTranslator.Uno/KikitanTranslator.Uno.csproj -f net10.0-windows10.0.19041 -c Release -r win-x64 --self-contained true -p:WindowsAppSDKSelfContained=true -o KikitanTranslator.Uno/publish/app
           if ($LASTEXITCODE -ne 0) { throw "Uno publish failed" }
           # FORK: the overlay publishes into its own subfolder, NOT beside the
-          # host exe. The overlay uses SkiaSharp 3.119.2; a shared folder once
-          # made it load the Skia host's native libSkiaSharp 156.0, which fails
-          # SkiaSharp's native-version check and kills the overlay at startup
-          # (2026-11-26). The isolation stays: the overlay's natives must never
-          # collide with anything the host ships.
+          # host exe. (Originally SkiaSharp native isolation — a shared folder
+          # once made the overlay load the Skia host's libSkiaSharp and die at
+          # startup, 2026-11-26. Skia is gone; the isolation stays so the
+          # overlay's files never collide with anything the host ships.)
           dotnet publish KikitanTranslator.Overlay/KikitanTranslator.Overlay.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o KikitanTranslator.Uno/publish/app/overlay
           if ($LASTEXITCODE -ne 0) { throw "Overlay publish failed" }
           $env:GITHUB_SHA | Out-File -FilePath KikitanTranslator.Uno/publish/app/version.txt -NoNewline

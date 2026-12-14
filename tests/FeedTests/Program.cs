@@ -1,6 +1,7 @@
-// FORK (feed-overlay): Linux-runnable verification. Exercises the real
-// FeedPipeWriter -> FeedPipeReader round-trip and renders real feed frames
-// with FeedRenderer.DrawFeedOnCanvas for visual inspection.
+// FORK (feed-overlay): exercises the real FeedPipeWriter ->
+// FeedPipeReader round-trip and renders real feed frames with
+// FeedRenderer.DrawFeedToFrame for visual inspection. Windows-only at
+// runtime since the renderer moved to DirectWrite.
 
 using KikitanTranslator.Overlay;
 using KikitanTranslator.Uno;
@@ -76,28 +77,24 @@ catch (PlatformNotSupportedException)
 // ---------- 2. Renderer scenarios ----------
 Directory.CreateDirectory("test-output");
 
-byte[] Render(string name, FeedPipeState state, int minBytes = 1000)
+FeedFrame Render(string name, FeedPipeState state, int minBytes = 1000)
 {
-    var png = FeedRenderer.DrawFeedOnCanvas(state, state.Config.Desktop);
+    var frame = FeedRenderer.DrawFeedToFrame(state, state.Config.Desktop);
+    var png = FeedRenderer.EncodePng(frame);
     File.WriteAllBytes(Path.Combine("test-output", name + ".png"), png);
-    using var ms = new MemoryStream(png);
-    using var bmp = SkiaSharp.SKBitmap.Decode(ms);
-    Console.WriteLine($"RENDER {name}: {bmp.Width}x{bmp.Height} ({png.Length} bytes)");
+    Console.WriteLine($"RENDER {name}: {frame.Width}x{frame.Height} ({png.Length} bytes)");
     Check(png.Length > minBytes, $"render {name}: non-trivial output");
-    return png;
+    return frame;
 }
 
 var baseConfig = new FeedPipeConfig { ShowTimestamps = true, DesktopOverlay = true, Desktop = new FeedPipeAnchorConfig { FontSize = 64, MaxEntries = 6, Opacity = 85, WidthCm = 90 } };
 
-var emptyPng = Render("empty", new FeedPipeState { Counter = 1, Config = baseConfig, Entries = [] }, minBytes: 0);
+var emptyFrame = Render("empty", new FeedPipeState { Counter = 1, Config = baseConfig, Entries = [] }, minBytes: 0);
 // FORK: an empty feed renders fully transparent — no placeholder box.
 {
-    using var ms = new MemoryStream(emptyPng);
-    using var bmp = SkiaSharp.SKBitmap.Decode(ms);
     bool transparent = true;
-    for (int x = 0; x < bmp.Width && transparent; x += 137)
-        for (int y = 0; y < bmp.Height && transparent; y += 53)
-            if (bmp.GetPixel(x, y).Alpha != 0) transparent = false;
+    for (int i = 3; i < emptyFrame.Pixels.Length && transparent; i += 4 * 137)
+        if (emptyFrame.Pixels[i] != 0) transparent = false;
     Check(transparent, "render empty: fully transparent, no placeholder");
 }
 
@@ -166,7 +163,7 @@ Render("live", new FeedPipeState
 // the frame is taller than a single-entry frame (live entry renders).
 {
     var sttConfig = new FeedPipeConfig { ShowTimestamps = true, DesktopOverlay = true, TranscriptionOnly = true, Desktop = new FeedPipeAnchorConfig { FontSize = 64, MaxEntries = 6, Opacity = 85, WidthCm = 90, ShowOriginal = false } };
-    var png = FeedRenderer.DrawFeedOnCanvas(new FeedPipeState
+    var frame = FeedRenderer.DrawFeedToFrame(new FeedPipeState
     {
         Counter = 12,
         Config = sttConfig,
@@ -176,13 +173,11 @@ Render("live", new FeedPipeState
             new() { Timestamp = new DateTime(2026, 10, 10, 12, 8, 5), FromDesktop = true, Original = "live interim transcription", Translation = "", IsLive = true },
         ],
     }, sttConfig.Desktop);
-    File.WriteAllBytes(Path.Combine("test-output", "live-stt-only.png"), png);
-    using var ms = new MemoryStream(png);
-    using var bmp = SkiaSharp.SKBitmap.Decode(ms);
+    File.WriteAllBytes(Path.Combine("test-output", "live-stt-only.png"), FeedRenderer.EncodePng(frame));
     // Two single-line entries render taller than the 240px minimum for
     // one. If the live entry were hidden (show-original off), only the
     // finalized entry would show (240px).
-    Check(bmp.Height > 240, $"render live transcription-only: height {bmp.Height} (live shows despite show-original off)");
+    Check(frame.Height > 240, $"render live transcription-only: height {frame.Height} (live shows despite show-original off)");
 }
 
 // FORK: the live entry does not count against max-entries — with
@@ -191,7 +186,7 @@ Render("live", new FeedPipeState
 // entries, taller than a single-entry frame).
 {
     var oneConfig = new FeedPipeConfig { ShowTimestamps = true, DesktopOverlay = true, Desktop = new FeedPipeAnchorConfig { FontSize = 64, MaxEntries = 1, Opacity = 85, WidthCm = 90 } };
-    var png = FeedRenderer.DrawFeedOnCanvas(new FeedPipeState
+    var frame = FeedRenderer.DrawFeedToFrame(new FeedPipeState
     {
         Counter = 11,
         Config = oneConfig,
@@ -202,12 +197,10 @@ Render("live", new FeedPipeState
             new() { Timestamp = new DateTime(2026, 10, 10, 12, 7, 10), FromDesktop = true, Original = "live interim", Translation = "", IsLive = true },
         ],
     }, oneConfig.Desktop);
-    File.WriteAllBytes(Path.Combine("test-output", "live-maxentries.png"), png);
-    using var ms = new MemoryStream(png);
-    using var bmp = SkiaSharp.SKBitmap.Decode(ms);
+    File.WriteAllBytes(Path.Combine("test-output", "live-maxentries.png"), FeedRenderer.EncodePng(frame));
     // One single-line entry renders at the 240px minimum; two entries
     // are 278px. If the live entry counted, only it would show (240px).
-    Check(bmp.Height > 240, $"render live max-entries: height {bmp.Height} (live extra, newest finalized kept)");
+    Check(frame.Height > 240, $"render live max-entries: height {frame.Height} (live extra, newest finalized kept)");
 }
 
 Render("no-timestamps", new FeedPipeState
@@ -224,30 +217,27 @@ Render("no-timestamps", new FeedPipeState
 // than the full 2000 canvas; a long one still caps at 2000. Without
 // the flag (VR anchors) the width stays 2000.
 {
-    byte[] ShrinkPng(string name, FeedPipeState state)
+    FeedFrame ShrinkFrame(string name, FeedPipeState state)
     {
-        var png = FeedRenderer.DrawFeedOnCanvas(state, state.Config.Desktop, shrinkToContent: true);
-        File.WriteAllBytes(Path.Combine("test-output", name + ".png"), png);
-        return png;
+        var frame = FeedRenderer.DrawFeedToFrame(state, state.Config.Desktop, shrinkToContent: true);
+        File.WriteAllBytes(Path.Combine("test-output", name + ".png"), FeedRenderer.EncodePng(frame));
+        return frame;
     }
-    using var ms = new MemoryStream(ShrinkPng("shrink-short", new FeedPipeState
+    var bmp = ShrinkFrame("shrink-short", new FeedPipeState
     {
         Counter = 7, Config = baseConfig,
         Entries = [new() { Timestamp = new DateTime(2026, 10, 10, 12, 5, 0), FromDesktop = true, Original = "短い", Translation = "short" }],
-    }));
-    using var bmp = SkiaSharp.SKBitmap.Decode(ms);
+    });
     Check(bmp.Width < 2000 && bmp.Width >= 240, $"render shrink short: width {bmp.Width} (narrower than 2000, >= min 240)");
-    using var ms2 = new MemoryStream(ShrinkPng("shrink-long", new FeedPipeState
+    var bmp2 = ShrinkFrame("shrink-long", new FeedPipeState
     {
         Counter = 8, Config = baseConfig,
         Entries = [new() { Timestamp = new DateTime(2026, 10, 10, 12, 5, 30), FromDesktop = true, Original = "This is a deliberately very long English sentence designed to exercise the word-wrapping logic across multiple visual lines in the overlay renderer", Translation = "これはオーバーレイの折り返し処理をテストするための意図的に長い日本語の文章です複数行にわたって正しく表示されるか確認します" }],
-    }));
-    using var bmp2 = SkiaSharp.SKBitmap.Decode(ms2);
+    });
     // (Long lines wrap to the max width, so the longest line is just
     // under it — the frame is essentially full width, not shrunk.)
     Check(bmp2.Width >= 1800, $"render shrink long: width {bmp2.Width} (essentially full width, not shrunk)");
-    using var ms3 = new MemoryStream(ShrinkPng("shrink-empty", new FeedPipeState { Counter = 9, Config = baseConfig, Entries = [] }));
-    using var bmp3 = SkiaSharp.SKBitmap.Decode(ms3);
+    var bmp3 = ShrinkFrame("shrink-empty", new FeedPipeState { Counter = 9, Config = baseConfig, Entries = [] });
     Check(bmp3.Width == 240, $"render shrink empty: width {bmp3.Width} (min width, still transparent)");
 }
 

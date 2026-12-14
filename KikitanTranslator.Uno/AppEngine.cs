@@ -153,8 +153,8 @@ public sealed class AppEngine : IDisposable
     {
         if (_overlayProcess is { HasExited: false }) return;
 
-        // FORK: the overlay lives in its own subfolder so its SkiaSharp
-        // 3.119.2 natives never collide with anything the host ships.
+        // FORK: the overlay lives in its own subfolder so its files
+        // never collide with anything the host ships.
         var overlayExe = Path.Combine(AppContext.BaseDirectory, "overlay", "KikuVRCTan.Overlay.exe");
         if (!File.Exists(overlayExe))
         {

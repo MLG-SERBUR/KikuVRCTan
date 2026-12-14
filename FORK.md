@@ -286,8 +286,16 @@ heap, working set, private bytes) from the same benchmark work.
   `FeedPipeAnchorConfig` per overlay (`desktop` / `hmd` / `left` /
   `right`: font size, max entries, width, opacity, display sec, fadeout
   sec, show original); positions and enable flags stay flat.
-- `FeedRenderer.cs` (new) — SkiaSharp multi-line feed renderer, extracted
+- `FeedRenderer.cs` (new) — multi-line feed renderer, extracted
   from `OverlayServer` so it can be tested in isolation (`tests/FeedTests`).
+  DirectWrite text layout + Direct2D drawing into a WIC bitmap via Vortice
+  (2026-12-14, replacing SkiaSharp + HarfBuzz; DirectWrite does shaping,
+  bidi, and font fallback natively). Frames are plain straight-RGBA pixel
+  buffers (`FeedFrame`); PNG encode is hand-rolled for the VR file fallback
+  and test outputs. The legacy upstream `kikitan-pipe` single-message path
+  (`OverlayReader`, `OverlayServer.SendText`/`DrawTextOnCanvas`,
+  `OpenVROverlay.AddToQueue`, `Form1.SetImage`) was deleted in the same
+  change — the Uno host never creates that pipe.
   Font size / max entries / show-original come from the anchor being
   rendered; **the box grows with content** (up to a cap,
   oldest lines trimmed) instead of shrinking text. Desktop entries render
@@ -336,11 +344,12 @@ heap, working set, private bytes) from the same benchmark work.
 
 `sln` — Uno project added (WinForms project deleted). The Uno build also builds + stages
 `KikuVRCTan.Overlay.exe` in an `overlay/` subfolder next to the host exe — not
-in the same folder, because the Skia host shipped a loose `libSkiaSharp.dll` (SkiaSharp 4.156.0)
-while the overlay uses SkiaSharp 3.119.2; sharing the folder made the overlay load the
-host's native 156.0, fail SkiaSharp's native-version check, and die silently at startup
-(2026-11-26). The subfolder keeps each exe's natives separate, so either side's
-SkiaSharp can move independently.
+in the same folder. Originally SkiaSharp native isolation: the Skia host shipped a
+loose `libSkiaSharp.dll` (4.156.0) while the overlay used SkiaSharp 3.119.2;
+sharing the folder made the overlay load the host's native 156.0, fail
+SkiaSharp's native-version check, and die silently at startup (2026-11-26).
+Skia is gone from both sides; the subfolder stays so the overlay's files never
+collide with anything the host ships.
 
 ## Upstream sync strategy
 
