@@ -574,31 +574,15 @@
                         </StackPanel>
                         <StackPanel Margin="0,0,0,6">
                             <TextBlock x:Name="MicLabel" Text="Mic:" Margin="0,0,0,2" />
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <ComboBox x:Name="MicCombo" HorizontalAlignment="Stretch"
-                                          PointerWheelChanged="ComboBox_PointerWheelChanged" />
-                                <Button x:Name="MicRefreshButton" Grid.Column="1" Content="Refresh" ContentTemplate="{StaticResource ButtonTextTemplate}"
-                                        Width="80" MinHeight="36" Padding="6,4"
-                                        Margin="4,0,0,0" Click="MicRefreshButton_Click" />
-                            </Grid>
+                            <!-- FORK: device list refreshes when the dropdown
+                                 opens; no Refresh button. -->
+                            <ComboBox x:Name="MicCombo" HorizontalAlignment="Stretch"
+                                      PointerWheelChanged="ComboBox_PointerWheelChanged" />
                         </StackPanel>
                         <StackPanel Margin="0,0,0,6">
                             <TextBlock x:Name="DesktopAudioLabel" Text="Incoming:" Margin="0,0,0,2" />
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <ComboBox x:Name="DesktopAudioCombo" HorizontalAlignment="Stretch"
-                                          PointerWheelChanged="ComboBox_PointerWheelChanged" />
-                                <Button x:Name="DesktopAudioRefreshButton" Grid.Column="1" Content="Refresh" ContentTemplate="{StaticResource ButtonTextTemplate}"
-                                        Width="80" MinHeight="36" Padding="6,4"
-                                        Margin="4,0,0,0" Click="DesktopAudioRefreshButton_Click" />
-                            </Grid>
+                            <ComboBox x:Name="DesktopAudioCombo" HorizontalAlignment="Stretch"
+                                      PointerWheelChanged="ComboBox_PointerWheelChanged" />
                         </StackPanel>
                     </StackPanel>
                 </Expander>

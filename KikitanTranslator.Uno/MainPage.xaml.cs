@@ -290,10 +290,7 @@ public sealed partial class MainPage : Page
         RootGrid.Width = ViewportGrid.ActualWidth / _uiFactor;
         RootGrid.Height = ViewportGrid.ActualHeight / _uiFactor;
         if (!_feedCollapsed)
-        {
-            _settingsWidth = Math.Clamp(_settingsWidth, GetMinSettingsWidth(), GetMaxSettingsWidth());
-            SettingsColumn.Width = new GridLength(_settingsWidth);
-        }
+            SettingsColumn.Width = new GridLength(EffectiveSettingsWidth());
         UpdateSplitterAlignment();
     }
 
@@ -305,7 +302,15 @@ public sealed partial class MainPage : Page
 
     private void UpdateSettingsContentWidth()
     {
-        var paneWidth = SettingsPane.ActualWidth > 0 ? SettingsPane.ActualWidth : _settingsWidth;
+        // FORK: cap from the column width, not SettingsPane.ActualWidth.
+        // A transient ActualWidth read (popup-triggered layout pass)
+        // used to stick as a too-small MaxWidth, centering the pivot in
+        // the pane with margins on both sides. Collapsed feed: the
+        // column is star-sized, cap at the full content width.
+        var paneWidth = _feedCollapsed
+            ? Math.Max(0, RootGrid.Width - SplitterColumn.Width.Value)
+            : EffectiveSettingsWidth();
+        if (paneWidth <= 0) return;
         ViewPivot.MaxWidth = paneWidth;
         MainScroll.MaxWidth = paneWidth;
         SettingsScroll.MaxWidth = paneWidth;
@@ -323,7 +328,7 @@ public sealed partial class MainPage : Page
             SetFeedCollapsed(false);
             return;
         }
-        _settingsWidth = Math.Clamp(_settingsWidth + e.HorizontalChange, GetMinSettingsWidth(), GetMaxSettingsWidth());
+        _settingsWidth = Math.Clamp(EffectiveSettingsWidth() + e.HorizontalChange, GetMinSettingsWidth(), GetMaxSettingsWidth());
         RememberExpandedWidth();
         SettingsColumn.Width = new GridLength(_settingsWidth);
         UpdateSettingsContentWidth();
@@ -343,7 +348,7 @@ public sealed partial class MainPage : Page
         _collapseDragging = false;
         _collapseStartedCollapsed = _feedCollapsed;
         _collapseStartX = e.GetCurrentPoint(RootGrid).Position.X;
-        _collapseStartWidth = _settingsWidth;
+        _collapseStartWidth = EffectiveSettingsWidth();
     }
 
     private void CollapseButton_PointerMoved(object sender, PointerRoutedEventArgs e)
@@ -388,7 +393,7 @@ public sealed partial class MainPage : Page
         if (collapsed)
             RememberExpandedWidth();
         else
-            _settingsWidth = Math.Min(_lastExpandedSettingsWidth, GetMaxSettingsWidth());
+            _settingsWidth = _lastExpandedSettingsWidth;
 
         _feedCollapsed = collapsed;
         FeedScroll.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
@@ -398,12 +403,18 @@ public sealed partial class MainPage : Page
         // stretch or clip across the expanded column.
         SettingsColumn.Width = collapsed
             ? new GridLength(1, GridUnitType.Star)
-            : new GridLength(_settingsWidth);
+            : new GridLength(EffectiveSettingsWidth());
         CollapseGlyph.Text = collapsed ? "‹" : "›";
+        UpdateSettingsContentWidth();
         UpdateSplitterAlignment();
     }
 
     private double GetMaxSettingsWidth() => Math.Max(0, RootGrid.Width - SplitterColumn.Width.Value);
+
+    // FORK: the column's actual width: user intent clamped to the
+    // window. _settingsWidth itself is never overwritten by clamping.
+    private double EffectiveSettingsWidth() =>
+        Math.Clamp(_settingsWidth, GetMinSettingsWidth(), GetMaxSettingsWidth());
 
     private double GetMinSettingsWidth() => Math.Min(200, GetMaxSettingsWidth());
 
@@ -415,7 +426,7 @@ public sealed partial class MainPage : Page
 
     private void UpdateSplitterAlignment()
     {
-        var atRightEdge = !_feedCollapsed && _settingsWidth >= GetMaxSettingsWidth() - 1;
+        var atRightEdge = !_feedCollapsed && EffectiveSettingsWidth() >= GetMaxSettingsWidth() - 1;
         var alignment = _feedCollapsed || atRightEdge ? HorizontalAlignment.Right : HorizontalAlignment.Center;
         CollapseButton.HorizontalAlignment = alignment;
         SplitterLine.HorizontalAlignment = alignment;
@@ -476,7 +487,6 @@ public sealed partial class MainPage : Page
         AdvancedCopySelectedButton.Content = T("Advanced copy...");
         CancelSelectionButton.Content = T("Cancel");
         UpdateButton.Content = T("Restart to update");
-        MicRefreshButton.Content = T("Refresh");
         StatusText.Text = TranslateStatus(_lastStatus);
         MutedText.Text = _engine.IsMuted ? T("MUTED") : "";
         LangName.Text = UiLanguage.NativeName(_uiLang);
@@ -592,6 +602,11 @@ public sealed partial class MainPage : Page
         {
             if (!_loading && TranslatorCombo.SelectedItem is LangOption o) _cfg.Translator = int.Parse(o.Code);
         };
+        // FORK: device lists refresh when the dropdown opens — no
+        // Refresh button. RefreshMics/RefreshDesktopAudio preserve the
+        // configured selection and guard SelectionChanged via _loading.
+        MicCombo.DropDownOpened += (_, _) => RefreshMics();
+        DesktopAudioCombo.DropDownOpened += (_, _) => RefreshDesktopAudio();
         MicCombo.SelectionChanged += (_, _) =>
         {
             if (_loading || MicCombo.SelectedItem is not string name) return;
@@ -1201,10 +1216,6 @@ public sealed partial class MainPage : Page
             CopyFeedToClipboard();
         }
     }
-
-    private void MicRefreshButton_Click(object sender, RoutedEventArgs e) => RefreshMics();
-
-    private void DesktopAudioRefreshButton_Click(object sender, RoutedEventArgs e) => RefreshDesktopAudio();
 
     private void QuickButton_Click(object sender, RoutedEventArgs e)
     {
