@@ -583,6 +583,10 @@
                             <TextBlock x:Name="DesktopAudioLabel" Text="Incoming:" Margin="0,0,0,2" />
                             <ComboBox x:Name="DesktopAudioCombo" HorizontalAlignment="Stretch"
                                       PointerWheelChanged="ComboBox_PointerWheelChanged" />
+                            <!-- FORK: revealed by the Custom app dropdown
+                                 option; process name for process loopback. -->
+                            <TextBox x:Name="CustomAppBox" Visibility="Collapsed" Margin="0,4,0,0"
+                                     PlaceholderText="Process name, e.g. Discord" />
                         </StackPanel>
                     </StackPanel>
                 </Expander>

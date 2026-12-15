@@ -141,9 +141,10 @@ public class ConfigObject : INotifyPropertyChanged
         }
     }
 
-    // FORK: incoming (desktop/loopback) audio source. Empty = default
-    // (VRChat process loopback); otherwise the FriendlyName of a render
-    // device to loopback-capture instead.
+    // FORK: incoming (desktop/loopback) audio source. Empty = VRChat
+    // process loopback; "process:<name>" = that process; the Default
+    // Output sentinel = system default render device; otherwise the
+    // FriendlyName of a render device to loopback-capture.
     [JsonProperty("desktop_audio_device")] private string _desktopAudioDevice = string.Empty;
 
     [JsonIgnore]

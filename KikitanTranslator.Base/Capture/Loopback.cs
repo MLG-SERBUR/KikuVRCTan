@@ -60,11 +60,15 @@ public class Loopback : ICapture
     // or empty (VRChat process loopback).
     public const string DefaultOutputSentinel = "__default_output__";
 
+    // FORK: config prefix meaning "process-loopback this process name"
+    // (no .exe), e.g. "process:Discord". Empty config stays VRChat.
+    public const string ProcessPrefix = "process:";
+
     public bool Start()
     {
         if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 20348))
         {
-            Log.Error("[LOOP] VRChat process capture requires Windows build 20348 or later");
+            Log.Error("[LOOP] Process capture requires Windows build 20348 or later");
 
             return false;
         }
@@ -83,16 +87,22 @@ public class Loopback : ICapture
             }
             else
             {
-                // FORK: a configured render device replaces the VRChat
-                // process loopback — capture that device's output instead.
-                // The Default Output sentinel resolves to the system
-                // default render device at start time.
+                // FORK: incoming source from config — empty is VRChat
+                // process loopback, "process:<name>" loopbacks that
+                // process, the Default Output sentinel follows the
+                // system default render device, anything else is a
+                // fixed render device FriendlyName.
                 var deviceName = AppConfig.ConfigObject.DesktopAudioDevice;
-                if (deviceName == DefaultOutputSentinel)
+                string? processName = null;
+                if (deviceName.Length == 0)
+                    processName = "VRChat";
+                else if (deviceName.StartsWith(ProcessPrefix))
+                    processName = NormalizeProcessName(deviceName[ProcessPrefix.Length..]);
+                else if (deviceName == DefaultOutputSentinel)
                     deviceName = GetDefaultRenderDeviceName();
-                if (deviceName.Length > 0)
+                if (processName == null)
                 {
-                    session = new CaptureSession(null, deviceName);
+                    session = new CaptureSession(null, null, deviceName);
                     session.Thread = new Thread(() => Capture(session))
                     {
                         IsBackground = true,
@@ -105,21 +115,26 @@ public class Loopback : ICapture
                 }
                 else
                 {
+                    if (processName.Length == 0)
+                    {
+                        Log.Warning("[LOOP] Custom app process name is empty");
+                        return false;
+                    }
                     Process? process = null;
                     try
                     {
-                        process = FindVRChat();
+                        process = FindProcess(processName);
                         if (process == null)
                         {
-                            Log.Warning("[LOOP] VRChat.exe is not running in this Windows session");
+                            Log.Warning("[LOOP] {ProcessName}.exe is not running in this Windows session", processName);
                             return false;
                         }
 
-                        session = new CaptureSession(process, null);
+                        session = new CaptureSession(process, processName, null);
                         session.Thread = new Thread(() => Capture(session))
                         {
                             IsBackground = true,
-                            Name = "VRChat process audio capture"
+                            Name = $"{processName} process audio capture"
                         };
 
                         _session = session;
@@ -131,7 +146,7 @@ public class Loopback : ICapture
                         _session?.Cancellation.Dispose();
                         _session = null;
                         process?.Dispose();
-                        Log.Error(e, "[LOOP] Unable to start VRChat process capture");
+                        Log.Error(e, "[LOOP] Unable to start {ProcessName} process capture", processName);
 
                         return false;
                     }
@@ -170,11 +185,21 @@ public class Loopback : ICapture
         }
     }
 
-    private static Process? FindVRChat()
+    // FORK: process name as GetProcessesByName wants it — trimmed, no
+    // .exe suffix (users type it anyway).
+    private static string NormalizeProcessName(string name)
+    {
+        name = name.Trim();
+        if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+            name = name[..^4].TrimEnd();
+        return name;
+    }
+
+    private static Process? FindProcess(string processName)
     {
         using var currentProcess = Process.GetCurrentProcess();
         var windowsSession = currentProcess.SessionId;
-        var candidates = Process.GetProcessesByName("VRChat");
+        var candidates = Process.GetProcessesByName(processName);
         Process? selected = null;
         try
         {
@@ -211,7 +236,7 @@ public class Loopback : ICapture
             var token = session.Cancellation.Token;
             using var ready = new AutoResetEvent(false);
             // FORK: device mode loops back a render device; process mode
-            // loops back the VRChat process. Same pipeline after this.
+            // loops back the named process tree. Same pipeline after this.
             using var client = session.Process != null
                 ? ActivateProcess(session.Process.Id, token)
                 : ActivateDevice(session.DeviceName!, token);
@@ -219,7 +244,7 @@ public class Loopback : ICapture
 
             token.ThrowIfCancellationRequested();
             if (session.Process is { HasExited: true })
-                throw new InvalidOperationException("VRChat exited before capture could start.");
+                throw new InvalidOperationException($"{session.ProcessName} exited before capture could start.");
 
             Log.Debug("[LOOP] Initializing audio client: sampleRate=16000, channels=1, bitsPerSample=16");
             client.Initialize(AudioClientShareMode.Shared,
@@ -234,7 +259,7 @@ public class Loopback : ICapture
             {
                 token.ThrowIfCancellationRequested();
                 if (session.Process != null)
-                    Log.Information("[LOOP] Capturing VRChat.exe process tree (PID {ProcessId})", session.Process.Id);
+                    Log.Information("[LOOP] Capturing {ProcessName}.exe process tree (PID {ProcessId})", session.ProcessName, session.Process.Id);
                 else
                     Log.Information("[LOOP] Capturing render device ({DeviceName})", session.DeviceName);
                 session.Started.TrySetResult(true);
@@ -250,7 +275,7 @@ public class Loopback : ICapture
         }
         catch (Exception e)
         {
-            Log.Error(e, "[LOOP] VRChat process capture failed");
+            Log.Error(e, "[LOOP] Process capture failed");
         }
         finally
         {
@@ -262,7 +287,7 @@ public class Loopback : ICapture
             }
 
             session.Started.TrySetResult(false);
-            Log.Information("[LOOP] VRChat process capture has stopped");
+            Log.Information("[LOOP] Process capture has stopped");
         }
     }
 
@@ -284,7 +309,7 @@ public class Loopback : ICapture
             {
                 if (session.Process is { HasExited: true })
                 {
-                    Log.Information("[LOOP] VRChat exited; stopping process capture");
+                    Log.Information("[LOOP] {ProcessName} exited; stopping process capture", session.ProcessName);
                     break;
                 }
 
@@ -415,9 +440,10 @@ public class Loopback : ICapture
         return device.AudioClient;
     }
 
-    private sealed class CaptureSession(Process? process, string? deviceName)
+    private sealed class CaptureSession(Process? process, string? processName, string? deviceName)
     {
         public readonly Process? Process = process;
+        public readonly string? ProcessName = processName;
         public readonly string? DeviceName = deviceName;
         public readonly CancellationTokenSource Cancellation = new();
         public readonly TaskCompletionSource<bool> Started = new(TaskCreationOptions.RunContinuationsAsynchronously);

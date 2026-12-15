@@ -499,6 +499,7 @@ public sealed partial class MainPage : Page
         TranslatorLabel.Text = T("Translator:");
         MicLabel.Text = T("Mic:");
         DesktopAudioLabel.Text = T("Incoming:");
+        CustomAppBox.PlaceholderText = T("Process name, e.g. Discord");
         LogSizeLabel.Text = T("Log font size:");
         LogEntriesLabel.Text = T("Max log entries:");
         UiSizeLabel.Text = T("UI size %:");
@@ -616,16 +617,29 @@ public sealed partial class MainPage : Page
         };
         DesktopAudioCombo.SelectionChanged += (_, _) =>
         {
-            if (_loading || DesktopAudioCombo.SelectedItem is not string name) return;
+            if (DesktopAudioCombo.SelectedItem is not string name) return;
+            CustomAppBox.Visibility = name == _customAppItem
+                ? Visibility.Visible : Visibility.Collapsed;
+            if (_loading) return;
             // FORK: "VRChat Only" is the default (process loopback);
-            // "Default Output (...)" follows the system default output;
-            // a device name selects that render device instead.
+            // "Discord Only" and "Custom app..." loopback that process
+            // by name; "Default Output (...)" follows the system
+            // default output; a device name selects that render device.
             _cfg.DesktopAudioDevice = name switch
             {
                 var n when n == _vrchatOnlyItem => "",
+                var n when n == _discordOnlyItem => Loopback.ProcessPrefix + "Discord",
+                var n when n == _customAppItem => Loopback.ProcessPrefix + CustomAppBox.Text.Trim(),
                 var n when n == _defaultOutputItem => Loopback.DefaultOutputSentinel,
                 _ => name,
             };
+        };
+        // FORK: commit the custom process name on focus loss / Enter,
+        // not per keystroke — each config change restarts the engine.
+        CustomAppBox.LostFocus += (_, _) => CommitCustomApp();
+        CustomAppBox.KeyDown += (_, e) =>
+        {
+            if (e.Key == VirtualKey.Enter) CommitCustomApp();
         };
 
         WireCheck(SendToChatboxBox, v => _cfg.SendToChatbox = v);
@@ -855,10 +869,19 @@ public sealed partial class MainPage : Page
     private string _defaultMicItem = "";
 
     // FORK: incoming audio source. "VRChat Only" is the actual default
-    // (process loopback) and first; "Default Output (<name>)" follows
+    // (process loopback) and first; "Discord Only" / "Custom app..."
+    // loopback a process by name; "Default Output (<name>)" follows
     // the system default output; the rest are fixed render devices.
     private string _vrchatOnlyItem = "";
+    private string _discordOnlyItem = "";
+    private string _customAppItem = "";
     private string _defaultOutputItem = "";
+
+    private void CommitCustomApp()
+    {
+        if (!_loading && DesktopAudioCombo.SelectedItem as string == _customAppItem)
+            _cfg.DesktopAudioDevice = Loopback.ProcessPrefix + CustomAppBox.Text.Trim();
+    }
 
     private void RefreshDesktopAudio()
     {
@@ -866,19 +889,29 @@ public sealed partial class MainPage : Page
         try
         {
             _vrchatOnlyItem = T("VRChat Only");
+            _discordOnlyItem = T("Discord Only");
+            _customAppItem = T("Custom app...");
             var defaultOutputName = _engine.GetDefaultOutputDeviceName();
             _defaultOutputItem = $"{T("Default Output")} ({defaultOutputName})";
-            var items = new List<string> { _vrchatOnlyItem, _defaultOutputItem };
+            var items = new List<string>
+                { _vrchatOnlyItem, _discordOnlyItem, _customAppItem, _defaultOutputItem };
             items.AddRange(_engine.GetPlaybackDevices()
                 .Where(n => n != defaultOutputName));
             DesktopAudioCombo.ItemsSource = items;
-            var idx = _cfg.DesktopAudioDevice switch
+            var cfg = _cfg.DesktopAudioDevice;
+            int idx;
+            if (cfg.Length == 0) idx = 0;
+            else if (cfg == Loopback.ProcessPrefix + "Discord") idx = 1;
+            else if (cfg.StartsWith(Loopback.ProcessPrefix))
             {
-                "" => 0,
-                var d when d == Loopback.DefaultOutputSentinel => 1,
-                var name => DesktopAudioCombo.Items.IndexOf(name),
-            };
+                idx = 2;
+                CustomAppBox.Text = cfg[Loopback.ProcessPrefix.Length..];
+            }
+            else if (cfg == Loopback.DefaultOutputSentinel) idx = 3;
+            else idx = DesktopAudioCombo.Items.IndexOf(cfg);
             DesktopAudioCombo.SelectedIndex = idx >= 0 ? idx : 0;
+            CustomAppBox.Visibility = idx == 2
+                ? Visibility.Visible : Visibility.Collapsed;
         }
         finally { _loading = false; }
     }
