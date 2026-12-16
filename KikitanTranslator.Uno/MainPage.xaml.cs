@@ -208,6 +208,10 @@ public sealed partial class MainPage : Page
     private double _collapseStartX;
     private double _collapseStartWidth;
     private bool _loading = true;
+    // FORK: Start/Stop in flight on a background thread; the button is
+    // disabled and shows _startStopBusyLabel until it lands.
+    private bool _startStopBusy;
+    private string _startStopBusyLabel = "";
     private MenuFlyout? _langMenu;
 
     private record LangOption(string Code, string Name);
@@ -475,7 +479,9 @@ public sealed partial class MainPage : Page
         LeftSectionHeader.Text = T("Left hand");
         RightSectionHeader.Text = T("Right hand");
 
-        StartStopButton.Content = _engine.IsRunning ? T("Stop") : T("Start");
+        StartStopButton.Content = _startStopBusy ? T(_startStopBusyLabel)
+            : !_engine.IsInitialized ? T("Starting…")
+            : _engine.IsRunning ? T("Stop") : T("Start");
         ClearFeedButton.Content = T("Clear feed");
         CheckUpdatesButton.Content = T("Check for updates");
         SendButton.Content = T("Send");
@@ -1031,6 +1037,7 @@ public sealed partial class MainPage : Page
         _engine.Initialized += () => DispatcherQueue.TryEnqueue(() =>
         {
             StartStopButton.IsEnabled = true;
+            StartStopButton.Content = T("Start");
             if (_lastStatus == "Starting…")
             {
                 _lastStatus = "Stopped";
@@ -1065,10 +1072,28 @@ public sealed partial class MainPage : Page
         _ = Task.Run(() => _updater.CheckAsync());
     }
 
-    private void StartStopButton_Click(object sender, RoutedEventArgs e)
+    // FORK: Start/Stop block (recognizer connect, capture activation,
+    // overlay kill wait) — run off the UI thread with the button
+    // disabled and relabeled Starting…/Stopping…, so a second click
+    // can't queue behind the freeze and immediately undo the first.
+    private async void StartStopButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_engine.IsRunning) _engine.Stop(); else _engine.Start();
-        StartStopButton.Content = _engine.IsRunning ? T("Stop") : T("Start");
+        if (_startStopBusy) return;
+        _startStopBusy = true;
+        var starting = !_engine.IsRunning;
+        _startStopBusyLabel = starting ? "Starting…" : "Stopping…";
+        StartStopButton.IsEnabled = false;
+        StartStopButton.Content = T(_startStopBusyLabel);
+        try
+        {
+            await Task.Run(() => { if (starting) _engine.Start(); else _engine.Stop(); });
+        }
+        finally
+        {
+            _startStopBusy = false;
+            StartStopButton.IsEnabled = true;
+            StartStopButton.Content = _engine.IsRunning ? T("Stop") : T("Start");
+        }
     }
 
     private void ClearFeedButton_Click(object sender, RoutedEventArgs e)
