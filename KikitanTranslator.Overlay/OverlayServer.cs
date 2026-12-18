@@ -14,6 +14,13 @@ public class OverlayServer
     private bool _vr;
     private bool _readersStarted;
     private readonly object _readersLock = new();
+    // FORK: SteamVR lifecycle watch. _vrserverPid is the vrserver
+    // process id (0 = SteamVR closed, -1 = not checked yet). A change
+    // means SteamVR closed or restarted: existing VR overlay instances
+    // hold a dead OpenVR session and are torn down, then recreated
+    // against the new vrserver with the last feed state re-sent.
+    private int _vrserverPid = -1;
+    private FeedPipeState? _lastState;
 
     // FORK: StartForm and StartOpenVR can both run (desktop + VR side by side);
     // start the pipe reader only once. (The legacy upstream "kikitan-pipe"
@@ -38,8 +45,18 @@ public class OverlayServer
 
         while (await timer.WaitForNextTickAsync())
         {
+            CheckSteamVr();
             var state = reader.Read();
             if (state is not null) SendFeed(state);
+            else if (_vr && _vrserverPid != 0 && _lastState is { Config.Running: true } last
+                     && Enumerable.Range(0, 3).Any(a => last.Config.IsEnabled(a) && _vrOverlays[a] == null))
+            {
+                // FORK: SteamVR is up but an enabled anchor has no
+                // instance (just reopened, or creation failed while it
+                // was still starting) — re-send the last feed to create
+                // it and show the current entries.
+                SendFeed(last);
+            }
         }
     }
 
@@ -55,9 +72,37 @@ public class OverlayServer
     {
         EnsureReaders();
 
-        // FORK: VR overlay instances are created lazily per enabled anchor
-        // on the first feed frame; don't block the main thread.
+        // FORK: always on, even when SteamVR is closed at launch — the
+        // vrserver watch creates instances when SteamVR appears.
+        // Instances are created lazily per enabled anchor on the first
+        // feed frame; don't block the main thread.
         _vr = true;
+    }
+
+    // FORK: detect SteamVR close/restart by vrserver pid. On change,
+    // tear the VR instances down (dead session); the feed loop
+    // recreates them when a vrserver is present again.
+    private void CheckSteamVr()
+    {
+        if (!_vr) return;
+        int pid = 0;
+        foreach (var p in System.Diagnostics.Process.GetProcessesByName("vrserver"))
+        {
+            pid = p.Id;
+            p.Dispose();
+        }
+        if (pid == _vrserverPid) return;
+        bool first = _vrserverPid == -1;
+        _vrserverPid = pid;
+        if (first) return;
+        Console.WriteLine(pid == 0
+            ? "SteamVR closed — VR overlays torn down."
+            : "SteamVR (re)started — VR overlays will be recreated.");
+        for (int anchor = 0; anchor < 3; anchor++)
+        {
+            _vrOverlays[anchor]?.Shutdown();
+            _vrOverlays[anchor] = null;
+        }
     }
 
     private static OpenVROverlay CreateVrOverlay(int anchor)
@@ -118,6 +163,7 @@ public class OverlayServer
 
     private void SendFeed(FeedPipeState state)
     {
+        _lastState = state;
         // FORK: the engine is stopped — hide everything and render
         // nothing. The host pushes this frame on Stop, and while stopped,
         // so a typed message or a settings tweak can't pop an overlay open.
@@ -147,13 +193,25 @@ public class OverlayServer
         }
         // FORK: one VR overlay per enabled anchor. Instances are created
         // lazily and hidden (never destroyed) when their anchor is off.
-        if (_vr)
+        // FORK: no vrserver, no VR routing — instances are created when
+        // SteamVR appears (see CheckSteamVr), desktop is unaffected.
+        if (_vr && _vrserverPid != 0)
         {
             for (int anchor = 0; anchor < 3; anchor++)
             {
                 if (state.Config.IsEnabled(anchor))
                 {
-                    _vrOverlays[anchor] ??= CreateVrOverlay(anchor);
+                    if (_vrOverlays[anchor] == null)
+                    {
+                        try { _vrOverlays[anchor] = CreateVrOverlay(anchor); }
+                        catch (Exception e)
+                        {
+                            // SteamVR still starting; the feed loop
+                            // retries while the anchor has no instance.
+                            Console.WriteLine($"VR overlay creation failed: {e.Message}");
+                            continue;
+                        }
+                    }
                     var cfg = state.Config.ForAnchor(anchor);
                     // FORK: shrink to content like the desktop overlay,
                     // so the frame doesn't take up space it doesn't need.

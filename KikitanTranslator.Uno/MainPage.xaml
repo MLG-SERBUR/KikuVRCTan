@@ -184,7 +184,7 @@
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="OverlayFontSizeDesktopLabel" Text="Font size:" VerticalAlignment="Center" />
-                                <NumberBox x:Name="OverlayFontSizeDesktopBox" Grid.Column="1" Minimum="24" Maximum="160" SmallChange="1"
+                                <NumberBox x:Name="OverlayFontSizeDesktopBox" Grid.Column="1" Minimum="1" Maximum="160" SmallChange="1"
                                            SpinButtonPlacementMode="Inline" />
                             </Grid>
                             <Grid Margin="0,0,0,6">
@@ -270,7 +270,7 @@
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="OverlayFontSizeHmdLabel" Text="Font size:" VerticalAlignment="Center" />
-                                <NumberBox x:Name="OverlayFontSizeHmdBox" Grid.Column="1" Minimum="24" Maximum="160" SmallChange="1"
+                                <NumberBox x:Name="OverlayFontSizeHmdBox" Grid.Column="1" Minimum="1" Maximum="160" SmallChange="1"
                                            SpinButtonPlacementMode="Inline" />
                             </Grid>
                             <Grid Margin="0,0,0,6">
@@ -380,7 +380,7 @@
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="OverlayFontSizeLeftLabel" Text="Font size:" VerticalAlignment="Center" />
-                                <NumberBox x:Name="OverlayFontSizeLeftBox" Grid.Column="1" Minimum="24" Maximum="160" SmallChange="1"
+                                <NumberBox x:Name="OverlayFontSizeLeftBox" Grid.Column="1" Minimum="1" Maximum="160" SmallChange="1"
                                            SpinButtonPlacementMode="Inline" />
                             </Grid>
                             <Grid Margin="0,0,0,6">
@@ -490,7 +490,7 @@
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="OverlayFontSizeRightLabel" Text="Font size:" VerticalAlignment="Center" />
-                                <NumberBox x:Name="OverlayFontSizeRightBox" Grid.Column="1" Minimum="24" Maximum="160" SmallChange="1"
+                                <NumberBox x:Name="OverlayFontSizeRightBox" Grid.Column="1" Minimum="1" Maximum="160" SmallChange="1"
                                            SpinButtonPlacementMode="Inline" />
                             </Grid>
                             <Grid Margin="0,0,0,6">

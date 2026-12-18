@@ -209,7 +209,7 @@ internal static class FeedRenderer
         const int maxCanvasHeight = 1500;
         const int padding = 32;
 
-        float fontSize = Math.Clamp(render.FontSize, 24, 160);
+        float fontSize = Math.Clamp(render.FontSize, 1, 160);
         float lineHeight = fontSize * 1.42f;
         float entryGap = fontSize * 0.5f;
         // FORK: the text wraps at this anchor's max width (px).

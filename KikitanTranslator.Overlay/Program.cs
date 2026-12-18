@@ -50,7 +50,9 @@ static class Program
         
         var server = new OverlayServer();
 
-        if (Process.GetProcessesByName("vrserver").Length != 0) server.StartOpenVR();
+        // FORK: unconditional — OverlayServer watches for vrserver and
+        // creates VR overlays when SteamVR opens, whenever that is.
+        server.StartOpenVR();
         
         RECT rect;
         if (Screen.PrimaryScreen != null)

@@ -27,6 +27,10 @@ public class OpenVROverlay : Application
     // updated in place — never resized, never reloaded from a file.
     private D3D11OverlayTexture? _gpuTexture;
     private int _gpuTextureWidth;
+    // FORK: set when SteamVR closes/restarts — the loop exits and the
+    // instance is discarded; OverlayServer creates a fresh one against
+    // the new vrserver.
+    private volatile bool _stopped;
 
     // FORK: one instance per anchor (0=HMD, 1=left, 2=right); each gets
     // its own overlay key, so several anchors can show at once.
@@ -192,6 +196,20 @@ public class OpenVROverlay : Application
         }
     }
 
+    /// <summary>
+    /// FORK: tear down for a SteamVR close/restart. Stops the loop,
+    /// destroys the overlay, shuts the OpenVR session down. Every step
+    /// is best-effort — the session is usually already dead.
+    /// </summary>
+    public void Shutdown()
+    {
+        _stopped = true;
+        try { overlay.Destroy(); } catch { }
+        try { _gpuTexture?.Dispose(); } catch { }
+        _gpuTexture = null;
+        try { base.Shutdown(); } catch { }
+    }
+
     public void ImageLoop()
     {
         // FORK (feed-overlay): restructured loop. Transforms update every tick
@@ -201,7 +219,7 @@ public class OpenVROverlay : Application
         // one path and overwrite each other's texture mid-read.
         string fileName = Path.Combine(Path.GetTempPath(), $"kikitan_overlay_{_anchor}.png");
 
-        while (true)
+        while (!_stopped)
         {
             UpdateOverlayTransforms();
 
