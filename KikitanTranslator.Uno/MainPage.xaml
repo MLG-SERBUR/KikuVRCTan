@@ -666,6 +666,9 @@
                 <Button x:Name="CheckUpdatesButton" Content="Check for updates" ContentTemplate="{StaticResource ButtonTextTemplate}"
                         HorizontalAlignment="Left" MinHeight="36" Padding="8,4" Margin="0,0,0,8"
                         Click="CheckUpdatesButton_Click" />
+                <Button x:Name="ResetSettingsButton" Content="Reset to default settings" ContentTemplate="{StaticResource ButtonTextTemplate}"
+                        HorizontalAlignment="Left" MinHeight="36" Padding="8,4" Margin="0,0,0,8"
+                        Click="ResetSettingsButton_Click" />
                     </StackPanel>
                     </ScrollViewer>
                 </PivotItem>

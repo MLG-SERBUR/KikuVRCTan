@@ -1420,6 +1420,32 @@ public static class AppConfig
         }
     }
     
+    // FORK: copy every default value onto the live ConfigObject
+    // (references held elsewhere stay valid), save once, notify once.
+    // Reflection so new settings reset automatically.
+    public static void ResetToDefaults()
+    {
+        var defaults = new ConfigObject();
+        ConfigObject.PropertyChanged -= OnConfigPropertyChanged;
+        try
+        {
+            foreach (var prop in typeof(ConfigObject).GetProperties(
+                         System.Reflection.BindingFlags.Public |
+                         System.Reflection.BindingFlags.Instance))
+            {
+                if (prop.CanRead && prop.CanWrite)
+                    prop.SetValue(ConfigObject, prop.GetValue(defaults));
+            }
+        }
+        finally
+        {
+            ConfigObject.PropertyChanged += OnConfigPropertyChanged;
+        }
+        SaveConfig();
+        OnUpdate?.Invoke();
+        Log.Information("[CFG] Reset to default settings");
+    }
+
     public static void SaveConfig() {
         File.WriteAllText(_currentConfigPath, JsonConvert.SerializeObject(ConfigObject, Formatting.Indented));
         

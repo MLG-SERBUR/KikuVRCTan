@@ -484,6 +484,7 @@ public sealed partial class MainPage : Page
             : _engine.IsRunning ? T("Stop") : T("Start");
         ClearFeedButton.Content = T("Clear feed");
         CheckUpdatesButton.Content = T("Check for updates");
+        ResetSettingsButton.Content = T("Reset to default settings");
         SendButton.Content = T("Send");
         ManualBox.PlaceholderText = T("Send a chat message...");
         CopyAllMenuItem.Text = T("Copy all");
@@ -1094,6 +1095,30 @@ public sealed partial class MainPage : Page
             StartStopButton.IsEnabled = true;
             StartStopButton.Content = _engine.IsRunning ? T("Stop") : T("Start");
         }
+    }
+
+    // FORK: reset every setting to defaults behind a confirm dialog —
+    // API keys included, hence the warning. UI reloads from the reset
+    // config; the engine restarts via the usual config-update path.
+    private async void ResetSettingsButton_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new ContentDialog
+        {
+            Title = T("Reset to default settings"),
+            Content = T("Reset all settings to defaults? This clears your API keys and cannot be undone."),
+            PrimaryButtonText = T("Reset"),
+            CloseButtonText = T("Cancel"),
+            DefaultButton = ContentDialogButton.Close,
+            XamlRoot = this.XamlRoot,
+        };
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+        AppConfig.ResetToDefaults();
+        _uiLang = UiLanguage.Resolve(_cfg.UiLanguage);
+        ApplyUiScale();
+        ApplyUiLanguage();
+        LoadFromConfig();
+        ApplyLogFont();
+        RepopulateFeed();
     }
 
     private void ClearFeedButton_Click(object sender, RoutedEventArgs e)
