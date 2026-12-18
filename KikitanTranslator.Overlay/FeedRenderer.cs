@@ -209,7 +209,7 @@ internal static class FeedRenderer
         const int maxCanvasHeight = 1500;
         const int padding = 32;
 
-        float fontSize = Math.Clamp(render.FontSize, 1, 160);
+        float fontSize = Math.Max(1, render.FontSize);
         float lineHeight = fontSize * 1.42f;
         float entryGap = fontSize * 0.5f;
         // FORK: the text wraps at this anchor's max width (px).
@@ -300,7 +300,7 @@ internal static class FeedRenderer
             canvasWidth = Math.Clamp((int)Math.Ceiling(contentWidth), 240, maxWidthPx);
         }
 
-        int canvasHeight = Math.Max(240, (int)Math.Ceiling(TotalHeight()));
+        int canvasHeight = Math.Clamp((int)Math.Ceiling(TotalHeight()), 240, maxCanvasHeight);
 
         using var wicBitmap = WicFactory.Value.CreateBitmap(
             (uint)canvasWidth, (uint)canvasHeight,
