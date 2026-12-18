@@ -1325,6 +1325,7 @@ public sealed partial class MainPage : Page
         {
             _manualSendPending = false;
             ManualBox.IsEnabled = true;
+            ManualBox.Focus(FocusState.Programmatic);
             StopTypingIndicator();
             return;
         }
@@ -1341,6 +1342,9 @@ public sealed partial class MainPage : Page
             _manualSendPending = false;
             _manualTypingOn = false;
             ManualBox.IsEnabled = true;
+            // FORK: disabling the box during the send dropped focus;
+            // take it back so the next message types straight in.
+            ManualBox.Focus(FocusState.Programmatic);
             LogTypingDebug("manual message sent -> false");
         });
     }
