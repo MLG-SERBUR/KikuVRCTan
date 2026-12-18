@@ -27,6 +27,7 @@ public class OpenVROverlay : Application
     // updated in place — never resized, never reloaded from a file.
     private D3D11OverlayTexture? _gpuTexture;
     private int _gpuTextureWidth;
+    private int _gpuTextureHeight;
     // FORK: set when SteamVR closes/restarts — the loop exits and the
     // instance is discarded; OverlayServer creates a fresh one against
     // the new vrserver.
@@ -147,23 +148,32 @@ public class OpenVROverlay : Application
     /// </summary>
     private bool TryShowGpuTexture(FeedFrame frame)
     {
-        // FORK: the texture is fixed at this anchor's max width setting
-        // (height stays the max canvas height, 1500). If the user changes
-        // the max width, the texture is recreated once — a settings change,
-        // not a per-frame resize, so it doesn't hit the SteamVR
-        // alternating-resolution bug.
+        // FORK: the texture is fixed at this anchor's max width setting.
+        // Height starts at 1500 and only grows (next power of two) when
+        // a taller frame arrives — big fonts, many entries. Grow-only,
+        // never per-frame resize, so it doesn't hit the SteamVR
+        // alternating-resolution bug. A max-width settings change also
+        // recreates it once, keeping the height. Frames taller than
+        // D3D11's 16384 texture limit use the file fallback.
+        if (frame.Height > 16384) return false;
         int maxWidth = Math.Clamp(_feedConfig?.MaxWidthPx ?? 2000, 400, 4000);
-        if (_gpuTexture == null || !_gpuTexture.IsValid || _gpuTextureWidth != maxWidth)
+        int neededHeight = Math.Max(1500, _gpuTextureHeight);
+        while (neededHeight < frame.Height)
+            neededHeight *= 2;
+        if (_gpuTexture == null || !_gpuTexture.IsValid
+            || _gpuTextureWidth != maxWidth || _gpuTextureHeight < frame.Height)
         {
             _gpuTexture?.Dispose();
             _gpuTexture = null;
             _gpuTextureWidth = 0;
+            _gpuTextureHeight = 0;
             if (D3D11OverlayTexture.IsAvailable)
             {
                 try
                 {
-                    _gpuTexture = new D3D11OverlayTexture(maxWidth, 1500);
+                    _gpuTexture = new D3D11OverlayTexture(maxWidth, neededHeight);
                     _gpuTextureWidth = maxWidth;
+                    _gpuTextureHeight = neededHeight;
                 }
                 catch (Exception e)
                 {

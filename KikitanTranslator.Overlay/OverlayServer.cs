@@ -45,6 +45,8 @@ public class OverlayServer
 
         while (await timer.WaitForNextTickAsync())
         {
+          try
+          {
             CheckSteamVr();
             var state = reader.Read();
             if (state is not null) SendFeed(state);
@@ -57,6 +59,14 @@ public class OverlayServer
                 // it and show the current entries.
                 SendFeed(last);
             }
+          }
+          catch (Exception e)
+          {
+              // FORK: a render/route failure (absurd font size, bitmap
+              // allocation) logs and the loop keeps polling — it must
+              // not kill the overlay until process restart.
+              Console.WriteLine($"Feed tick failed: {e.Message}");
+          }
         }
     }
 

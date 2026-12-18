@@ -191,6 +191,7 @@ internal static class FeedRenderer
     // sizing; Form1 keeps this as the scale reference.
     internal const int MaxCanvasWidth = 2000;
 
+
     /// <summary>
     /// FORK: renders one anchor's frame — font/max-entries/show-original
     /// come from that anchor's settings, timestamps stay shared.
@@ -206,7 +207,6 @@ internal static class FeedRenderer
     /// </summary>
     internal static FeedFrame DrawFeedToFrame(FeedPipeState state, FeedPipeAnchorConfig render, bool shrinkToContent = false, byte backgroundAlpha = 235)
     {
-        const int maxCanvasHeight = 1500;
         const int padding = 32;
 
         float fontSize = Math.Max(1, render.FontSize);
@@ -276,11 +276,6 @@ internal static class FeedRenderer
             return padding * 2 + lines.Count * lineHeight + Math.Max(0, entryCount - 1) * entryGap;
         }
 
-        while (TotalHeight() > maxCanvasHeight && lines.Count > 1)
-        {
-            lines.RemoveAt(0);
-            if (lines.Count > 0) lines[0].FirstOfEntry = true;
-        }
 
         // FORK: shrink to content (desktop only) — the canvas is only as
         // wide as the longest line plus padding, up to the full width.
@@ -300,7 +295,10 @@ internal static class FeedRenderer
             canvasWidth = Math.Clamp((int)Math.Ceiling(contentWidth), 240, maxWidthPx);
         }
 
-        int canvasHeight = Math.Clamp((int)Math.Ceiling(TotalHeight()), 240, maxCanvasHeight);
+        // FORK: no height cap — frame height follows the user's font
+        // size, max entries, and wrapped line count. A render failure
+        // at absurd sizes is caught by the feed loop, not pre-clamped.
+        int canvasHeight = Math.Max(240, (int)Math.Ceiling(TotalHeight()));
 
         using var wicBitmap = WicFactory.Value.CreateBitmap(
             (uint)canvasWidth, (uint)canvasHeight,
