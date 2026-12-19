@@ -1069,7 +1069,7 @@ public class ConfigObject : INotifyPropertyChanged
     }
 
     // FORK: per-anchor (was a single shared overlay_show_original).
-    [JsonProperty("overlay_show_original_desktop")] private bool _overlayShowOriginalDesktop = true;
+    [JsonProperty("overlay_show_original_desktop")] private bool _overlayShowOriginalDesktop = false;
 
     [JsonIgnore]
     public bool OverlayShowOriginalDesktop
@@ -1085,7 +1085,7 @@ public class ConfigObject : INotifyPropertyChanged
         }
     }
 
-    [JsonProperty("overlay_show_original_hmd")] private bool _overlayShowOriginalHmd = true;
+    [JsonProperty("overlay_show_original_hmd")] private bool _overlayShowOriginalHmd = false;
 
     [JsonIgnore]
     public bool OverlayShowOriginalHmd
@@ -1101,7 +1101,7 @@ public class ConfigObject : INotifyPropertyChanged
         }
     }
 
-    [JsonProperty("overlay_show_original_left")] private bool _overlayShowOriginalLeft = true;
+    [JsonProperty("overlay_show_original_left")] private bool _overlayShowOriginalLeft = false;
 
     [JsonIgnore]
     public bool OverlayShowOriginalLeft
@@ -1117,7 +1117,7 @@ public class ConfigObject : INotifyPropertyChanged
         }
     }
 
-    [JsonProperty("overlay_show_original_right")] private bool _overlayShowOriginalRight = true;
+    [JsonProperty("overlay_show_original_right")] private bool _overlayShowOriginalRight = false;
 
     [JsonIgnore]
     public bool OverlayShowOriginalRight
@@ -1458,7 +1458,7 @@ public static class AppConfig
             cfg.OverlayWidthCmDesktop = cfg.OverlayWidthCmHmd = cfg.OverlayWidthCmLeft = cfg.OverlayWidthCmRight = (int?)raw["overlay_width_cm"] ?? 90;
             cfg.OverlayDisplayDurationSecDesktop = cfg.OverlayDisplayDurationSecHmd = cfg.OverlayDisplayDurationSecLeft = cfg.OverlayDisplayDurationSecRight = (int?)raw["overlay_display_duration_sec"] ?? 30;
             cfg.OverlayFadeoutDurationSecDesktop = cfg.OverlayFadeoutDurationSecHmd = cfg.OverlayFadeoutDurationSecLeft = cfg.OverlayFadeoutDurationSecRight = (int?)raw["overlay_fadeout_duration_sec"] ?? 2;
-            cfg.OverlayShowOriginalDesktop = cfg.OverlayShowOriginalHmd = cfg.OverlayShowOriginalLeft = cfg.OverlayShowOriginalRight = (bool?)raw["overlay_show_original"] ?? true;
+            cfg.OverlayShowOriginalDesktop = cfg.OverlayShowOriginalHmd = cfg.OverlayShowOriginalLeft = cfg.OverlayShowOriginalRight = (bool?)raw["overlay_show_original"] ?? false;
 
             Log.Information("[FORK] Migrated shared overlay settings to per-anchor settings");
         }

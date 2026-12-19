@@ -98,6 +98,13 @@ public class OpenVROverlay : Application
         // when the controller isn't tracked.
         uint device = OpenVR.k_unTrackedDeviceIndex_Hmd;
         float x = 0f, y = verticalOffset, z = overlayDistance;
+        // FORK: hand preset matches VRCT's default large-log placement
+        // (getLeftHandBaseMatrix/getRightHandBaseMatrix): panel tilted
+        // on the wrist/forearm, not upright in front of the controller.
+        // VRCT translation is (x_pos*z_pos, y_pos*z_pos, -z_pos) with
+        // x_pos ±0.3, y_pos 0.1, z_pos -0.31; rotation is Euler
+        // (-65, ±165, ±115) degrees, R = Rz*Ry*Rx.
+        float rotX = 0f, rotY = 0f, rotZ = 0f;
 
         if (_anchor == 1 || _anchor == 2)
         {
@@ -106,9 +113,13 @@ public class OpenVROverlay : Application
             if (hand != OpenVR.k_unTrackedDeviceIndexInvalid)
             {
                 device = hand;
-                x = 0f;
-                y = 0.14f;
-                z = -0.24f;
+                float side = _anchor == 1 ? 1f : -1f;
+                x = -0.093f * side;
+                y = -0.031f;
+                z = 0.31f;
+                rotX = -65f;
+                rotY = 165f * side;
+                rotZ = 115f * side;
             }
         }
 
@@ -125,11 +136,16 @@ public class OpenVROverlay : Application
             z += (float)pz;
         }
 
+        // FORK: R = Rz*Ry*Rx, VRCT's euler_to_rotation_matrix order.
+        double phi = rotX * Math.PI / 180, theta = rotY * Math.PI / 180, psi = rotZ * Math.PI / 180;
+        double cx = Math.Cos(phi), sx = Math.Sin(phi);
+        double cy = Math.Cos(theta), sy = Math.Sin(theta);
+        double cz = Math.Cos(psi), sz = Math.Sin(psi);
         HmdMatrix34_t overlayTransform = new HmdMatrix34_t
         {
-            m0 = 1, m1 = 0, m2 = 0, m3 = x,
-            m4 = 0, m5 = 1, m6 = 0, m7 = y,
-            m8 = 0, m9 = 0, m10 = 1, m11 = z
+            m0 = (float)(cz * cy), m1 = (float)(cz * sy * sx - sz * cx), m2 = (float)(cz * sy * cx + sz * sx), m3 = x,
+            m4 = (float)(sz * cy), m5 = (float)(sz * sy * sx + cz * cx), m6 = (float)(sz * sy * cx - cz * sx), m7 = y,
+            m8 = (float)(-sy), m9 = (float)(cy * sx), m10 = (float)(cy * cx), m11 = z
         };
 
         var err = OpenVR.Overlay.SetOverlayTransformTrackedDeviceRelative(
