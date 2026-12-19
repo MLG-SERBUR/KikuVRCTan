@@ -65,6 +65,10 @@ public sealed class AppEngine : IDisposable
     private bool _running;
     private bool _isMuted;
     private bool _disposed;
+    // FORK: snapshot of the engine-relevant config at last Start, so a
+    // config change can tell whether it needs an engine restart or is
+    // overlay/UI-only (see OnConfigUpdated).
+    private string? _engineConfigSnapshot;
     private System.Threading.Timer? _restartDebounce;
     private System.Threading.Timer? _memoryTimer;
 
@@ -221,9 +225,37 @@ public sealed class AppEngine : IDisposable
         _restartDebounce?.Dispose();
         _restartDebounce = new System.Threading.Timer(_ =>
         {
-            PushFeedToOverlay(); // overlay-only settings apply without restart
-            if (_running) RestartIfRunning();
+            PushFeedToOverlay(); // overlay settings apply from the push alone
+            // FORK: restart only when an engine-relevant setting changed.
+            // Overlay/UI/log tweaks used to restart the whole engine too:
+            // Stop hid the overlay, Start re-showed the same feed, and
+            // speech during the recognizer reconnect never landed — a few
+            // tweaks in a row flipped the overlay back and forth over the
+            // same lines with nothing new arriving.
+            if (_running && EngineConfigSnapshot() != _engineConfigSnapshot)
+                RestartIfRunning();
         }, null, 600, Timeout.Infinite);
+    }
+
+    // FORK: every config value except the overlay/UI/log/copy ones the
+    // engine never reads at Start. Compared as one string; a difference
+    // means a recognizer/translator/capture setting changed.
+    private static string EngineConfigSnapshot()
+    {
+        var cfg = AppConfig.ConfigObject;
+        var parts = new List<string>();
+        foreach (var prop in typeof(ConfigObject).GetProperties())
+        {
+            var name = prop.Name;
+            if (name.StartsWith("Overlay") || name.StartsWith("DesktopOverlay")
+                || name.StartsWith("Log") || name.StartsWith("Copy")
+                || name.StartsWith("Ui") || name is "Language" or "LightMode"
+                or "QuickstartViewed" or "LastVersion")
+                continue;
+            parts.Add(name + "=" + Convert.ToString(
+                prop.GetValue(cfg), System.Globalization.CultureInfo.InvariantCulture));
+        }
+        return string.Join(";", parts);
     }
 
     // FORK: VR texture pixels per centimeter of panel width. The VR
@@ -432,6 +464,11 @@ public sealed class AppEngine : IDisposable
 
         _running = true;
         StatusChanged?.Invoke("Running");
+        // FORK: baseline for OnConfigUpdated's restart check. Taken at
+        // the end of Start so config writes during Start itself (mic
+        // fallback persisting the device it picked) don't read as a
+        // change needing another restart.
+        _engineConfigSnapshot = EngineConfigSnapshot();
         // FORK: a restart (config change) stops then starts — re-show the
         // overlay with the feed so far, so a settings tweak doesn't leave
         // it hidden until the next message. Nothing to show on a fresh
