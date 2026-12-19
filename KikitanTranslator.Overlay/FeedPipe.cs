@@ -137,15 +137,26 @@ public sealed class FeedPipeReader : IDisposable
 
         try
         {
-            int len = _accessor!.ReadInt32(0);
+            // FORK: sequence lock — header is [seq][len][bytes], seq odd
+            // while the writer publishes. A read that overlaps a write
+            // used to splice old and new JSON into a frame that still
+            // parsed, so panels oscillated between two feeds instead of
+            // progressing. Validate seq is even and unchanged across
+            // the read; a torn read just retries on the next poll.
+            int seq = _accessor!.ReadInt32(0);
+            if ((seq & 1) != 0) return null;
+            int len = _accessor.ReadInt32(4);
+            if (len == 0) return null; // no frame published yet
             // FORK: a garbage length means the mapping is torn or the
             // writer restarted under us. Reopen instead of returning
             // null forever — that wedged the overlay on stale lines
             // while the host feed kept updating.
-            if (len <= 0 || len > 60000) { Reset(); return null; }
+            if (len < 0 || len > 60000) { Reset(); return null; }
 
             var bytes = new byte[len];
-            _accessor.ReadArray(4, bytes, 0, len);
+            _accessor.ReadArray(8, bytes, 0, len);
+            Thread.MemoryBarrier();
+            if (_accessor.ReadInt32(0) != seq) return null;
             var state = JsonConvert.DeserializeObject<FeedPipeState>(Encoding.UTF8.GetString(bytes));
             if (state == null || state.Counter == _lastCounter) return null;
 

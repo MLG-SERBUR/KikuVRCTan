@@ -87,6 +87,16 @@ public sealed class FeedPipeWriter : IDisposable
     private readonly MemoryMappedFile _mmf;
     private readonly MemoryMappedViewAccessor _accessor;
     private int _counter;
+    // FORK: Write is called from the entry-added handler, the interim
+    // callback, the config-debounce timer, and Start/Stop — concurrent
+    // writes interleaved their bytes in the mapping, and the overlay
+    // reader polling mid-write could splice old and new JSON into a
+    // frame that still parsed: panels oscillating between two feeds,
+    // lines jumping up and down, never progressing. Serialize writes
+    // here, and publish under a sequence lock (odd = writing, even =
+    // stable) the reader validates — header is [seq][len][bytes].
+    private readonly object _writeLock = new();
+    private int _seq;
 
     public FeedPipeWriter()
     {
@@ -128,10 +138,17 @@ public sealed class FeedPipeWriter : IDisposable
 
         var json = JsonConvert.SerializeObject(state);
         var bytes = Encoding.UTF8.GetBytes(json);
-        if (bytes.Length + 4 > Capacity) return; // drop oversized frame, keep pipe valid
+        if (bytes.Length + 8 > Capacity) return; // drop oversized frame, keep pipe valid
 
-        _accessor.Write(0, bytes.Length);
-        _accessor.WriteArray(4, bytes, 0, bytes.Length);
+        lock (_writeLock)
+        {
+            _accessor.Write(0, ++_seq); // odd: write in progress
+            Thread.MemoryBarrier();
+            _accessor.Write(4, bytes.Length);
+            _accessor.WriteArray(8, bytes, 0, bytes.Length);
+            Thread.MemoryBarrier();
+            _accessor.Write(0, ++_seq); // even: stable frame
+        }
     }
 
     public void Dispose()
