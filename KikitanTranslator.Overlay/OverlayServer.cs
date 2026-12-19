@@ -20,6 +20,12 @@ public class OverlayServer
     // hold a dead OpenVR session and are torn down, then recreated
     // against the new vrserver with the last feed state re-sent.
     private int _vrserverPid = -1;
+    // FORK: a pid change must hold for two consecutive ticks before it
+    // tears instances down — enumeration order across multiple
+    // vrserver processes (or a one-tick enumeration miss) must not
+    // flap teardown/recreate every 250ms, flipping the panels over
+    // the same lines while new frames never land.
+    private int _pendingVrserverPid = -1;
     private FeedPipeState? _lastState;
 
     // FORK: StartForm and StartOpenVR can both run (desktop + VR side by side);
@@ -65,7 +71,7 @@ public class OverlayServer
               // FORK: a render/route failure (absurd font size, bitmap
               // allocation) logs and the loop keeps polling — it must
               // not kill the overlay until process restart.
-              Console.WriteLine($"Feed tick failed: {e.Message}");
+              OverlayLog.Write($"Feed tick failed: {e}");
           }
         }
     }
@@ -98,14 +104,22 @@ public class OverlayServer
         int pid = 0;
         foreach (var p in System.Diagnostics.Process.GetProcessesByName("vrserver"))
         {
-            pid = p.Id;
+            // FORK: lowest pid, deterministically — enumeration order
+            // is not stable when more than one vrserver exists.
+            if (pid == 0 || p.Id < pid) pid = p.Id;
             p.Dispose();
         }
-        if (pid == _vrserverPid) return;
+        if (pid == _vrserverPid) { _pendingVrserverPid = -1; return; }
         bool first = _vrserverPid == -1;
+        if (!first && pid != _pendingVrserverPid)
+        {
+            _pendingVrserverPid = pid;
+            return; // one tick is not proof; confirm on the next
+        }
+        _pendingVrserverPid = -1;
         _vrserverPid = pid;
         if (first) return;
-        Console.WriteLine(pid == 0
+        OverlayLog.Write(pid == 0
             ? "SteamVR closed — VR overlays torn down."
             : "SteamVR (re)started — VR overlays will be recreated.");
         for (int anchor = 0; anchor < 3; anchor++)
@@ -187,18 +201,30 @@ public class OverlayServer
         }
         if (_desktop && _form != null)
         {
-            if (state.Config.DesktopOverlay)
+            // FORK: per-target isolation — a desktop render failure
+            // must not starve the VR anchors of every later frame
+            // (and vice versa below). One throw used to abort the
+            // whole SendFeed, freezing every panel on stale lines
+            // while the host feed kept updating.
+            try
             {
-                // FORK: the desktop frame shrinks to content (see
-                // FeedRenderer) — short text gets a narrow window — and
-                // its background is translucent (120) so the overlay is
-                // see-through while the text stays opaque.
-                var frame = FeedRenderer.DrawFeedToFrame(state, state.Config.Desktop, shrinkToContent: true, backgroundAlpha: 120);
-                _form.SetFeedImage(BitmapFromFrame(frame), state.Config.Desktop.DisplayDurationSec);
+                if (state.Config.DesktopOverlay)
+                {
+                    // FORK: the desktop frame shrinks to content (see
+                    // FeedRenderer) — short text gets a narrow window — and
+                    // its background is translucent (120) so the overlay is
+                    // see-through while the text stays opaque.
+                    var frame = FeedRenderer.DrawFeedToFrame(state, state.Config.Desktop, shrinkToContent: true, backgroundAlpha: 120);
+                    _form.SetFeedImage(BitmapFromFrame(frame), state.Config.Desktop.DisplayDurationSec);
+                }
+                else
+                {
+                    _form.DisableDesktopOverlay();
+                }
             }
-            else
+            catch (Exception e)
             {
-                _form.DisableDesktopOverlay();
+                OverlayLog.Write($"Desktop feed render failed: {e}");
             }
         }
         // FORK: one VR overlay per enabled anchor. Instances are created
@@ -209,32 +235,40 @@ public class OverlayServer
         {
             for (int anchor = 0; anchor < 3; anchor++)
             {
-                if (state.Config.IsEnabled(anchor))
+                // FORK: per-anchor isolation, same reason as desktop.
+                try
                 {
-                    if (_vrOverlays[anchor] == null)
+                    if (state.Config.IsEnabled(anchor))
                     {
-                        try { _vrOverlays[anchor] = CreateVrOverlay(anchor); }
-                        catch (Exception e)
+                        if (_vrOverlays[anchor] == null)
                         {
-                            // SteamVR still starting; the feed loop
-                            // retries while the anchor has no instance.
-                            Console.WriteLine($"VR overlay creation failed: {e.Message}");
-                            continue;
+                            try { _vrOverlays[anchor] = CreateVrOverlay(anchor); }
+                            catch (Exception e)
+                            {
+                                // SteamVR still starting; the feed loop
+                                // retries while the anchor has no instance.
+                                OverlayLog.Write($"VR overlay creation failed (anchor {anchor}): {e}");
+                                continue;
+                            }
                         }
+                        var cfg = state.Config.ForAnchor(anchor);
+                        // FORK: shrink to content like the desktop overlay,
+                        // so the frame doesn't take up space it doesn't need.
+                        // OpenVROverlay scales the physical width with the
+                        // texture, so the text size stays the same.
+                        // FORK: render to a frame for the GPU texture path
+                        // (D3D11, updated in place) with a file fallback.
+                        var frame = FeedRenderer.DrawFeedToFrame(state, cfg, shrinkToContent: true);
+                        _vrOverlays[anchor]!.ShowFeed(frame, cfg, state.Config.PositionFor(anchor));
                     }
-                    var cfg = state.Config.ForAnchor(anchor);
-                    // FORK: shrink to content like the desktop overlay,
-                    // so the frame doesn't take up space it doesn't need.
-                    // OpenVROverlay scales the physical width with the
-                    // texture, so the text size stays the same.
-                    // FORK: render to a frame for the GPU texture path
-                    // (D3D11, updated in place) with a file fallback.
-                    var frame = FeedRenderer.DrawFeedToFrame(state, cfg, shrinkToContent: true);
-                    _vrOverlays[anchor]!.ShowFeed(frame, cfg, state.Config.PositionFor(anchor));
+                    else
+                    {
+                        _vrOverlays[anchor]?.HideFeed();
+                    }
                 }
-                else
+                catch (Exception e)
                 {
-                    _vrOverlays[anchor]?.HideFeed();
+                    OverlayLog.Write($"VR feed render failed (anchor {anchor}): {e}");
                 }
             }
         }

@@ -160,32 +160,33 @@ public class OpenVROverlay : Application
         int neededHeight = Math.Max(1500, _gpuTextureHeight);
         while (neededHeight < frame.Height)
             neededHeight *= 2;
+        // FORK: build the replacement texture first and dispose the old
+        // one only after SteamVR holds the new handle. Disposing first
+        // left SteamVR sampling a dead texture across a max-width
+        // change — panels flipping over stale lines until the overlay
+        // process restarted.
+        D3D11OverlayTexture? replacement = null;
         if (_gpuTexture == null || !_gpuTexture.IsValid
             || _gpuTextureWidth != maxWidth || _gpuTextureHeight < frame.Height)
         {
-            _gpuTexture?.Dispose();
-            _gpuTexture = null;
-            _gpuTextureWidth = 0;
-            _gpuTextureHeight = 0;
             if (D3D11OverlayTexture.IsAvailable)
             {
                 try
                 {
-                    _gpuTexture = new D3D11OverlayTexture(maxWidth, neededHeight);
-                    _gpuTextureWidth = maxWidth;
-                    _gpuTextureHeight = neededHeight;
+                    replacement = new D3D11OverlayTexture(maxWidth, neededHeight);
                 }
                 catch (Exception e)
                 {
-                    Console.WriteLine($"GPU texture creation failed: {e.Message}");
-                    _gpuTexture = null;
+                    OverlayLog.Write($"GPU texture creation failed (anchor {_anchor}): {e}");
                 }
             }
+            if (replacement == null && (_gpuTexture == null || !_gpuTexture.IsValid))
+                return false;
         }
-        if (_gpuTexture == null || !_gpuTexture.IsValid) return false;
+        var target = replacement ?? _gpuTexture!;
         try
         {
-            var (uMax, vMax) = _gpuTexture.Upload(frame.Pixels, frame.Width, frame.Height, frame.Width * 4);
+            var (uMax, vMax) = target.Upload(frame.Pixels, frame.Width, frame.Height, frame.Width * 4);
             // FORK: show only the used region of the fixed texture, so
             // the aspect ratio matches the content (shrink-to-content).
             // DirectX textures are top-down, so the content sits at v 0.
@@ -196,12 +197,21 @@ public class OpenVROverlay : Application
                 uMax = uMax,
                 vMax = vMax,
             };
-            overlay.SetTexture(_gpuTexture.ToTextureT());
+            overlay.SetTexture(target.ToTextureT());
+            if (replacement != null)
+            {
+                _gpuTexture?.Dispose();
+                _gpuTexture = replacement;
+                _gpuTextureWidth = maxWidth;
+                _gpuTextureHeight = neededHeight;
+                OverlayLog.Write($"GPU texture recreated (anchor {_anchor}): {maxWidth}x{neededHeight}");
+            }
             return true;
         }
         catch (Exception e)
         {
-            Console.WriteLine($"GPU texture upload failed: {e.Message}");
+            replacement?.Dispose();
+            OverlayLog.Write($"GPU texture upload failed (anchor {_anchor}): {e}");
             return false;
         }
     }
@@ -231,6 +241,12 @@ public class OpenVROverlay : Application
 
         while (!_stopped)
         {
+          // FORK: the loop must never die on a tick exception (transform,
+          // hide, alpha against a hiccuping SteamVR) — a dead loop
+          // freezes that anchor on stale lines until process restart,
+          // with nothing in any log.
+          try
+          {
             UpdateOverlayTransforms();
 
             FeedFrame? feed = null;
@@ -288,7 +304,7 @@ public class OpenVROverlay : Application
                 }
                 catch (Exception e)
                 {
-                    Console.WriteLine($"Feed display failed: {e.Message}");
+                    OverlayLog.Write($"Feed display failed (anchor {_anchor}): {e}");
                 }
             }
             // FORK (feed-overlay): VRCT-like fadeout once the display duration elapses.
@@ -310,6 +326,12 @@ public class OpenVROverlay : Application
                     }
                 }
             }
+
+          }
+          catch (Exception e)
+          {
+              OverlayLog.Write($"Overlay loop tick failed (anchor {_anchor}): {e}");
+          }
 
             Thread.Sleep(16);
         }

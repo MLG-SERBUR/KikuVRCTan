@@ -138,7 +138,11 @@ public sealed class FeedPipeReader : IDisposable
         try
         {
             int len = _accessor!.ReadInt32(0);
-            if (len <= 0 || len > 60000) return null;
+            // FORK: a garbage length means the mapping is torn or the
+            // writer restarted under us. Reopen instead of returning
+            // null forever — that wedged the overlay on stale lines
+            // while the host feed kept updating.
+            if (len <= 0 || len > 60000) { Reset(); return null; }
 
             var bytes = new byte[len];
             _accessor.ReadArray(4, bytes, 0, len);

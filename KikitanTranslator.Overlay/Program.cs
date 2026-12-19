@@ -47,7 +47,8 @@ static class Program
         });
         
         Console.OutputEncoding = System.Text.Encoding.UTF8;
-        
+        OverlayLog.Write("Overlay process started.");
+
         var server = new OverlayServer();
 
         // FORK: unconditional — OverlayServer watches for vrserver and
