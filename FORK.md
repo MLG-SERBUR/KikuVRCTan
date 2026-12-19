@@ -345,6 +345,16 @@ heap, working set, private bytes) from the same benchmark work.
   it. Deliberately no overlay-to-host channel: close does not
   touch the setting.) The frame padding is 32 canvas px (was 70).
 
+`Base/Recognizers/SenseVoiceRecognizer.cs` — local SenseVoice Small
+recognizer option (sherpa-onnx int8 ONNX on CPU, no API key, no quota).
+Five languages only (zh/yue/en/ja/ko); an unsupported language still
+runs with auto-detect, with an inline note under the recognizer
+dropdown shown only while that dropdown is focused. The ~239 MB
+model downloads on first use into `models/sense-voice` beside the exe.
+VAD-segmented like the Groq recognizer, with pseudo-interims: the
+growing buffer re-decoded every 500 ms. Emits interims, so the
+Cloudflare interim translator lane applies to it as well as Bing.
+
 `sln` — Uno project added (WinForms project deleted). The Uno build also builds + stages
 `KikuVRCTan.Overlay.exe` in an `overlay/` subfolder next to the host exe — not
 in the same folder. Originally SkiaSharp native isolation: the Skia host shipped a

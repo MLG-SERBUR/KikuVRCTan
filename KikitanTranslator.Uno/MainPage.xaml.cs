@@ -274,9 +274,30 @@ public sealed partial class MainPage : Page
             or "Translation failed" or "Downloading update..." or "Update downloaded"
             or "You're up to date" or "Update check failed" or "Checking for updates..."
             or "Mic connecting…" or "Mic disconnected"
-            or "Desktop connecting…" or "Desktop disconnected" => T(msg),
+            or "Desktop connecting…" or "Desktop disconnected"
+            or "SenseVoice: downloading model (239 MB)…"
+            or "SenseVoice model download failed"
+            or "SenseVoice model failed to load" => T(msg),
         _ => msg,
     };
+
+    private bool _recognizerComboFocused;
+
+    // FORK: inline SenseVoice language note under the recognizer
+    // dropdown. Visible only while the dropdown is focused, SenseVoice
+    // is selected, and the source or target language is outside
+    // zh/yue/en/ja/ko.
+    private void UpdateSenseVoiceNote()
+    {
+        static bool Supported(string code) =>
+            code.Split('-', '_')[0] is "zh" or "yue" or "en" or "ja" or "ko";
+        var show = _recognizerComboFocused
+            && _cfg.Recognizer == 3
+            && (!Supported(_cfg.SourceLanguage) || !Supported(_cfg.TargetLanguage));
+        SenseVoiceNote.Text = T("SenseVoice supports Chinese, Cantonese, English, Japanese, and Korean. Other languages use auto-detect and may transcribe poorly.");
+        SenseVoiceNote.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+    }
+
 
     private void ApplyUiScale()
     {
@@ -507,6 +528,7 @@ public sealed partial class MainPage : Page
         FromVoiceLabel.Text = T("From:");
         ToLabel.Text = T("To:");
         RecognizerLabel.Text = T("Recognizer:");
+        UpdateSenseVoiceNote();
         TranslatorLabel.Text = T("Final translator:");
         InterimTranslatorLabel.Text = T("Interim translator:");
         MicLabel.Text = T("Mic:");
@@ -578,7 +600,7 @@ public sealed partial class MainPage : Page
         FromComboSettings.ItemsSource = sources;
         TargetCombo.ItemsSource = targets;
         RecognizerCombo.ItemsSource = new List<LangOption>
-            { new("0", "Bing (default)"), new("1", "Groq"), new("2", "Gemini") };
+            { new("0", "Bing (default)"), new("1", "Groq"), new("2", "Gemini"), new("3", "SenseVoice (local)") };
         TranslatorCombo.ItemsSource = new List<LangOption>
             { new("0", "Google"), new("1", "Groq") }; // FORK: Gemini translator is a stub (GeminiStub.Translate returns ""), so it is not offered; Gemini stays in the recognizer list, which is a real implementation.
 
@@ -589,6 +611,7 @@ public sealed partial class MainPage : Page
                 if (!_loading && cb.SelectedItem is LangOption o)
                 {
                     _cfg.SourceLanguage = o.Code;
+                    UpdateSenseVoiceNote();
                     // FORK: the From dropdown exists twice (Main + Settings);
                     // keep the other one on the same language.
                     foreach (var other in _sourceCombos)
@@ -606,13 +629,25 @@ public sealed partial class MainPage : Page
             {
                 if (o.Code == ConfigObject.TranscriptionOnlyTarget) _cfg.SpeechToTextOnly = true;
                 else { _cfg.TargetLanguage = o.Code; _cfg.SpeechToTextOnly = false; }
+                UpdateSenseVoiceNote();
             }
             RefreshTargetQuickButtons();
         };
         RecognizerCombo.SelectionChanged += (_, _) =>
         {
-            if (!_loading && RecognizerCombo.SelectedItem is LangOption o) _cfg.Recognizer = int.Parse(o.Code);
+            if (!_loading && RecognizerCombo.SelectedItem is LangOption o)
+            {
+                _cfg.Recognizer = int.Parse(o.Code);
+                UpdateSenseVoiceNote();
+            }
         };
+        // FORK: the SenseVoice language note shows only while the
+        // recognizer dropdown is focused. WinUI keeps focus on the
+        // ComboBox after a selection, so the note appears right when
+        // SenseVoice is picked and hides when focus moves on (click
+        // elsewhere, pivot switch). No dismissal state is stored.
+        RecognizerCombo.GotFocus += (_, _) => { _recognizerComboFocused = true; UpdateSenseVoiceNote(); };
+        RecognizerCombo.LostFocus += (_, _) => { _recognizerComboFocused = false; UpdateSenseVoiceNote(); };
         TranslatorCombo.SelectionChanged += (_, _) =>
         {
             if (!_loading && TranslatorCombo.SelectedItem is LangOption o) _cfg.Translator = int.Parse(o.Code);
@@ -787,7 +822,7 @@ public sealed partial class MainPage : Page
             SelectByCode(FromComboMain, _cfg.SourceLanguage);
             SelectByCode(FromComboSettings, _cfg.SourceLanguage);
             SelectByCode(TargetCombo, _cfg.SpeechToTextOnly ? ConfigObject.TranscriptionOnlyTarget : _cfg.TargetLanguage);
-            RecognizerCombo.SelectedIndex = Math.Clamp(_cfg.Recognizer, 0, 2);
+            RecognizerCombo.SelectedIndex = Math.Clamp(_cfg.Recognizer, 0, 3);
             TranslatorCombo.SelectedIndex = Math.Clamp(_cfg.Translator, 0, 1); // FORK: 2 was the Gemini stub translator, removed; a saved 2 falls back to Groq (1).
             InterimTranslatorCombo.SelectedIndex = Math.Clamp(_cfg.InterimTranslator, 0, 1);
 
@@ -854,6 +889,7 @@ public sealed partial class MainPage : Page
             RefreshMics();
             RefreshDesktopAudio();
             RefreshTargetQuickButtons();
+            UpdateSenseVoiceNote();
         }
         finally { _loading = false; }
     }

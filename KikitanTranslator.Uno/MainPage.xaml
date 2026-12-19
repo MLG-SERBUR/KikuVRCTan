@@ -566,6 +566,12 @@
                             <TextBlock x:Name="RecognizerLabel" Text="Recognizer:" Margin="0,0,0,2" />
                             <ComboBox x:Name="RecognizerCombo" HorizontalAlignment="Stretch"
                                       DisplayMemberPath="Name" PointerWheelChanged="ComboBox_PointerWheelChanged" />
+                            <!-- FORK: SenseVoice language note; shown only while
+                                 this dropdown is focused, SenseVoice is
+                                 selected, and a language is unsupported. -->
+                            <TextBlock x:Name="SenseVoiceNote" Visibility="Collapsed"
+                                       TextWrapping="Wrap" Opacity="0.7" FontSize="12" Margin="0,4,0,0"
+                                       Text="SenseVoice supports Chinese, Cantonese, English, Japanese, and Korean. Other languages use auto-detect and may transcribe poorly." />
                         </StackPanel>
                         <StackPanel Margin="0,0,0,6">
                             <TextBlock x:Name="TranslatorLabel" Text="Final translator:" Margin="0,0,0,2" />

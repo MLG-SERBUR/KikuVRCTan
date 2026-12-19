@@ -354,7 +354,7 @@ public sealed class AppEngine : IDisposable
         var hasCloudflareCredentials =
             !string.IsNullOrWhiteSpace(cfg.CloudflareAccountId) &&
             !string.IsNullOrWhiteSpace(cfg.CloudflareApiToken);
-        if (cfg.InterimTranslator == 1 && cfg.Recognizer == 0 && !hasCloudflareCredentials)
+        if (cfg.InterimTranslator == 1 && cfg.Recognizer is 0 or 3 && !hasCloudflareCredentials)
             Log.Warning("[FORK] Cloudflare interim translation is selected, but its account ID or API token is missing");
         else if (cfg.InterimTranslator == 1 && cfg.Recognizer == 1)
             Log.Information("[FORK] Cloudflare interim translation is idle because the Groq recognizer emits finals only");
@@ -362,7 +362,7 @@ public sealed class AppEngine : IDisposable
             Log.Information("[FORK] Cloudflare interim translation is idle because the Gemini recognizer supplies its own translations");
 
         ITranslator? CreateInterimTranslatorForPipeline()
-            => cfg.InterimTranslator == 1 && cfg.Recognizer == 0 && hasCloudflareCredentials
+            => cfg.InterimTranslator == 1 && cfg.Recognizer is 0 or 3 && hasCloudflareCredentials
                 ? new CloudflareTranslator(cfg.CloudflareAccountId, cfg.CloudflareApiToken)
                 : null;
 
@@ -379,6 +379,7 @@ public sealed class AppEngine : IDisposable
             {
                 1 => new GroqRecognizer(_mic, silenceMicAudio),
                 2 => new Gemini(_mic, silenceMicAudio),
+                3 => new SenseVoiceRecognizer(_mic, silenceMicAudio),
                 _ => new Bing(_mic, silenceMicAudio),
             };
 
@@ -434,6 +435,7 @@ public sealed class AppEngine : IDisposable
             {
                 1 => new GroqRecognizer(_loopback),
                 2 => new Gemini(_loopback),
+                3 => new SenseVoiceRecognizer(_loopback),
                 _ => new Bing(_loopback),
             };
 
