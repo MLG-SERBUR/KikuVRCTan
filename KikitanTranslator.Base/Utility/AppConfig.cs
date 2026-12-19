@@ -309,6 +309,54 @@ public class ConfigObject : INotifyPropertyChanged
         }
     }
 
+    [JsonProperty("interim_translator")] private int _interimTranslator;
+
+    [JsonIgnore]
+    public int InterimTranslator
+    {
+        get => _interimTranslator;
+        set
+        {
+            if (_interimTranslator != value)
+            {
+                _interimTranslator = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    [JsonProperty("cloudflare_account_id")] private string _cloudflareAccountId = "";
+
+    [JsonIgnore]
+    public string CloudflareAccountId
+    {
+        get => _cloudflareAccountId;
+        set
+        {
+            if (_cloudflareAccountId != value)
+            {
+                _cloudflareAccountId = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    [JsonProperty("cloudflare_api_token")] private string _cloudflareApiToken = "";
+
+    [JsonIgnore]
+    public string CloudflareApiToken
+    {
+        get => _cloudflareApiToken;
+        set
+        {
+            if (_cloudflareApiToken != value)
+            {
+                _cloudflareApiToken = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
     [JsonProperty("desktop_translation")] private bool _desktopTranslation = true;
 
     [JsonIgnore]

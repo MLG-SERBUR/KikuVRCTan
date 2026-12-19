@@ -230,13 +230,10 @@ internal static class FeedRenderer
             var ts = state.Config.ShowTimestamps ? $"[{e.Timestamp:HH:mm:ss}] " : "";
             (byte, byte, byte) color = e.FromDesktop ? ((byte)0x9E, (byte)0xCB, (byte)0xFF) : ((byte)0xFF, (byte)0xFF, (byte)0xFF);
             // FORK: transcription and translation on separate lines.
-            // A live entry is only the original transcription (Bing/Groq
-            // interims carry no translation), so it only shows the
-            // original when this anchor shows it — except in
-            // transcription-only mode, where the transcription IS the
-            // content and shows regardless of the switch. Finalized
-            // entries keep the fallback so transcription-only mode still
-            // shows something when there is no translation.
+            // Live entries may have a translation when an interim provider
+            // is selected. Show the original when this anchor requests it,
+            // except in transcription-only mode. Finalized entries keep
+            // the fallback so transcription-only mode still shows content.
             bool showOrig = render.ShowOriginal || state.Config.TranscriptionOnly || (e.Translation.Length == 0 && !e.IsLive);
 
             bool firstLine = true;

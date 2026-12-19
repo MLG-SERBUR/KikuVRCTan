@@ -1,4 +1,5 @@
-﻿using System.Threading;
+﻿using System.Globalization;
+using System.Threading;
 using KikitanTranslator.Base.Outputs;
 using KikitanTranslator.Base.Translators;
 using KikitanTranslator.Recognizers;
@@ -11,6 +12,7 @@ public class Kikitan : IDisposable
 {
     private IRecognizer _recognizer;
     private ITranslator _translator;
+    private readonly ITranslator? _interimTranslator;
     private IErrorHandler _errorHandler;
     private List<IOutput> _outputs = [];
 
@@ -52,6 +54,25 @@ public class Kikitan : IDisposable
     private DateTime _lastMicInterimAt = DateTime.MinValue;
     private bool _speechTypingOn;
     private Timer? _typingIdleTimer;
+    private readonly object _interimLock = new();
+    private string _currentInterimText = "";
+    private string _lastScheduledInterimSource = "";
+    private string _lastTranslatedInterimSource = "";
+    private string _lastInterimTranslation = "";
+    private InterimTranslationRequest? _pendingInterimRequest;
+    private long _interimGeneration;
+    private long _interimRequestVersion;
+    private int _interimFailureCount;
+    private bool _interimFailedForUtterance;
+    private bool _interimFinalized = true;
+    private bool _interimWorkerRunning;
+
+    private sealed record InterimTranslationRequest(
+        long Generation,
+        long Version,
+        string StableSource,
+        string SourceLanguage,
+        string TargetLanguage);
 
     // FORK: debug log for a stuck typing indicator — reason lines at the
     // speech state transitions, gated by the setting (see AppConfig).
@@ -65,10 +86,11 @@ public class Kikitan : IDisposable
     
     public event OnRecognizerStatus? OnRecognizerStatusChanged;
 
-    public Kikitan(IRecognizer recognizer, ITranslator translator, IErrorHandler errorHandler, bool loopback, Func<bool>? shouldProcess = null, Action<bool>? onTyping = null)
+    public Kikitan(IRecognizer recognizer, ITranslator translator, IErrorHandler errorHandler, bool loopback, Func<bool>? shouldProcess = null, Action<bool>? onTyping = null, ITranslator? interimTranslator = null)
     {
         _recognizer = recognizer;
         _translator = translator;
+        _interimTranslator = interimTranslator;
         _errorHandler = errorHandler;
         _shouldProcess = shouldProcess;
         _onTyping = onTyping;
@@ -107,6 +129,7 @@ public class Kikitan : IDisposable
     {
         _recognizer.Stop();
         _running = false;
+        CompleteInterimTranslation();
         StopSpeechTyping();
         Log.Information("[KKTN] Kikitan has stopped");
     }
@@ -185,6 +208,10 @@ public class Kikitan : IDisposable
                     output.Send(text.Split("|")[0], text.Split("|")[1], false);
                 }
             }
+            else if (_interimTranslator != null && !AppConfig.ConfigObject.SpeechToTextOnly)
+            {
+                SendInterim(text);
+            }
             else
             {
                 foreach (var output in _outputs)
@@ -204,6 +231,9 @@ public class Kikitan : IDisposable
         // clear the typing indicator now — before the blocking translation
         // below. A slow translator must not hold the indicator.
         ClearSpeechTyping(manual);
+        var interimTranslation = !manual && text.Length > 0
+            ? CompleteInterimTranslation(text)
+            : "";
         // FORK: manual text is plain typed text, not a Gemini recognizer
         // "input|output" pair, so it always goes through the translator even
         // when the Gemini recognizer is selected (which otherwise forwards
@@ -220,7 +250,7 @@ public class Kikitan : IDisposable
 
         foreach (var output in _outputs)
         {
-            output.Send(text, "", false);
+            output.Send(text, interimTranslation, false);
         }
 
         if (text.Length == 0) return;
@@ -262,6 +292,218 @@ public class Kikitan : IDisposable
     {
         foreach (var output in _outputs) output.ManualSendFailed();
     }
+
+    private void SendInterim(string text)
+    {
+        bool startWorker = false;
+        lock (_interimLock)
+        {
+            if (_interimFinalized)
+            {
+                _interimGeneration++;
+                _interimFinalized = false;
+                _currentInterimText = "";
+                _lastScheduledInterimSource = "";
+                _lastTranslatedInterimSource = "";
+                _lastInterimTranslation = "";
+                _interimFailureCount = 0;
+                _interimFailedForUtterance = false;
+            }
+
+            var previous = _currentInterimText;
+            _currentInterimText = text;
+            if (_lastTranslatedInterimSource.Length > 0 &&
+                !text.StartsWith(_lastTranslatedInterimSource, StringComparison.Ordinal))
+            {
+                _lastTranslatedInterimSource = "";
+                _lastInterimTranslation = "";
+            }
+
+            var stableSource = GetStableInterimSource(previous, text);
+            if (!_interimFailedForUtterance && ShouldScheduleInterim(stableSource, _lastScheduledInterimSource))
+            {
+                _lastScheduledInterimSource = stableSource;
+                var config = AppConfig.ConfigObject;
+                var source = _isLoopback ? config.TargetLanguage : config.SourceLanguage;
+                var target = _isLoopback ? config.SourceLanguage : config.TargetLanguage;
+                _pendingInterimRequest = new InterimTranslationRequest(
+                    _interimGeneration,
+                    ++_interimRequestVersion,
+                    stableSource,
+                    source,
+                    target);
+
+                if (!_interimWorkerRunning)
+                {
+                    _interimWorkerRunning = true;
+                    startWorker = true;
+                }
+            }
+
+            if (startWorker)
+                _ = Task.Run(ProcessInterimTranslationQueueAsync);
+
+            foreach (var output in _outputs)
+                output.Send(text, _lastInterimTranslation, false);
+        }
+    }
+
+    private async Task ProcessInterimTranslationQueueAsync()
+    {
+        try
+        {
+            while (true)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(800)).ConfigureAwait(false);
+
+                InterimTranslationRequest request;
+                lock (_interimLock)
+                {
+                    if (_interimFinalized || _pendingInterimRequest == null)
+                    {
+                        _interimWorkerRunning = false;
+                        return;
+                    }
+
+                    request = _pendingInterimRequest;
+                    _pendingInterimRequest = null;
+                }
+
+                string? translated;
+                var timer = System.Diagnostics.Stopwatch.StartNew();
+                try
+                {
+                    translated = _interimTranslator!.Translate(
+                        request.StableSource,
+                        request.SourceLanguage,
+                        request.TargetLanguage);
+                }
+                catch (Exception e)
+                {
+                    Log.Warning(e, "[KKTN] Interim translation failed: desktop={Desktop}", _isLoopback);
+                    RecordInterimFailure(request);
+                    continue;
+                }
+
+                if (string.IsNullOrWhiteSpace(translated))
+                {
+                    RecordInterimFailure(request);
+                    continue;
+                }
+
+                lock (_interimLock)
+                {
+                    if (_interimFinalized ||
+                        request.Generation != _interimGeneration ||
+                        request.Version != _interimRequestVersion)
+                        continue;
+
+                    _lastInterimTranslation = translated;
+                    _lastTranslatedInterimSource = request.StableSource;
+                    _interimFailureCount = 0;
+                    Log.Debug("[KKTN] Interim translation completed: desktop={Desktop}, elapsedMs={ElapsedMs}, sourceChars={SourceChars}, translationChars={TranslationChars}",
+                        _isLoopback, timer.ElapsedMilliseconds, request.StableSource.Length, translated.Length);
+                    foreach (var output in _outputs)
+                        output.Send(_currentInterimText, translated, false);
+                }
+            }
+        }
+        catch (Exception e)
+        {
+            Log.Warning(e, "[KKTN] Interim translation worker stopped unexpectedly: desktop={Desktop}", _isLoopback);
+            bool restartWorker = false;
+            lock (_interimLock)
+            {
+                _interimWorkerRunning = false;
+                if (!_interimFinalized && _pendingInterimRequest != null)
+                {
+                    _interimWorkerRunning = true;
+                    restartWorker = true;
+                }
+            }
+
+            if (restartWorker) _ = Task.Run(ProcessInterimTranslationQueueAsync);
+        }
+    }
+
+    private void RecordInterimFailure(InterimTranslationRequest request)
+    {
+        lock (_interimLock)
+        {
+            if (_interimFinalized || request.Generation != _interimGeneration) return;
+
+            _interimFailureCount++;
+            if (_interimFailureCount < 3) return;
+
+            _interimFailedForUtterance = true;
+            _pendingInterimRequest = null;
+            _interimRequestVersion++;
+            Log.Warning("[KKTN] Interim translation disabled for this utterance after 3 failures: desktop={Desktop}", _isLoopback);
+        }
+    }
+
+    private string CompleteInterimTranslation(string finalText = "")
+    {
+        lock (_interimLock)
+        {
+            var lastTranslation = finalText.Length > 0 &&
+                                  _lastTranslatedInterimSource.Length > 0 &&
+                                  finalText.StartsWith(_lastTranslatedInterimSource, StringComparison.Ordinal)
+                ? _lastInterimTranslation
+                : "";
+            _interimGeneration++;
+            _interimRequestVersion++;
+            _interimFinalized = true;
+            _currentInterimText = "";
+            _lastScheduledInterimSource = "";
+            _lastTranslatedInterimSource = "";
+            _lastInterimTranslation = "";
+            _pendingInterimRequest = null;
+            _interimFailureCount = 0;
+            _interimFailedForUtterance = false;
+            return lastTranslation;
+        }
+    }
+
+    private static bool ShouldScheduleInterim(string stableSource, string lastScheduledSource)
+    {
+        if (string.IsNullOrWhiteSpace(stableSource) || stableSource == lastScheduledSource) return false;
+        if (lastScheduledSource.Length == 0) return stableSource.Length >= 4 || EndsWithClausePunctuation(stableSource);
+        if (lastScheduledSource.StartsWith(stableSource, StringComparison.Ordinal)) return false;
+        if (stableSource.StartsWith(lastScheduledSource, StringComparison.Ordinal))
+            return stableSource.Length - lastScheduledSource.Length >= 3 || EndsWithClausePunctuation(stableSource);
+        return true;
+    }
+
+    private static string GetStableInterimSource(string previous, string current)
+    {
+        if (string.IsNullOrWhiteSpace(current)) return "";
+
+        for (var i = current.Length - 2; i >= 0; i--)
+        {
+            if (IsClausePunctuation(current[i]) && !string.IsNullOrWhiteSpace(current[(i + 1)..]))
+                return current[..(i + 1)].Trim();
+        }
+
+        var commonLength = 0;
+        while (commonLength < previous.Length && commonLength < current.Length && previous[commonLength] == current[commonLength])
+            commonLength++;
+
+        var stable = current[..commonLength].TrimEnd();
+        if (stable.Length == 0) return "";
+
+        var lastWhitespace = stable.LastIndexOfAny([' ', '\t', '\r', '\n']);
+        if (lastWhitespace >= 0) return stable[..lastWhitespace].TrimEnd();
+
+        var textElements = StringInfo.ParseCombiningCharacters(stable);
+        return textElements.Length > 2 ? stable[..textElements[^2]].TrimEnd() : "";
+    }
+
+    private static bool EndsWithClausePunctuation(string text)
+        => text.Length > 0 && IsClausePunctuation(text[^1]);
+
+    private static bool IsClausePunctuation(char value)
+        => value is '.' or '!' or '?' or ';' or '。' or '！' or '？' or '；';
 
     // FORK: mic finals clear the speech typing indicator up front, before
     // translation — a slow translator must not hold it — and the idle
@@ -346,8 +588,10 @@ public class Kikitan : IDisposable
     public void Dispose()
     {
         _running = false;
+        CompleteInterimTranslation();
         StopSpeechTyping();
         _recognizer.Dispose();
         _translator.Dispose();
+        _interimTranslator?.Dispose();
     }
 }

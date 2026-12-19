@@ -568,8 +568,13 @@
                                       DisplayMemberPath="Name" PointerWheelChanged="ComboBox_PointerWheelChanged" />
                         </StackPanel>
                         <StackPanel Margin="0,0,0,6">
-                            <TextBlock x:Name="TranslatorLabel" Text="Translator:" Margin="0,0,0,2" />
+                            <TextBlock x:Name="TranslatorLabel" Text="Final translator:" Margin="0,0,0,2" />
                             <ComboBox x:Name="TranslatorCombo" HorizontalAlignment="Stretch"
+                                      DisplayMemberPath="Name" PointerWheelChanged="ComboBox_PointerWheelChanged" />
+                        </StackPanel>
+                        <StackPanel Margin="0,0,0,6">
+                            <TextBlock x:Name="InterimTranslatorLabel" Text="Interim translator:" Margin="0,0,0,2" />
+                            <ComboBox x:Name="InterimTranslatorCombo" HorizontalAlignment="Stretch"
                                       DisplayMemberPath="Name" PointerWheelChanged="ComboBox_PointerWheelChanged" />
                         </StackPanel>
                         <StackPanel Margin="0,0,0,6">
@@ -623,6 +628,22 @@
                             </Grid.ColumnDefinitions>
                             <TextBlock x:Name="GeminiLabel" Text="Gemini:" VerticalAlignment="Center" />
                             <TextBox x:Name="GeminiKeyBox" Grid.Column="1" />
+                        </Grid>
+                        <Grid Margin="0,6,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="100" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="CloudflareAccountLabel" Text="Cloudflare account ID:" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            <TextBox x:Name="CloudflareAccountBox" Grid.Column="1" />
+                        </Grid>
+                        <Grid Margin="0,6,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="100" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="CloudflareTokenLabel" Text="Cloudflare API token:" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            <TextBox x:Name="CloudflareTokenBox" Grid.Column="1" />
                         </Grid>
                     </StackPanel>
                 </Expander>

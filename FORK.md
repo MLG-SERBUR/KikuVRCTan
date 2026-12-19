@@ -42,10 +42,12 @@ heap, working set, private bytes) from the same benchmark work.
   Gemini API key box stays for it. Adds the translation feed as a plain
   `IOutput` (`Custom`) on both mic and desktop pipelines, and pushes feed
   frames to the overlay through the `kiku-feed` pipe. Own mic is always
-  in the feed. The feed outputs also surface live (interim) transcription
-  through `LiveFeedUpdated` — one provisional entry per side, cleared when
-  its final lands; it never enters `TranslationFeed`, so the overlay never
-  renders half-finished text. The feed cap follows `log_max_entries`.
+  in the feed. The feed outputs also surface live (interim) text through
+  `LiveFeedUpdated` — one provisional entry per side, cleared when its final
+  lands. Cloudflare Workers AI can translate stable interim prefixes for
+  Bing recognition; final translations keep using the selected Google or
+  Groq translator. The live desktop entry reaches the overlay separately
+  from `TranslationFeed`. The feed cap follows `log_max_entries`.
 - `TranslationFeed.cs` — thread-safe in-memory ring buffer (cap from
   `log_max_entries`, default 200, like VRCT: no persistence). Own mic
   and incoming speech are both in the feed now — the `feed_show_own`
@@ -74,7 +76,8 @@ heap, working set, private bytes) from the same benchmark work.
   shrinks; a wider-than-max image (legacy 4000px frames) still caps at
   half the screen.
 - `MainPage.xaml` + `MainPage.xaml.cs` — settings UI (languages,
-  recognizer/translator, mic, VRChat/chatbox options, API keys, overlay
+  recognizer, separate final and interim translators, mic, VRChat/chatbox
+  options, API credentials, overlay
   settings) bound to the shared `AppConfig` (`%APPDATA%/Kikitan Translator/config.json`, same file as
   upstream), plus a live feed list: a virtualized `ItemsRepeater` with one
   entry per message (timestamp + speaker + transcription/translation lines,

@@ -23,12 +23,12 @@ public sealed class AppEngine : IDisposable
 {
     public TranslationFeed Feed { get; } = new();
 
-    // FORK: live (interim) transcription for the app log. Kikitan calls
-    // outputs with final=false for interims (Bing/Gemini; Groq has none),
-    // so the mic/desktop feed outputs surface the in-progress utterance
-    // here; its final clears it. The entry is view-only — it never
-    // enters TranslationFeed, so the overlay never renders half-finished
-    // text. Entry null = that side's utterance finished.
+    // FORK: live (interim) transcription and optional translation for the
+    // app log. Kikitan calls outputs with final=false for interims
+    // (Bing/Gemini; Groq has none), so the mic/desktop feed outputs surface
+    // the in-progress utterance here; its final clears it. The desktop live
+    // entry also reaches the overlay separately from TranslationFeed.
+    // Entry null = that side's utterance finished.
     public sealed record LiveFeedUpdate(bool FromDesktop, FeedEntry? Entry);
     public event Action<LiveFeedUpdate>? LiveFeedUpdated;
 
@@ -313,11 +313,26 @@ public sealed class AppEngine : IDisposable
         if (_mic == null || _loopback == null) return;
 
         var cfg = AppConfig.ConfigObject;
-        Log.Information("[FORK] Start: recognizer={R} translator={T} mic={M} desktop={D} chatbox={C}",
-            cfg.Recognizer, cfg.Translator, cfg.MicTranslation, cfg.DesktopTranslation, cfg.SendToChatbox);
+        Log.Information("[FORK] Start: recognizer={R} translator={T} interimTranslator={I} mic={M} desktop={D} chatbox={C}",
+            cfg.Recognizer, cfg.Translator, cfg.InterimTranslator, cfg.MicTranslation, cfg.DesktopTranslation, cfg.SendToChatbox);
 
         _translator = CreateTranslator();
         if (_translator == null) return;
+
+        var hasCloudflareCredentials =
+            !string.IsNullOrWhiteSpace(cfg.CloudflareAccountId) &&
+            !string.IsNullOrWhiteSpace(cfg.CloudflareApiToken);
+        if (cfg.InterimTranslator == 1 && cfg.Recognizer == 0 && !hasCloudflareCredentials)
+            Log.Warning("[FORK] Cloudflare interim translation is selected, but its account ID or API token is missing");
+        else if (cfg.InterimTranslator == 1 && cfg.Recognizer == 1)
+            Log.Information("[FORK] Cloudflare interim translation is idle because the Groq recognizer emits finals only");
+        else if (cfg.InterimTranslator == 1 && cfg.Recognizer == 2)
+            Log.Information("[FORK] Cloudflare interim translation is idle because the Gemini recognizer supplies its own translations");
+
+        ITranslator? CreateInterimTranslatorForPipeline()
+            => cfg.InterimTranslator == 1 && cfg.Recognizer == 0 && hasCloudflareCredentials
+                ? new CloudflareTranslator(cfg.CloudflareAccountId, cfg.CloudflareApiToken)
+                : null;
 
         LaunchOverlay();
 
@@ -343,7 +358,8 @@ public sealed class AppEngine : IDisposable
                 // time (no transcription/translation). In-flight items already queued
                 // still send, so muting mid-utterance doesn't kill them.
                 () => !(cfg.DisableWhenMuted && _isMuted),
-                chatbox == null ? null : typing => chatbox.SetTyping(typing));
+                chatbox == null ? null : typing => chatbox.SetTyping(typing),
+                interimTranslator: CreateInterimTranslatorForPipeline());
             // FORK: surface connect/disconnect in the status text (see
             // ForwardRecognizerStatus).
             _microphoneKikitan.OnRecognizerStatusChanged += status => ForwardRecognizerStatus(false, status);
@@ -389,7 +405,8 @@ public sealed class AppEngine : IDisposable
                 _ => new Bing(_loopback),
             };
 
-            _desktopKikitan = new Kikitan(rDesktop, _translator, errorHandler, true);
+            _desktopKikitan = new Kikitan(rDesktop, _translator, errorHandler, true,
+                interimTranslator: CreateInterimTranslatorForPipeline());
             _desktopKikitan.OnRecognizerStatusChanged += status => ForwardRecognizerStatus(true, status);
             // FORK: same live/final split as the mic side (see above).
             // The desktop interim is also tracked for the overlay's

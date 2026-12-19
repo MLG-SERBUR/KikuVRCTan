@@ -468,6 +468,10 @@ public sealed partial class MainPage : Page
 
     private void ApplyUiLanguage()
     {
+        InterimTranslatorCombo.ItemsSource = new List<LangOption>
+            { new("0", T("Off")), new("1", "Cloudflare AI (m2m100)") };
+        SelectByCode(InterimTranslatorCombo, _cfg.InterimTranslator.ToString());
+
         MainPivotItem.Header = T("Main");
         OverlayPivotItem.Header = T("Overlay");
         SettingsPivotItem.Header = T("Settings");
@@ -503,7 +507,8 @@ public sealed partial class MainPage : Page
         FromVoiceLabel.Text = T("From:");
         ToLabel.Text = T("To:");
         RecognizerLabel.Text = T("Recognizer:");
-        TranslatorLabel.Text = T("Translator:");
+        TranslatorLabel.Text = T("Final translator:");
+        InterimTranslatorLabel.Text = T("Interim translator:");
         MicLabel.Text = T("Mic:");
         DesktopAudioLabel.Text = T("Incoming:");
         CustomAppBox.PlaceholderText = T("Process name, e.g. Discord");
@@ -512,6 +517,8 @@ public sealed partial class MainPage : Page
         UiSizeLabel.Text = T("UI size %:");
         GroqLabel.Text = T("Groq:");
         GeminiLabel.Text = T("Gemini:");
+        CloudflareAccountLabel.Text = T("Cloudflare account ID:");
+        CloudflareTokenLabel.Text = T("Cloudflare API token:");
         MaxEntriesDesktopLabel.Text = T("Max entries:");
         MaxEntriesHmdLabel.Text = T("Max entries:");
         MaxEntriesLeftLabel.Text = T("Max entries:");
@@ -610,6 +617,10 @@ public sealed partial class MainPage : Page
         {
             if (!_loading && TranslatorCombo.SelectedItem is LangOption o) _cfg.Translator = int.Parse(o.Code);
         };
+        InterimTranslatorCombo.SelectionChanged += (_, _) =>
+        {
+            if (!_loading && InterimTranslatorCombo.SelectedItem is LangOption o) _cfg.InterimTranslator = int.Parse(o.Code);
+        };
         // FORK: device lists refresh when the dropdown opens — no
         // Refresh button. RefreshMics/RefreshDesktopAudio preserve the
         // configured selection and guard SelectionChanged via _loading.
@@ -705,6 +716,8 @@ public sealed partial class MainPage : Page
 
         WireKey(GroqKeyBox, v => _cfg.GroqApiKey = v);
         WireKey(GeminiKeyBox, v => _cfg.GeminiApiKey = v);
+        WireKeyOnCommit(CloudflareAccountBox, v => _cfg.CloudflareAccountId = v);
+        WireKeyOnCommit(CloudflareTokenBox, v => _cfg.CloudflareApiToken = v);
 
         WireOpacity(OpacityHmdSlider, OpacityHmdValueLabel, v => _cfg.OverlayOpacityHmd = v);
         WireOpacity(OpacityLeftSlider, OpacityLeftValueLabel, v => _cfg.OverlayOpacityLeft = v);
@@ -750,6 +763,22 @@ public sealed partial class MainPage : Page
         box.TextChanged += (_, _) => { if (!_loading) set(box.Text); };
     }
 
+    private void WireKeyOnCommit(TextBox box, Action<string> set)
+    {
+        void Commit()
+        {
+            if (!_loading) set(box.Text.Trim());
+        }
+
+        box.LostFocus += (_, _) => Commit();
+        box.KeyDown += (_, args) =>
+        {
+            if (args.Key != VirtualKey.Enter) return;
+            Commit();
+            args.Handled = true;
+        };
+    }
+
     private void LoadFromConfig()
     {
         _loading = true;
@@ -760,6 +789,7 @@ public sealed partial class MainPage : Page
             SelectByCode(TargetCombo, _cfg.SpeechToTextOnly ? ConfigObject.TranscriptionOnlyTarget : _cfg.TargetLanguage);
             RecognizerCombo.SelectedIndex = Math.Clamp(_cfg.Recognizer, 0, 2);
             TranslatorCombo.SelectedIndex = Math.Clamp(_cfg.Translator, 0, 1); // FORK: 2 was the Gemini stub translator, removed; a saved 2 falls back to Groq (1).
+            InterimTranslatorCombo.SelectedIndex = Math.Clamp(_cfg.InterimTranslator, 0, 1);
 
             SendToChatboxBox.IsChecked = _cfg.SendToChatbox;
             DebugTypingLogsBox.IsChecked = _cfg.DebugTypingLogs;
@@ -812,6 +842,8 @@ public sealed partial class MainPage : Page
             PosZRightBox.Value = Math.Clamp(_cfg.OverlayPosZRight, -2, 2);
             GroqKeyBox.Text = _cfg.GroqApiKey;
             GeminiKeyBox.Text = _cfg.GeminiApiKey;
+            CloudflareAccountBox.Text = _cfg.CloudflareAccountId;
+            CloudflareTokenBox.Text = _cfg.CloudflareApiToken;
             OpacityHmdSlider.Value = Math.Clamp(_cfg.OverlayOpacityHmd, 10, 100);
             OpacityHmdValueLabel.Text = ((int)OpacityHmdSlider.Value) + "%";
             OpacityLeftSlider.Value = Math.Clamp(_cfg.OverlayOpacityLeft, 10, 100);

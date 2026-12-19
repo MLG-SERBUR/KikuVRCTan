@@ -15,9 +15,10 @@ public sealed class FeedPipeEntryDto
     [JsonProperty("desktop")] public bool FromDesktop { get; set; }
     [JsonProperty("original")] public string Original { get; set; } = "";
     [JsonProperty("translation")] public string Translation { get; set; } = "";
-    // FORK: live (interim) transcription — a provisional entry, rendered
-    // dimmed by the overlay like the host feed's live entry. Not counted
-    // against max-entries; the writer appends at most one (desktop only).
+    // FORK: live (interim) transcription with an optional translation — a
+    // provisional entry, rendered dimmed by the overlay like the host feed's
+    // live entry. Not counted against max-entries; the writer appends at
+    // most one (desktop only).
     [JsonProperty("live")] public bool IsLive { get; set; }
 }
 
@@ -95,7 +96,7 @@ public sealed class FeedPipeWriter : IDisposable
 
     // FORK: liveEntry is the current desktop interim (null when none).
     // It rides along after the finalized entries, marked live, so the
-    // overlay shows realtime transcription dimmed like the host feed.
+    // overlay shows realtime text dimmed like the host feed.
     // It is extra — it does not count against the caller's entry cap.
     public void Write(FeedEntry[] entries, FeedPipeConfigDto config, FeedEntry? liveEntry = null)
     {
