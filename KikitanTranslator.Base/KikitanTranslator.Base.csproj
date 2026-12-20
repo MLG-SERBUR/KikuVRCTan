@@ -9,16 +9,17 @@
     <ItemGroup>
       <PackageReference Include="ArabicRt" Version="0.1.1" />
       <PackageReference Include="CurlThin" Version="0.0.7" />
-      <!-- FORK: native assets excluded: sherpa-onnx bundles a newer
-           onnxruntime (1.28.x) that its native lib requires, and both
-           packages shipping onnxruntime.dll makes the publish pick one
-           arbitrarily. The managed 1.24.4 API (Silero VAD) runs against
-           the newer native runtime. -->
-      <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.24.4" ExcludeAssets="native" />
+      <!-- FORK: onnxruntime 1.28 in the base install: Silero VAD needs
+           it, and the SenseVoice addon pack's sherpa-onnx native (which
+           requires 1.28.x) binds against this copy. -->
+      <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.28.0" />
       <PackageReference Include="NAudio" Version="2.3.0" />
       <PackageReference Include="NAudio.Wasapi" Version="2.3.0" />
       <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
-      <PackageReference Include="org.k2fsa.sherpa.onnx" Version="2.0.4" />
+      <!-- FORK: managed assembly only; the native library is part of
+           the opt-in SenseVoice addon pack, downloaded from Settings,
+           so the base install stays minimal. -->
+      <PackageReference Include="org.k2fsa.sherpa.onnx" Version="2.0.4" ExcludeAssets="native" />
       <PackageReference Include="Serilog" Version="4.3.1" />
       <PackageReference Include="Serilog.Sinks.Console" Version="6.1.1" />
       <PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />

@@ -345,15 +345,24 @@ heap, working set, private bytes) from the same benchmark work.
   it. Deliberately no overlay-to-host channel: close does not
   touch the setting.) The frame padding is 32 canvas px (was 70).
 
-`Base/Recognizers/SenseVoiceRecognizer.cs` — local SenseVoice Small
-recognizer option (sherpa-onnx int8 ONNX on CPU, no API key, no quota).
-Five languages only (zh/yue/en/ja/ko); an unsupported language still
-runs with auto-detect, with an inline note under the recognizer
-dropdown shown only while that dropdown is focused. The ~239 MB
-model downloads on first use into `models/sense-voice` beside the exe.
-VAD-segmented like the Groq recognizer, with pseudo-interims: the
-growing buffer re-decoded every 500 ms. Emits interims, so the
-Cloudflare interim translator lane applies to it as well as Bing.
+`Base/Recognizers/SenseVoiceRecognizer.cs` + `Base/Addons/AddonPack.cs`
+— local SenseVoice Small recognizer (sherpa-onnx int8 ONNX on CPU, no
+API key, no quota) as an opt-in addon pack: the base install stays
+online-only and minimal, and SenseVoice does not appear in the
+recognizer dropdown until the pack is installed from Settings → Local
+addons (Download/Remove UI with progress; nothing downloads without a
+click). The pack (`addons/sensevoice/` beside the exe, survives
+updater manifest cleanup) holds the sherpa-onnx native library and the
+~239 MB model, downloaded per-file from NuGet/Hugging Face with
+SHA-256 verification; the managed sherpa-onnx assembly and
+onnxruntime 1.28 stay in the base install (Silero VAD needs
+onnxruntime anyway, and the pack native binds against it). Five
+languages only (zh/yue/en/ja/ko); an unsupported language still runs
+with auto-detect, with an inline note under the recognizer dropdown
+shown only while that dropdown is focused. VAD-segmented like the
+Groq recognizer, with pseudo-interims: the growing buffer re-decoded
+every 500 ms. Emits interims, so the Cloudflare interim translator
+lane applies to it as well as Bing.
 
 `sln` — Uno project added (WinForms project deleted). The Uno build also builds + stages
 `KikuVRCTan.Overlay.exe` in an `overlay/` subfolder next to the host exe — not

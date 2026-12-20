@@ -9,6 +9,7 @@ using KikitanTranslator.Base;
 using KikitanTranslator.Base.Outputs;
 using KikitanTranslator.Base.Recognizers;
 using KikitanTranslator.Base.Translators;
+using KikitanTranslator.Addons;
 using KikitanTranslator.Capture;
 using KikitanTranslator.Recognizers;
 using KikitanTranslator.Utility;
@@ -361,6 +362,23 @@ public sealed class AppEngine : IDisposable
         else if (cfg.InterimTranslator == 1 && cfg.Recognizer == 2)
             Log.Information("[FORK] Cloudflare interim translation is idle because the Gemini recognizer supplies its own translations");
 
+        // FORK: SenseVoice exists only when its addon pack is installed;
+        // a config pointing at it without the pack falls back to Bing.
+        IRecognizer CreateRecognizer(ICapture capture, Func<bool>? silenceAudio) => cfg.Recognizer switch
+        {
+            1 => new GroqRecognizer(capture, silenceAudio),
+            2 => new Gemini(capture, silenceAudio),
+            3 when AddonPacks.SenseVoice.IsInstalled => new SenseVoiceRecognizer(capture, silenceAudio),
+            3 => LogSenseVoiceMissing(capture, silenceAudio),
+            _ => new Bing(capture, silenceAudio),
+        };
+
+        IRecognizer LogSenseVoiceMissing(ICapture capture, Func<bool>? silenceAudio)
+        {
+            Log.Warning("[FORK] SenseVoice selected but addon pack not installed; using Bing");
+            return new Bing(capture, silenceAudio);
+        }
+
         ITranslator? CreateInterimTranslatorForPipeline()
             => cfg.InterimTranslator == 1 && cfg.Recognizer is 0 or 3 && hasCloudflareCredentials
                 ? new CloudflareTranslator(cfg.CloudflareAccountId, cfg.CloudflareApiToken)
@@ -375,13 +393,7 @@ public sealed class AppEngine : IDisposable
         if (cfg.MicTranslation)
         {
             Func<bool> silenceMicAudio = () => AppConfig.ConfigObject.DisableWhenMuted && _isMuted;
-            IRecognizer rMic = cfg.Recognizer switch
-            {
-                1 => new GroqRecognizer(_mic, silenceMicAudio),
-                2 => new Gemini(_mic, silenceMicAudio),
-                3 => new SenseVoiceRecognizer(_mic, silenceMicAudio),
-                _ => new Bing(_mic, silenceMicAudio),
-            };
+            IRecognizer rMic = CreateRecognizer(_mic, silenceMicAudio);
 
             // FORK: speech typing indicator — mic interims drive it via this
             // callback; desktop (incoming) speech and typed text never do.
@@ -431,13 +443,7 @@ public sealed class AppEngine : IDisposable
 
         if (cfg.DesktopTranslation)
         {
-            IRecognizer rDesktop = cfg.Recognizer switch
-            {
-                1 => new GroqRecognizer(_loopback),
-                2 => new Gemini(_loopback),
-                3 => new SenseVoiceRecognizer(_loopback),
-                _ => new Bing(_loopback),
-            };
+            IRecognizer rDesktop = CreateRecognizer(_loopback, null);
 
             _desktopKikitan = new Kikitan(rDesktop, _translator, errorHandler, true,
                 interimTranslator: CreateInterimTranslatorForPipeline());

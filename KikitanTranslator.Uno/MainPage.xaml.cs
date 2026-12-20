@@ -7,6 +7,7 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using KikitanTranslator.Addons;
 using KikitanTranslator.Capture;
 using KikitanTranslator.Utility;
 using Microsoft.UI.Input;
@@ -251,6 +252,7 @@ public sealed partial class MainPage : Page
         _sourceCombos.Add(FromComboMain);
         _sourceCombos.Add(FromComboSettings);
 
+        AddonPacks.MigrateLegacySenseVoiceModel();
         ApplyUiScale();
         UpdateRootSize();
         BuildLangMenu();
@@ -275,8 +277,7 @@ public sealed partial class MainPage : Page
             or "You're up to date" or "Update check failed" or "Checking for updates..."
             or "Mic connecting…" or "Mic disconnected"
             or "Desktop connecting…" or "Desktop disconnected"
-            or "SenseVoice: downloading model (239 MB)…"
-            or "SenseVoice model download failed"
+            or "SenseVoice addon is not installed"
             or "SenseVoice model failed to load" => T(msg),
         _ => msg,
     };
@@ -497,6 +498,9 @@ public sealed partial class MainPage : Page
         OverlayPivotItem.Header = T("Overlay");
         SettingsPivotItem.Header = T("Settings");
         DisplayGroupHeader.Text = T("Display");
+        AddonsGroupHeader.Text = T("Local addons");
+        SenseVoiceAddonLabel.Text = T("SenseVoice (local recognizer)");
+        RefreshAddonUi();
         VoiceGroupHeader.Text = T("Voice");
         VrChatGroupHeader.Text = T("VRChat");
         ApiKeysGroupHeader.Text = T("API keys");
@@ -599,8 +603,7 @@ public sealed partial class MainPage : Page
         FromComboMain.ItemsSource = sources;
         FromComboSettings.ItemsSource = sources;
         TargetCombo.ItemsSource = targets;
-        RecognizerCombo.ItemsSource = new List<LangOption>
-            { new("0", "Bing (default)"), new("1", "Groq"), new("2", "Gemini"), new("3", "SenseVoice (local)") };
+        RefreshRecognizerItems();
         TranslatorCombo.ItemsSource = new List<LangOption>
             { new("0", "Google"), new("1", "Groq") }; // FORK: Gemini translator is a stub (GeminiStub.Translate returns ""), so it is not offered; Gemini stays in the recognizer list, which is a real implementation.
 
@@ -822,7 +825,7 @@ public sealed partial class MainPage : Page
             SelectByCode(FromComboMain, _cfg.SourceLanguage);
             SelectByCode(FromComboSettings, _cfg.SourceLanguage);
             SelectByCode(TargetCombo, _cfg.SpeechToTextOnly ? ConfigObject.TranscriptionOnlyTarget : _cfg.TargetLanguage);
-            RecognizerCombo.SelectedIndex = Math.Clamp(_cfg.Recognizer, 0, 3);
+            SelectByCode(RecognizerCombo, _cfg.Recognizer.ToString());
             TranslatorCombo.SelectedIndex = Math.Clamp(_cfg.Translator, 0, 1); // FORK: 2 was the Gemini stub translator, removed; a saved 2 falls back to Groq (1).
             InterimTranslatorCombo.SelectedIndex = Math.Clamp(_cfg.InterimTranslator, 0, 1);
 
@@ -890,6 +893,7 @@ public sealed partial class MainPage : Page
             RefreshDesktopAudio();
             RefreshTargetQuickButtons();
             UpdateSenseVoiceNote();
+            RefreshAddonUi();
         }
         finally { _loading = false; }
     }
@@ -1187,6 +1191,91 @@ public sealed partial class MainPage : Page
         LoadFromConfig();
         ApplyLogFont();
         RepopulateFeed();
+    }
+
+    // FORK: SenseVoice appears in the recognizer dropdown only while
+    // its addon pack is installed. Rebuilt on install/remove; selection
+    // follows the config code, falling back to Bing when absent.
+    private void RefreshRecognizerItems()
+    {
+        var items = new List<LangOption>
+            { new("0", "Bing (default)"), new("1", "Groq"), new("2", "Gemini") };
+        if (AddonPacks.SenseVoice.IsInstalled)
+            items.Add(new("3", "SenseVoice (local)"));
+        var wasLoading = _loading;
+        _loading = true;
+        try
+        {
+            RecognizerCombo.ItemsSource = items;
+            SelectByCode(RecognizerCombo, _cfg.Recognizer.ToString());
+        }
+        finally { _loading = wasLoading; }
+        UpdateSenseVoiceNote();
+    }
+
+    private bool _addonBusy;
+
+    private void RefreshAddonUi()
+    {
+        if (_addonBusy) return;
+        var pack = AddonPacks.SenseVoice;
+        SenseVoiceAddonProgress.Visibility = Visibility.Collapsed;
+        SenseVoiceAddonButton.IsEnabled = true;
+        if (pack.IsInstalled)
+        {
+            SenseVoiceAddonStatus.Text = T("Installed");
+            SenseVoiceAddonButton.Content = T("Remove");
+        }
+        else
+        {
+            SenseVoiceAddonStatus.Text =
+                $"{T("Not installed")} · {pack.TotalDownloadBytes / 1_000_000} MB {T("download")}";
+            SenseVoiceAddonButton.Content = T("Download");
+        }
+    }
+
+    private async void SenseVoiceAddonButton_Click(object sender, RoutedEventArgs e)
+    {
+        var pack = AddonPacks.SenseVoice;
+        if (_addonBusy) return;
+        if (pack.IsInstalled)
+        {
+            pack.Remove();
+            if (_cfg.Recognizer == 3) _cfg.Recognizer = 0;
+            RefreshRecognizerItems();
+            RefreshAddonUi();
+            return;
+        }
+
+        _addonBusy = true;
+        SenseVoiceAddonButton.IsEnabled = false;
+        SenseVoiceAddonProgress.Visibility = Visibility.Visible;
+        SenseVoiceAddonProgress.Value = 0;
+        SenseVoiceAddonStatus.Text = T("Downloading…");
+        try
+        {
+            var progress = new Progress<double>(p =>
+            {
+                SenseVoiceAddonProgress.Value = p;
+                SenseVoiceAddonStatus.Text = $"{T("Downloading…")} {p:P0}";
+            });
+            await pack.InstallAsync(progress);
+            RefreshRecognizerItems();
+        }
+        catch (Exception ex)
+        {
+            SenseVoiceAddonStatus.Text = $"{T("Download failed")}: {ex.Message}";
+        }
+        finally
+        {
+            _addonBusy = false;
+            if (pack.IsInstalled) RefreshAddonUi();
+            else
+            {
+                SenseVoiceAddonProgress.Visibility = Visibility.Collapsed;
+                SenseVoiceAddonButton.IsEnabled = true;
+            }
+        }
     }
 
     private void ClearFeedButton_Click(object sender, RoutedEventArgs e)
