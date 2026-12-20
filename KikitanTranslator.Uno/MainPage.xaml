@@ -572,16 +572,31 @@
                             <TextBlock x:Name="SenseVoiceNote" Visibility="Collapsed"
                                        TextWrapping="Wrap" Opacity="0.7" FontSize="12" Margin="0,4,0,0"
                                        Text="SenseVoice supports Chinese, Cantonese, English, Japanese, and Korean. Other languages use auto-detect and may transcribe poorly." />
+                            <!-- FORK: unconfigured-engine warning; link jumps to the API keys section. -->
+                            <StackPanel x:Name="RecognizerKeyWarning" Visibility="Collapsed" Margin="0,4,0,0">
+                                <TextBlock x:Name="RecognizerKeyWarningText" TextWrapping="Wrap" Opacity="0.85" FontSize="12" />
+                                <HyperlinkButton x:Name="RecognizerKeyWarningLink" Content="Open API key settings" Padding="0" Click="RecognizerKeyWarningLink_Click" />
+                            </StackPanel>
                         </StackPanel>
                         <StackPanel Margin="0,0,0,6">
                             <TextBlock x:Name="TranslatorLabel" Text="Final translator:" Margin="0,0,0,2" />
                             <ComboBox x:Name="TranslatorCombo" HorizontalAlignment="Stretch"
                                       DisplayMemberPath="Name" PointerWheelChanged="ComboBox_PointerWheelChanged" />
+                            <!-- FORK: unconfigured-engine warning; link jumps to the API keys section. -->
+                            <StackPanel x:Name="TranslatorKeyWarning" Visibility="Collapsed" Margin="0,4,0,0">
+                                <TextBlock x:Name="TranslatorKeyWarningText" TextWrapping="Wrap" Opacity="0.85" FontSize="12" />
+                                <HyperlinkButton x:Name="TranslatorKeyWarningLink" Content="Open API key settings" Padding="0" Click="TranslatorKeyWarningLink_Click" />
+                            </StackPanel>
                         </StackPanel>
                         <StackPanel Margin="0,0,0,6">
                             <TextBlock x:Name="InterimTranslatorLabel" Text="Interim translator:" Margin="0,0,0,2" />
                             <ComboBox x:Name="InterimTranslatorCombo" HorizontalAlignment="Stretch"
                                       DisplayMemberPath="Name" PointerWheelChanged="ComboBox_PointerWheelChanged" />
+                            <!-- FORK: unconfigured-engine warning; link jumps to the API keys section. -->
+                            <StackPanel x:Name="InterimTranslatorKeyWarning" Visibility="Collapsed" Margin="0,4,0,0">
+                                <TextBlock x:Name="InterimTranslatorKeyWarningText" TextWrapping="Wrap" Opacity="0.85" FontSize="12" />
+                                <HyperlinkButton x:Name="InterimTranslatorKeyWarningLink" Content="Open API key settings" Padding="0" Click="InterimTranslatorKeyWarningLink_Click" />
+                            </StackPanel>
                         </StackPanel>
                         <StackPanel Margin="0,0,0,6">
                             <TextBlock x:Name="MicLabel" Text="Mic:" Margin="0,0,0,2" />
@@ -614,7 +629,7 @@
                         <CheckBox x:Name="DebugTypingLogsBox" Content="Debug typing logs" />
                     </StackPanel>
                 </Expander>
-                <Expander HorizontalAlignment="Stretch" Margin="0,0,0,8">
+                <Expander x:Name="ApiKeysExpander" HorizontalAlignment="Stretch" Margin="0,0,0,8">
                     <Expander.Header>
                         <TextBlock x:Name="ApiKeysGroupHeader" FontWeight="SemiBold" Text="API keys" />
                     </Expander.Header>
@@ -627,6 +642,9 @@
                             <TextBlock x:Name="GroqLabel" Text="Groq:" VerticalAlignment="Center" />
                             <TextBox x:Name="GroqKeyBox" Grid.Column="1" />
                         </Grid>
+                        <!-- FORK: get-key link; click opens, right-click copies. -->
+                        <HyperlinkButton x:Name="GroqKeyLink" Content="Get a Groq API key" Margin="100,0,0,6" Padding="0"
+                                         ToolTipService.ToolTip="https://console.groq.com/keys" />
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="100" />
@@ -635,6 +653,9 @@
                             <TextBlock x:Name="GeminiLabel" Text="Gemini:" VerticalAlignment="Center" />
                             <TextBox x:Name="GeminiKeyBox" Grid.Column="1" />
                         </Grid>
+                        <!-- FORK: get-key link; click opens, right-click copies. -->
+                        <HyperlinkButton x:Name="GeminiKeyLink" Content="Get a Gemini API key" Margin="100,0,0,6" Padding="0"
+                                         ToolTipService.ToolTip="https://aistudio.google.com/apikey" />
                         <Grid Margin="0,6,0,0">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="100" />
@@ -643,6 +664,9 @@
                             <TextBlock x:Name="CloudflareAccountLabel" Text="Cloudflare account ID:" VerticalAlignment="Center" TextWrapping="Wrap" />
                             <TextBox x:Name="CloudflareAccountBox" Grid.Column="1" />
                         </Grid>
+                        <!-- FORK: get-key link; click opens, right-click copies. -->
+                        <HyperlinkButton x:Name="CloudflareAccountLink" Content="Find your Cloudflare account ID" Margin="100,0,0,6" Padding="0"
+                                         ToolTipService.ToolTip="https://dash.cloudflare.com/" />
                         <Grid Margin="0,6,0,0">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="100" />
@@ -651,6 +675,9 @@
                             <TextBlock x:Name="CloudflareTokenLabel" Text="Cloudflare API token:" VerticalAlignment="Center" TextWrapping="Wrap" />
                             <TextBox x:Name="CloudflareTokenBox" Grid.Column="1" />
                         </Grid>
+                        <!-- FORK: get-key link; click opens, right-click copies. -->
+                        <HyperlinkButton x:Name="CloudflareTokenLink" Content="Get a Cloudflare API token" Margin="100,0,0,6" Padding="0"
+                                         ToolTipService.ToolTip="https://dash.cloudflare.com/profile/api-tokens" />
                     </StackPanel>
                 </Expander>
                 <Expander HorizontalAlignment="Stretch" Margin="0,0,0,8">

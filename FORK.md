@@ -417,11 +417,23 @@ thread, so without it both could pass the in-flight test and start two
 downloads. And once an update is downloaded and waiting for restart, a
 later check returns UpdateReady straight away without downloading again
 (the local version.txt still reads old until the restart, so without this
-every later check would re-download the same zip). The zip also ships a
+every later check would re-download the same zip). Later checks still
+re-read the remote version.txt: a newer release replaces the pending
+download, the same version keeps it, and a remote matching the local
+version clears the stale pending download. The zip also ships a
 `manifest.txt` listing every shipped file; on update the app deletes files
 the old manifest lists but the new one doesn't, so files a release stops
 shipping don't linger. Only ever-listed shipped files are deleted — user
 files in the folder are never touched.
+
+Selecting an engine whose API key is not configured (Groq/Gemini
+recognizer, Groq final translator, Cloudflare interim translator) shows
+a warning under that dropdown — "… API key is not configured in
+settings." — with an "Open API key settings" link that expands the API
+keys section and focuses the missing field. Each API key field has a
+get-key link under it (Groq console, Google AI Studio, Cloudflare
+dashboard/token page): click opens the page, right-click offers
+open/copy, and the tooltip shows the URL.
 
 ## Tests
 

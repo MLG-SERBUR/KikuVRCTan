@@ -299,6 +299,82 @@ public sealed partial class MainPage : Page
         SenseVoiceNote.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
     }
 
+    // FORK: unconfigured-engine warnings under the engine dropdowns.
+    // Shown whenever the selected engine needs an API key that is not
+    // set; the link expands the API keys section and focuses the box.
+    private void UpdateEngineKeyWarnings()
+    {
+        void Show(StackPanel row, TextBlock text, HyperlinkButton link, string? message)
+        {
+            row.Visibility = message == null ? Visibility.Collapsed : Visibility.Visible;
+            if (message == null) return;
+            text.Text = T(message);
+            link.Content = T("Open API key settings");
+        }
+
+        Show(RecognizerKeyWarning, RecognizerKeyWarningText, RecognizerKeyWarningLink,
+            _cfg.Recognizer == 1 && string.IsNullOrWhiteSpace(_cfg.GroqApiKey)
+                ? "Groq API key is not configured in settings."
+            : _cfg.Recognizer == 2 && string.IsNullOrWhiteSpace(_cfg.GeminiApiKey)
+                ? "Gemini API key is not configured in settings."
+            : null);
+        Show(TranslatorKeyWarning, TranslatorKeyWarningText, TranslatorKeyWarningLink,
+            _cfg.Translator == 1 && string.IsNullOrWhiteSpace(_cfg.GroqApiKey)
+                ? "Groq API key is not configured in settings."
+            : null);
+        Show(InterimTranslatorKeyWarning, InterimTranslatorKeyWarningText, InterimTranslatorKeyWarningLink,
+            _cfg.InterimTranslator == 1
+                && (string.IsNullOrWhiteSpace(_cfg.CloudflareAccountId)
+                    || string.IsNullOrWhiteSpace(_cfg.CloudflareApiToken))
+                ? "Cloudflare account ID/API token is not configured in settings."
+            : null);
+    }
+
+    private void OpenApiKeySettings(TextBox box)
+    {
+        ApiKeysExpander.IsExpanded = true;
+        box.StartBringIntoView();
+        box.Focus(FocusState.Programmatic);
+    }
+
+    private void RecognizerKeyWarningLink_Click(object sender, RoutedEventArgs e)
+        => OpenApiKeySettings(_cfg.Recognizer == 2 ? GeminiKeyBox : GroqKeyBox);
+
+    private void TranslatorKeyWarningLink_Click(object sender, RoutedEventArgs e)
+        => OpenApiKeySettings(GroqKeyBox);
+
+    private void InterimTranslatorKeyWarningLink_Click(object sender, RoutedEventArgs e)
+        => OpenApiKeySettings(string.IsNullOrWhiteSpace(_cfg.CloudflareAccountId)
+            ? CloudflareAccountBox : CloudflareTokenBox);
+
+    // FORK: get-key link beside each API key field. Click opens the
+    // provider page; right-click offers open/copy. The tooltip (set in
+    // XAML) shows the URL.
+    private readonly List<(HyperlinkButton Link, string Url)> _keyLinks = [];
+
+    private void WireKeyLink(HyperlinkButton link, string url)
+    {
+        link.Click += async (_, _) => await Launcher.LaunchUriAsync(new Uri(url));
+        _keyLinks.Add((link, url));
+        RefreshKeyLinkFlyouts();
+    }
+
+    // Rebuilt on UI-language switch so the menu text follows.
+    private void RefreshKeyLinkFlyouts()
+    {
+        foreach (var (link, url) in _keyLinks)
+        {
+            var flyout = new MenuFlyout();
+            var open = new MenuFlyoutItem { Text = T("Open link") };
+            open.Click += async (_, _) => await Launcher.LaunchUriAsync(new Uri(url));
+            var copy = new MenuFlyoutItem { Text = T("Copy link") };
+            copy.Click += (_, _) => SetClipboardText(url);
+            flyout.Items.Add(open);
+            flyout.Items.Add(copy);
+            link.ContextFlyout = flyout;
+        }
+    }
+
 
     private void ApplyUiScale()
     {
@@ -545,6 +621,12 @@ public sealed partial class MainPage : Page
         GeminiLabel.Text = T("Gemini:");
         CloudflareAccountLabel.Text = T("Cloudflare account ID:");
         CloudflareTokenLabel.Text = T("Cloudflare API token:");
+        GroqKeyLink.Content = T("Get a Groq API key");
+        GeminiKeyLink.Content = T("Get a Gemini API key");
+        CloudflareAccountLink.Content = T("Find your Cloudflare account ID");
+        CloudflareTokenLink.Content = T("Get a Cloudflare API token");
+        RefreshKeyLinkFlyouts();
+        UpdateEngineKeyWarnings();
         MaxEntriesDesktopLabel.Text = T("Max entries:");
         MaxEntriesHmdLabel.Text = T("Max entries:");
         MaxEntriesLeftLabel.Text = T("Max entries:");
@@ -642,6 +724,7 @@ public sealed partial class MainPage : Page
             {
                 _cfg.Recognizer = int.Parse(o.Code);
                 UpdateSenseVoiceNote();
+                UpdateEngineKeyWarnings();
             }
         };
         // FORK: the SenseVoice language note shows only while the
@@ -653,11 +736,19 @@ public sealed partial class MainPage : Page
         RecognizerCombo.LostFocus += (_, _) => { _recognizerComboFocused = false; UpdateSenseVoiceNote(); };
         TranslatorCombo.SelectionChanged += (_, _) =>
         {
-            if (!_loading && TranslatorCombo.SelectedItem is LangOption o) _cfg.Translator = int.Parse(o.Code);
+            if (!_loading && TranslatorCombo.SelectedItem is LangOption o)
+            {
+                _cfg.Translator = int.Parse(o.Code);
+                UpdateEngineKeyWarnings();
+            }
         };
         InterimTranslatorCombo.SelectionChanged += (_, _) =>
         {
-            if (!_loading && InterimTranslatorCombo.SelectedItem is LangOption o) _cfg.InterimTranslator = int.Parse(o.Code);
+            if (!_loading && InterimTranslatorCombo.SelectedItem is LangOption o)
+            {
+                _cfg.InterimTranslator = int.Parse(o.Code);
+                UpdateEngineKeyWarnings();
+            }
         };
         // FORK: device lists refresh when the dropdown opens — no
         // Refresh button. RefreshMics/RefreshDesktopAudio preserve the
@@ -756,6 +847,10 @@ public sealed partial class MainPage : Page
         WireKey(GeminiKeyBox, v => _cfg.GeminiApiKey = v);
         WireKeyOnCommit(CloudflareAccountBox, v => _cfg.CloudflareAccountId = v);
         WireKeyOnCommit(CloudflareTokenBox, v => _cfg.CloudflareApiToken = v);
+        WireKeyLink(GroqKeyLink, "https://console.groq.com/keys");
+        WireKeyLink(GeminiKeyLink, "https://aistudio.google.com/apikey");
+        WireKeyLink(CloudflareAccountLink, "https://dash.cloudflare.com/");
+        WireKeyLink(CloudflareTokenLink, "https://dash.cloudflare.com/profile/api-tokens");
 
         WireOpacity(OpacityHmdSlider, OpacityHmdValueLabel, v => _cfg.OverlayOpacityHmd = v);
         WireOpacity(OpacityLeftSlider, OpacityLeftValueLabel, v => _cfg.OverlayOpacityLeft = v);
@@ -798,14 +893,21 @@ public sealed partial class MainPage : Page
 
     private void WireKey(TextBox box, Action<string> set)
     {
-        box.TextChanged += (_, _) => { if (!_loading) set(box.Text); };
+        box.TextChanged += (_, _) =>
+        {
+            if (_loading) return;
+            set(box.Text);
+            UpdateEngineKeyWarnings();
+        };
     }
 
     private void WireKeyOnCommit(TextBox box, Action<string> set)
     {
         void Commit()
         {
-            if (!_loading) set(box.Text.Trim());
+            if (_loading) return;
+            set(box.Text.Trim());
+            UpdateEngineKeyWarnings();
         }
 
         box.LostFocus += (_, _) => Commit();
@@ -893,6 +995,7 @@ public sealed partial class MainPage : Page
             RefreshDesktopAudio();
             RefreshTargetQuickButtons();
             UpdateSenseVoiceNote();
+            UpdateEngineKeyWarnings();
             RefreshAddonUi();
         }
         finally { _loading = false; }
