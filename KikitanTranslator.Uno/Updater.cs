@@ -20,6 +20,15 @@ public sealed class Updater
     public event Action? UpdateReady;
 
     private string? _downloadedZip;
+    private string? _downloadedVersion;
+
+    // FORK: the pending download lives in temp; a sidecar version file
+    // beside it lets a restarted process know which version is already
+    // downloaded, so the startup check can compare against the remote
+    // instead of blindly re-downloading or blindly trusting the zip.
+    private static string ZipPath => Path.Combine(Path.GetTempPath(), ZipName);
+    private static string PendingVersionPath =>
+        Path.Combine(Path.GetTempPath(), "KikuVRCTan-portable.version.txt");
 
     // FORK: result of a check — the startup check stays silent when up
     // to date, but a manual check (button) wants an answer.
@@ -38,18 +47,34 @@ public sealed class Updater
     {
         lock (_checkLock)
         {
-            // FORK: an update already downloaded and waiting for
-            // restart is not downloaded again — return UpdateReady
-            // straight away. (The local version.txt still reads old
-            // until the restart, so without this every later check
-            // would re-download the same zip.)
-            if (_downloadedZip != null && File.Exists(_downloadedZip))
-                return Task.FromResult(UpdateCheckResult.UpdateReady);
+            // FORK: a pending download does not skip the check — the
+            // remote version is always fetched and compared against
+            // both the local version and the downloaded one, so a
+            // newer release replaces the pending zip instead of the
+            // restart applying a stale build. The zip is only
+            // re-downloaded when the remote actually moved.
             if (_inFlight is { IsCompleted: false })
                 return _inFlight;
             _inFlight = CheckAsyncCore();
             return _inFlight;
         }
+    }
+
+    private void LoadPending()
+    {
+        if (_downloadedZip != null) return;
+        if (File.Exists(ZipPath) && File.Exists(PendingVersionPath))
+        {
+            _downloadedZip = ZipPath;
+            _downloadedVersion = File.ReadAllText(PendingVersionPath).Trim();
+        }
+    }
+
+    private void ClearPending()
+    {
+        _downloadedZip = null;
+        _downloadedVersion = null;
+        try { File.Delete(PendingVersionPath); } catch { /* best effort */ }
     }
 
     private async Task<UpdateCheckResult> CheckAsyncCore()
@@ -59,21 +84,39 @@ public sealed class Updater
             using var http = new HttpClient();
             http.DefaultRequestHeaders.UserAgent.ParseAdd("KikuVRCTan-updater");
 
+            LoadPending();
             var local = LocalVersion();
             var remote = (await http.GetStringAsync($"{ReleaseBase}/version.txt")).Trim();
             if (string.IsNullOrEmpty(remote) || remote == local)
-                return UpdateCheckResult.UpToDate; // up to date (or no version info); stay silent
+            {
+                // Running the latest; any pending zip is stale (already
+                // applied or superseded by a rollback) — drop it.
+                ClearPending();
+                return UpdateCheckResult.UpToDate;
+            }
+
+            if (remote == _downloadedVersion
+                && _downloadedZip != null && File.Exists(_downloadedZip))
+            {
+                // Pending is still the newest. Fire the events anyway:
+                // after a restart this process has not shown the
+                // restart button yet.
+                UpdateReady?.Invoke();
+                StatusChanged?.Invoke("Update downloaded");
+                return UpdateCheckResult.UpdateReady;
+            }
 
             StatusChanged?.Invoke("Downloading update...");
-            var zipPath = Path.Combine(Path.GetTempPath(), ZipName);
             using (var resp = await http.GetAsync($"{ReleaseBase}/{ZipName}", HttpCompletionOption.ResponseHeadersRead))
             {
                 resp.EnsureSuccessStatusCode();
-                await using var fs = File.Create(zipPath);
+                await using var fs = File.Create(ZipPath);
                 await resp.Content.CopyToAsync(fs);
             }
 
-            _downloadedZip = zipPath;
+            _downloadedZip = ZipPath;
+            _downloadedVersion = remote;
+            File.WriteAllText(PendingVersionPath, remote);
             UpdateReady?.Invoke();
             StatusChanged?.Invoke("Update downloaded");
             return UpdateCheckResult.UpdateReady;
@@ -81,6 +124,15 @@ public sealed class Updater
         catch (Exception e)
         {
             Log.Debug(e, "[FORK] Update check failed");
+            // FORK: a failed re-check does not invalidate a pending
+            // download — it is still ready to apply.
+            LoadPending();
+            if (_downloadedZip != null && File.Exists(_downloadedZip)
+                && _downloadedVersion != LocalVersion())
+            {
+                UpdateReady?.Invoke();
+                return UpdateCheckResult.UpdateReady;
+            }
             return UpdateCheckResult.Failed;
         }
     }
@@ -105,6 +157,8 @@ public sealed class Updater
             // can't be launched by mistake after the update.
             $"del \"{Path.Combine(appDir, "KikitanTranslator.exe")}\" >nul 2>&1\r\n" +
             $"start \"\" \"{Path.Combine(appDir, AppExe)}\"\r\n" +
+            $"del \"{ZipPath}\" >nul 2>&1\r\n" +
+            $"del \"{PendingVersionPath}\" >nul 2>&1\r\n" +
             $"rmdir /s /q \"{stageDir}\"\r\n" +
             "del \"%~f0\"\r\n");
 
