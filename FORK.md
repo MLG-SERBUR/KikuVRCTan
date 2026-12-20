@@ -440,8 +440,8 @@ the final translator (index 2) and the interim translator (index 2),
 via Tarjamot, a pure-.NET reimplementation of the Bergamot engine
 (net10-only, so `BergamotTranslator.cs` lives in the Uno host). The
 engine dlls are an addon pack too: excluded from the base zip
-(ExcludeAssets=runtime) and downloaded beside the exe on first
-Bergamot use, where a resolving handler loads them — no reflection. The
+(ExcludeAssets=runtime) and downloaded on first Bergamot use, where a
+resolving handler loads them from the pack folder — no reflection. The
 pack id embeds the Tarjamot version, so an app update expecting a
 newer engine re-downloads instead of loading stale dlls. Models are per language
 pair (17-55 MB int8, non-English pairs pivot through English) and

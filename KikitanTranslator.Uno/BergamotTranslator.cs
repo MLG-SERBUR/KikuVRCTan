@@ -2,11 +2,12 @@
 // a pure-.NET reimplementation of the Bergamot engine — no native code.
 // Tarjamot targets .NET 10 only, so this lives in the Uno host, not
 // Base (net9.0). The engine dlls are an addon pack
-// (AddonPacks.BergamotEngine) downloaded beside the exe on first use —
-// the base zip excludes them — so BergamotTranslator itself references
-// no Tarjamot types and only touches BergamotEngine once the pack is
-// installed; a resolving handler then loads the dlls from beside the
-// exe (they are absent from deps.json), no reflection in call paths.
+// (AddonPacks.BergamotEngine) downloaded on first use — the base zip
+// excludes them — so BergamotTranslator itself references no Tarjamot
+// types and only touches BergamotEngine once the pack is installed; a
+// resolving handler then loads the dlls from the pack folder (absent
+// from deps.json, so beside the exe would not have helped), no
+// reflection in call paths.
 // Models are per language pair (17-55 MB int8 each, pivoting through
 // English for non-English pairs) and download on first use into
 // addons/bergamot/models, so only pairs actually used are fetched.
@@ -25,17 +26,17 @@ namespace KikitanTranslator.Uno;
 public sealed class BergamotTranslator : ITranslator
 {
     // The engine dlls are excluded from the base zip, so they are not
-    // in deps.json and default probing will not find them beside the
-    // exe. This resolving handler loads them from there once the pack
-    // is downloaded; it never fires for users who never select
-    // Bergamot, and call sites stay ordinary typed calls.
+    // in deps.json and default probing will not find them anywhere.
+    // This resolving handler loads them from the pack folder once
+    // downloaded; it never fires for users who never select Bergamot,
+    // and call sites stay ordinary typed calls.
     static BergamotTranslator()
     {
         AssemblyLoadContext.Default.Resolving += (context, name) =>
         {
             if (name.Name is not ("Tarjamot" or "ZstdSharp" or "System.Numerics.Tensors"))
                 return null;
-            var path = Path.Combine(AppContext.BaseDirectory, name.Name + ".dll");
+            var path = AddonPacks.BergamotEngine.FilePath(name.Name + ".dll");
             return File.Exists(path) ? context.LoadFromAssemblyPath(path) : null;
         };
     }
@@ -72,9 +73,9 @@ public sealed class BergamotTranslator : ITranslator
                 .Sum(f => new FileInfo(f).Length)
             : 0;
 
-    // Deletes every downloaded pair and the engine dlls beside the
-    // exe. A dll loaded this session is locked and survives until
-    // restart (the pack marker still goes, so next use re-verifies).
+    // Deletes every downloaded pair and the engine pack. A dll loaded
+    // this session is locked and survives until restart (the pack
+    // marker still goes, so next use re-verifies).
     public static void RemoveAll()
     {
         BergamotEngine.Reset();
@@ -198,7 +199,7 @@ public sealed class BergamotTranslator : ITranslator
 }
 
 // Everything that touches Tarjamot types. Only entered once the engine
-// pack dlls sit beside the exe, so JIT never resolves Tarjamot from a
+// pack is downloaded, so JIT never resolves Tarjamot from a
 // missing file. IsRouteReady/Reset are safe before that: they touch
 // only BCL types, and their methods JIT independently.
 internal static class BergamotEngine
