@@ -714,11 +714,29 @@
                         </Grid>
                     </StackPanel>
                 </Expander>
-                <!-- FORK: opt-in local-feature packs. Nothing downloads
-                     until the user clicks Download here. -->
-                <Expander x:Name="AddonsExpander" HorizontalAlignment="Stretch" Margin="0,0,0,8">
+                <Button x:Name="ClearFeedButton" Content="Clear feed" ContentTemplate="{StaticResource ButtonTextTemplate}"
+                        HorizontalAlignment="Left" MinHeight="36" Padding="8,4" Margin="0,0,0,8"
+                        Click="ClearFeedButton_Click" />
+                <Button x:Name="CheckUpdatesButton" Content="Check for updates" ContentTemplate="{StaticResource ButtonTextTemplate}"
+                        HorizontalAlignment="Left" MinHeight="36" Padding="8,4" Margin="0,0,0,8"
+                        Click="CheckUpdatesButton_Click" />
+                <Button x:Name="ResetSettingsButton" Content="Reset to default settings" ContentTemplate="{StaticResource ButtonTextTemplate}"
+                        HorizontalAlignment="Left" MinHeight="36" Padding="8,4" Margin="0,0,0,8"
+                        Click="ResetSettingsButton_Click" />
+                    </StackPanel>
+                    </ScrollViewer>
+                </PivotItem>
+                <!-- FORK: opt-in local-feature packs, own pivot tab since
+                     more addons are planned; categories as expanders.
+                     Nothing downloads until the user opts in here or
+                     selects the engine with auto-download on. -->
+                <PivotItem x:Name="AddonsPivotItem" Header="Addons">
+                    <ScrollViewer x:Name="AddonsScroll" HorizontalAlignment="Stretch"
+                                  HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled">
+                <StackPanel>
+                <Expander x:Name="AddonRecognizersExpander" HorizontalAlignment="Stretch" Margin="0,0,0,8" IsExpanded="True">
                     <Expander.Header>
-                        <TextBlock x:Name="AddonsGroupHeader" FontWeight="SemiBold" Text="Local addons" />
+                        <TextBlock x:Name="AddonRecognizersHeader" FontWeight="SemiBold" Text="Recognizers" />
                     </Expander.Header>
                     <StackPanel>
                         <TextBlock x:Name="SenseVoiceAddonLabel" Text="SenseVoice (local recognizer)" TextWrapping="Wrap" />
@@ -730,8 +748,15 @@
                                 ContentTemplate="{StaticResource ButtonTextTemplate}"
                                 HorizontalAlignment="Left" MinHeight="36" Padding="8,4"
                                 Click="SenseVoiceAddonButton_Click" />
+                    </StackPanel>
+                </Expander>
+                <Expander x:Name="AddonTranslatorsExpander" HorizontalAlignment="Stretch" Margin="0,0,0,8" IsExpanded="True">
+                    <Expander.Header>
+                        <TextBlock x:Name="AddonTranslatorsHeader" FontWeight="SemiBold" Text="Translators" />
+                    </Expander.Header>
+                    <StackPanel>
                         <!-- FORK: Bergamot pairs download on first use; row reports disk state + Remove. -->
-                        <TextBlock x:Name="BergamotAddonLabel" Text="Bergamot (local translator)" TextWrapping="Wrap" Margin="0,12,0,0" />
+                        <TextBlock x:Name="BergamotAddonLabel" Text="Bergamot (local translator)" TextWrapping="Wrap" />
                         <TextBlock x:Name="BergamotAddonStatus" Opacity="0.7" FontSize="12"
                                    TextWrapping="Wrap" Margin="0,2,0,6" />
                         <CheckBox x:Name="BergamotAutoDownloadBox" Content="Download pairs automatically" Margin="0,0,0,6" />
@@ -745,16 +770,7 @@
                                 Click="BergamotAddonButton_Click" />
                     </StackPanel>
                 </Expander>
-                <Button x:Name="ClearFeedButton" Content="Clear feed" ContentTemplate="{StaticResource ButtonTextTemplate}"
-                        HorizontalAlignment="Left" MinHeight="36" Padding="8,4" Margin="0,0,0,8"
-                        Click="ClearFeedButton_Click" />
-                <Button x:Name="CheckUpdatesButton" Content="Check for updates" ContentTemplate="{StaticResource ButtonTextTemplate}"
-                        HorizontalAlignment="Left" MinHeight="36" Padding="8,4" Margin="0,0,0,8"
-                        Click="CheckUpdatesButton_Click" />
-                <Button x:Name="ResetSettingsButton" Content="Reset to default settings" ContentTemplate="{StaticResource ButtonTextTemplate}"
-                        HorizontalAlignment="Left" MinHeight="36" Padding="8,4" Margin="0,0,0,8"
-                        Click="ResetSettingsButton_Click" />
-                    </StackPanel>
+                </StackPanel>
                     </ScrollViewer>
                 </PivotItem>
             </Pivot>

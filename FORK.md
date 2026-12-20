@@ -444,7 +444,7 @@ pair (17-55 MB int8, non-English pairs pivot through English) and
 download on first use into `addons/bergamot/models` — only pairs the
 configured languages need, both directions prewarmed at engine start.
 Translations return no result until the download finishes; the status
-line reports downloading/ready/failed. The Local addons section lists
+line reports downloading/ready/failed. The Addons tab (Recognizers/Translators categories) lists
 installed pairs and offers Remove. "Download pairs automatically"
 (default on) can be turned off per the addon: then pairs download only
 from the "Download current pair" button there, and selecting Bergamot

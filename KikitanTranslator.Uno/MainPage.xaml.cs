@@ -369,7 +369,8 @@ public sealed partial class MainPage : Page
 
     private void OpenAddonSettings()
     {
-        AddonsExpander.IsExpanded = true;
+        ViewPivot.SelectedItem = AddonsPivotItem;
+        AddonTranslatorsExpander.IsExpanded = true;
         BergamotAddonLabel.StartBringIntoView();
     }
 
@@ -606,8 +607,10 @@ public sealed partial class MainPage : Page
         MainPivotItem.Header = T("Main");
         OverlayPivotItem.Header = T("Overlay");
         SettingsPivotItem.Header = T("Settings");
+        AddonsPivotItem.Header = T("Addons");
         DisplayGroupHeader.Text = T("Display");
-        AddonsGroupHeader.Text = T("Local addons");
+        AddonRecognizersHeader.Text = T("Recognizers");
+        AddonTranslatorsHeader.Text = T("Translators");
         SenseVoiceAddonLabel.Text = T("SenseVoice (local recognizer)");
         BergamotAddonLabel.Text = T("Bergamot (local translator)");
         BergamotAutoDownloadBox.Content = T("Download pairs automatically");
