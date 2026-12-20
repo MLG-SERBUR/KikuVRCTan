@@ -24,21 +24,32 @@ public sealed class AddonPack
     public string Id { get; }
     public string DisplayName { get; }
     public IReadOnlyList<PackFile> Files { get; }
-    public string Dir => Path.Combine(AppContext.BaseDirectory, "addons", Id);
+    public string Dir { get; }
 
-    private string MarkerPath => Path.Combine(Dir, "pack.json");
+    private string MarkerPath { get; }
 
-    public AddonPack(string id, string displayName, IReadOnlyList<PackFile> files)
+    // installDir/markerPath overrides exist for the Bergamot engine
+    // pack: managed dlls sit beside the exe for the resolving handler, so
+    // the pack installs there and only its marker lives in addons/.
+    public AddonPack(string id, string displayName, IReadOnlyList<PackFile> files,
+        string? installDir = null, string? markerPath = null)
     {
         Id = id;
         DisplayName = displayName;
         Files = files;
+        Dir = installDir ?? Path.Combine(AppContext.BaseDirectory, "addons", Id);
+        MarkerPath = markerPath ?? Path.Combine(Dir, "pack.json");
     }
 
     public long TotalDownloadBytes => Files.Sum(f => f.DownloadBytes);
 
+    // Marker carries the pack id (which embeds the version for the
+    // Bergamot engine), so an app update expecting a newer pack reads
+    // as not installed and re-downloads instead of loading stale dlls.
     public bool IsInstalled =>
-        File.Exists(MarkerPath) && Files.All(f => File.Exists(Path.Combine(Dir, f.Name)));
+        File.Exists(MarkerPath)
+        && File.ReadAllText(MarkerPath).Contains($"\"{Id}\"")
+        && Files.All(f => File.Exists(Path.Combine(Dir, f.Name)));
 
     public string FilePath(string name) => Path.Combine(Dir, name);
 
@@ -48,6 +59,7 @@ public sealed class AddonPack
     public async Task InstallAsync(IProgress<double>? progress = null, CancellationToken ct = default)
     {
         Directory.CreateDirectory(Dir);
+        Directory.CreateDirectory(Path.GetDirectoryName(MarkerPath)!);
         long done = 0;
         foreach (var file in Files)
         {
@@ -101,7 +113,20 @@ public sealed class AddonPack
 
     public void Remove()
     {
-        if (Directory.Exists(Dir)) Directory.Delete(Dir, recursive: true);
+        if (Dir == AppContext.BaseDirectory)
+        {
+            // Engine pack beside the exe: delete only its own files,
+            // never the app folder. A dll loaded this session is locked
+            // and survives until restart; the marker goes regardless so
+            // the next use re-downloads/verifies.
+            foreach (var file in Files)
+            {
+                try { File.Delete(FilePath(file.Name)); }
+                catch (Exception ex) { Log.Warning(ex, "[ADDON] Could not delete {File}", file.Name); }
+            }
+            File.Delete(MarkerPath);
+        }
+        else if (Directory.Exists(Dir)) Directory.Delete(Dir, recursive: true);
         Log.Information("[ADDON] Removed {Pack}", Id);
     }
 
@@ -157,7 +182,39 @@ public static class AddonPacks
                 315_894),
         ]);
 
-    public static readonly IReadOnlyList<AddonPack> All = [SenseVoice];
+    // Bergamot engine dlls (Tarjamot + deps). Managed assemblies the
+    // host is compiled against, so they install beside the exe where
+    // a resolving handler loads them — no reflection in call paths.
+    // The base zip excludes them (ExcludeAssets=runtime);
+    // they download with the first Bergamot pair. Id embeds the
+    // Tarjamot version: bump both together.
+    public static readonly AddonPack BergamotEngine = new(
+        "bergamot-engine-0.1.29",
+        "Bergamot (local translator)",
+        [
+            new PackFile(
+                "Tarjamot.dll",
+                "https://api.nuget.org/v3-flatcontainer/tarjamot/0.1.29/tarjamot.0.1.29.nupkg",
+                "36e6c6b9b2bdd6403e7981b29ca510a06c668b2e872e2e6bb3243221152dbdab",
+                273_636,
+                ZipEntry: "lib/net10.0/Tarjamot.dll"),
+            new PackFile(
+                "System.Numerics.Tensors.dll",
+                "https://api.nuget.org/v3-flatcontainer/system.numerics.tensors/10.0.13/system.numerics.tensors.10.0.13.nupkg",
+                "93b9f90181b475e4abdb2ad66561c9472d7da97ba9e9576c016402ad6e6a4cf6",
+                768_055,
+                ZipEntry: "lib/net10.0/System.Numerics.Tensors.dll"),
+            new PackFile(
+                "ZstdSharp.dll",
+                "https://api.nuget.org/v3-flatcontainer/zstdsharp.port/0.8.8/zstdsharp.port.0.8.8.nupkg",
+                "b285bb9f59928becb8e048bf2a75e872f6555f8773d7b72386a9f77f447f425c",
+                1_389_022,
+                ZipEntry: "lib/net9.0/ZstdSharp.dll"),
+        ],
+        installDir: AppContext.BaseDirectory,
+        markerPath: Path.Combine(AppContext.BaseDirectory, "addons", "bergamot", "engine-pack.json"));
+
+    public static readonly IReadOnlyList<AddonPack> All = [SenseVoice, BergamotEngine];
 
     // The first SenseVoice build auto-downloaded the model into
     // models/sense-voice. Adopt those files into the pack folder so

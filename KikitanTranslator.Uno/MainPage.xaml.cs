@@ -320,7 +320,8 @@ public sealed partial class MainPage : Page
             _cfg.SourceLanguage, _cfg.TargetLanguage);
         // FORK: auto-download off + pair missing = warn, link to addons.
         var bergamotNotDownloaded = !bergamotUnsupported && !_cfg.BergamotAutoDownload
-            && !BergamotTranslator.IsPairDownloaded(_cfg.SourceLanguage, _cfg.TargetLanguage);
+            && (!BergamotTranslator.EngineInstalled
+                || !BergamotTranslator.IsPairDownloaded(_cfg.SourceLanguage, _cfg.TargetLanguage));
 
         Show(RecognizerKeyWarning, RecognizerKeyWarningText, RecognizerKeyWarningLink,
             _cfg.Recognizer == 1 && string.IsNullOrWhiteSpace(_cfg.GroqApiKey)
@@ -1402,7 +1403,8 @@ public sealed partial class MainPage : Page
     {
         BergamotDownloadButton.Visibility =
             BergamotTranslator.IsSupported(_cfg.SourceLanguage, _cfg.TargetLanguage)
-            && !BergamotTranslator.IsPairDownloaded(_cfg.SourceLanguage, _cfg.TargetLanguage)
+            && (!BergamotTranslator.EngineInstalled
+                || !BergamotTranslator.IsPairDownloaded(_cfg.SourceLanguage, _cfg.TargetLanguage))
                 ? Visibility.Visible : Visibility.Collapsed;
         var pairs = BergamotTranslator.InstalledPairs();
         if (pairs.Count == 0)

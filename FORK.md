@@ -438,8 +438,12 @@ open/copy, and the tooltip shows the URL.
 Bergamot (Firefox Translations) is a local translator option for both
 the final translator (index 2) and the interim translator (index 2),
 via Tarjamot, a pure-.NET reimplementation of the Bergamot engine
-(net10-only, so `BergamotTranslator.cs` lives in the Uno host; the
-library adds ~1.2 MB to the base install). Models are per language
+(net10-only, so `BergamotTranslator.cs` lives in the Uno host). The
+engine dlls are an addon pack too: excluded from the base zip
+(ExcludeAssets=runtime) and downloaded beside the exe on first
+Bergamot use, where a resolving handler loads them — no reflection. The
+pack id embeds the Tarjamot version, so an app update expecting a
+newer engine re-downloads instead of loading stale dlls. Models are per language
 pair (17-55 MB int8, non-English pairs pivot through English) and
 download on first use into `addons/bergamot/models` — only pairs the
 configured languages need, both directions prewarmed at engine start.
