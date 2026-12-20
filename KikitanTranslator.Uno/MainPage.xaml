@@ -716,7 +716,7 @@
                 </Expander>
                 <!-- FORK: opt-in local-feature packs. Nothing downloads
                      until the user clicks Download here. -->
-                <Expander HorizontalAlignment="Stretch" Margin="0,0,0,8">
+                <Expander x:Name="AddonsExpander" HorizontalAlignment="Stretch" Margin="0,0,0,8">
                     <Expander.Header>
                         <TextBlock x:Name="AddonsGroupHeader" FontWeight="SemiBold" Text="Local addons" />
                     </Expander.Header>
@@ -734,6 +734,11 @@
                         <TextBlock x:Name="BergamotAddonLabel" Text="Bergamot (local translator)" TextWrapping="Wrap" Margin="0,12,0,0" />
                         <TextBlock x:Name="BergamotAddonStatus" Opacity="0.7" FontSize="12"
                                    TextWrapping="Wrap" Margin="0,2,0,6" />
+                        <CheckBox x:Name="BergamotAutoDownloadBox" Content="Download pairs automatically" Margin="0,0,0,6" />
+                        <Button x:Name="BergamotDownloadButton" Content="Download current pair" Visibility="Collapsed"
+                                ContentTemplate="{StaticResource ButtonTextTemplate}"
+                                HorizontalAlignment="Left" MinHeight="36" Padding="8,4" Margin="0,0,0,6"
+                                Click="BergamotDownloadButton_Click" />
                         <Button x:Name="BergamotAddonButton" Content="Remove" Visibility="Collapsed"
                                 ContentTemplate="{StaticResource ButtonTextTemplate}"
                                 HorizontalAlignment="Left" MinHeight="36" Padding="8,4"

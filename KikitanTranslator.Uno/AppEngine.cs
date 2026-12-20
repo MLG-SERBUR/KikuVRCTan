@@ -251,7 +251,7 @@ public sealed class AppEngine : IDisposable
             if (name.StartsWith("Overlay") || name.StartsWith("DesktopOverlay")
                 || name.StartsWith("Log") || name.StartsWith("Copy")
                 || name.StartsWith("Ui") || name is "Language" or "LightMode"
-                or "QuickstartViewed" or "LastVersion")
+                or "QuickstartViewed" or "LastVersion" or "BergamotAutoDownload")
                 continue;
             parts.Add(name + "=" + Convert.ToString(
                 prop.GetValue(cfg), System.Globalization.CultureInfo.InvariantCulture));
@@ -364,6 +364,7 @@ public sealed class AppEngine : IDisposable
 
         // FORK: Bergamot models download on first use; start that at
         // engine start so the first utterance is not the trigger.
+        BergamotTranslator.AutoDownload = cfg.BergamotAutoDownload;
         if (cfg.Translator == 2 || cfg.InterimTranslator == 2)
             BergamotTranslator.Prewarm(cfg.SourceLanguage, cfg.TargetLanguage);
 

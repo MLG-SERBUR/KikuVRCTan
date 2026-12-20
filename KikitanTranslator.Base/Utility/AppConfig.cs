@@ -325,6 +325,25 @@ public class ConfigObject : INotifyPropertyChanged
         }
     }
 
+    // FORK: Bergamot pair models download on first use unless the user
+    // turns this off in Local addons; then the pair must be downloaded
+    // manually there and selecting Bergamot warns until it is.
+    [JsonProperty("bergamot_auto_download")] private bool _bergamotAutoDownload = true;
+
+    [JsonIgnore]
+    public bool BergamotAutoDownload
+    {
+        get => _bergamotAutoDownload;
+        set
+        {
+            if (_bergamotAutoDownload != value)
+            {
+                _bergamotAutoDownload = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
     [JsonProperty("cloudflare_account_id")] private string _cloudflareAccountId = "";
 
     [JsonIgnore]

@@ -23,6 +23,11 @@ public sealed class BergamotTranslator : ITranslator
     // Status lines for the UI ("Downloading Bergamot models…" etc.).
     public static event Action<string>? StatusChanged;
 
+    // FORK: user option (Local addons). Off = pairs download only from
+    // the Download button there; translations skip and the UI warns
+    // while the configured pair is missing.
+    public static bool AutoDownload { get; set; } = true;
+
     private static readonly HttpClient Http = new() { Timeout = Timeout.InfiniteTimeSpan };
     private static readonly SemaphoreSlim Gate = new(1, 1);
     private static readonly HashSet<string> ReadyRoutes = [];
@@ -94,7 +99,32 @@ public sealed class BergamotTranslator : ITranslator
         _ = EnsureRouteAsync(MapCode(target), MapCode(source));
     }
 
-    private static async Task EnsureRouteAsync(string from, string to)
+    // Pair folders a configured language pair needs, both directions
+    // (mic and incoming run opposite ways; non-English pivots).
+    public static string[] NeededPairs(string source, string target)
+    {
+        var from = MapCode(source);
+        var to = MapCode(target);
+        if (from == to) return [];
+        string[] Route(string a, string b) =>
+            a == "en" ? [$"en-{b}"] : b == "en" ? [$"{a}-en"] : [$"{a}-en", $"en-{b}"];
+        return Route(from, to).Concat(Route(to, from)).Distinct().ToArray();
+    }
+
+    public static bool IsPairDownloaded(string source, string target)
+    {
+        var installed = InstalledPairs();
+        return NeededPairs(source, target).All(installed.Contains);
+    }
+
+    // Manual download from the addons UI; ignores AutoDownload.
+    public static async Task DownloadPairAsync(string source, string target)
+    {
+        await EnsureRouteAsync(MapCode(source), MapCode(target), force: true);
+        await EnsureRouteAsync(MapCode(target), MapCode(source), force: true);
+    }
+
+    private static async Task EnsureRouteAsync(string from, string to, bool force = false)
     {
         if (from == to) return;
         var route = $"{from}->{to}";
@@ -112,6 +142,11 @@ public sealed class BergamotTranslator : ITranslator
                 return;
             }
             var missing = pairs.Where(p => !Store.IsInstalled(p, _catalog.GetFiles(p))).ToArray();
+            if (missing.Length > 0 && !AutoDownload && !force)
+            {
+                Log.Information("[BERGAMOT] Pair {Route} not downloaded and auto-download is off", route);
+                return;
+            }
             if (missing.Length > 0)
             {
                 StatusChanged?.Invoke("Downloading Bergamot models…");

@@ -307,17 +307,20 @@ public sealed partial class MainPage : Page
     private void UpdateEngineKeyWarnings()
     {
         void Show(StackPanel row, TextBlock text, HyperlinkButton link, string? message,
-            bool showLink = true)
+            string? linkText = "Open API key settings")
         {
             row.Visibility = message == null ? Visibility.Collapsed : Visibility.Visible;
             if (message == null) return;
             text.Text = T(message);
-            link.Content = T("Open API key settings");
-            link.Visibility = showLink ? Visibility.Visible : Visibility.Collapsed;
+            link.Content = linkText == null ? null : T(linkText);
+            link.Visibility = linkText == null ? Visibility.Collapsed : Visibility.Visible;
         }
 
         var bergamotUnsupported = !BergamotTranslator.IsSupported(
             _cfg.SourceLanguage, _cfg.TargetLanguage);
+        // FORK: auto-download off + pair missing = warn, link to addons.
+        var bergamotNotDownloaded = !bergamotUnsupported && !_cfg.BergamotAutoDownload
+            && !BergamotTranslator.IsPairDownloaded(_cfg.SourceLanguage, _cfg.TargetLanguage);
 
         Show(RecognizerKeyWarning, RecognizerKeyWarningText, RecognizerKeyWarningLink,
             _cfg.Recognizer == 1 && string.IsNullOrWhiteSpace(_cfg.GroqApiKey)
@@ -330,8 +333,10 @@ public sealed partial class MainPage : Page
                 ? "Groq API key is not configured in settings."
             : _cfg.Translator == 2 && bergamotUnsupported
                 ? "Bergamot does not support this language pair."
+            : _cfg.Translator == 2 && bergamotNotDownloaded
+                ? "Bergamot model for this language pair is not downloaded."
             : null,
-            showLink: _cfg.Translator != 2);
+            linkText: _cfg.Translator == 2 ? "Open addon settings" : "Open API key settings");
         Show(InterimTranslatorKeyWarning, InterimTranslatorKeyWarningText, InterimTranslatorKeyWarningLink,
             _cfg.InterimTranslator == 1
                 && (string.IsNullOrWhiteSpace(_cfg.CloudflareAccountId)
@@ -339,8 +344,11 @@ public sealed partial class MainPage : Page
                 ? "Cloudflare account ID/API token is not configured in settings."
             : _cfg.InterimTranslator == 2 && bergamotUnsupported
                 ? "Bergamot does not support this language pair."
+            : _cfg.InterimTranslator == 2 && bergamotNotDownloaded
+                ? "Bergamot model for this language pair is not downloaded."
             : null,
-            showLink: _cfg.InterimTranslator != 2);
+            linkText: _cfg.InterimTranslator == 2 ? "Open addon settings" : "Open API key settings");
+        RefreshBergamotAddonUi();
     }
 
     private void OpenApiKeySettings(TextBox box)
@@ -354,11 +362,23 @@ public sealed partial class MainPage : Page
         => OpenApiKeySettings(_cfg.Recognizer == 2 ? GeminiKeyBox : GroqKeyBox);
 
     private void TranslatorKeyWarningLink_Click(object sender, RoutedEventArgs e)
-        => OpenApiKeySettings(GroqKeyBox);
+    {
+        if (_cfg.Translator == 2) OpenAddonSettings();
+        else OpenApiKeySettings(GroqKeyBox);
+    }
+
+    private void OpenAddonSettings()
+    {
+        AddonsExpander.IsExpanded = true;
+        BergamotAddonLabel.StartBringIntoView();
+    }
 
     private void InterimTranslatorKeyWarningLink_Click(object sender, RoutedEventArgs e)
-        => OpenApiKeySettings(string.IsNullOrWhiteSpace(_cfg.CloudflareAccountId)
+    {
+        if (_cfg.InterimTranslator == 2) OpenAddonSettings();
+        else OpenApiKeySettings(string.IsNullOrWhiteSpace(_cfg.CloudflareAccountId)
             ? CloudflareAccountBox : CloudflareTokenBox);
+    }
 
     // FORK: get-key link beside each API key field. Click opens the
     // provider page; right-click offers open/copy. The tooltip (set in
@@ -590,6 +610,8 @@ public sealed partial class MainPage : Page
         AddonsGroupHeader.Text = T("Local addons");
         SenseVoiceAddonLabel.Text = T("SenseVoice (local recognizer)");
         BergamotAddonLabel.Text = T("Bergamot (local translator)");
+        BergamotAutoDownloadBox.Content = T("Download pairs automatically");
+        BergamotDownloadButton.Content = T("Download current pair");
         RefreshAddonUi();
         VoiceGroupHeader.Text = T("Voice");
         VrChatGroupHeader.Text = T("VRChat");
@@ -805,6 +827,15 @@ public sealed partial class MainPage : Page
             if (e.Key == VirtualKey.Enter) CommitCustomApp();
         };
 
+        WireCheck(BergamotAutoDownloadBox, v =>
+        {
+            _cfg.BergamotAutoDownload = v;
+            BergamotTranslator.AutoDownload = v;
+            if (v && (_cfg.Translator == 2 || _cfg.InterimTranslator == 2))
+                BergamotTranslator.Prewarm(_cfg.SourceLanguage, _cfg.TargetLanguage);
+            UpdateEngineKeyWarnings();
+            RefreshBergamotAddonUi();
+        });
         WireCheck(SendToChatboxBox, v => _cfg.SendToChatbox = v);
         WireCheck(DebugTypingLogsBox, v => _cfg.DebugTypingLogs = v);
         WireCheck(TranslateMySpeechBox, v => _cfg.MicTranslation = v);
@@ -947,6 +978,7 @@ public sealed partial class MainPage : Page
             TranslatorCombo.SelectedIndex = Math.Clamp(_cfg.Translator, 0, 2);
             InterimTranslatorCombo.SelectedIndex = Math.Clamp(_cfg.InterimTranslator, 0, 2);
 
+            BergamotAutoDownloadBox.IsChecked = _cfg.BergamotAutoDownload;
             SendToChatboxBox.IsChecked = _cfg.SendToChatbox;
             DebugTypingLogsBox.IsChecked = _cfg.DebugTypingLogs;
             TranslateMySpeechBox.IsOn = _cfg.MicTranslation;
@@ -1365,6 +1397,10 @@ public sealed partial class MainPage : Page
     // disk and offers Remove; there is no Download button.
     private void RefreshBergamotAddonUi()
     {
+        BergamotDownloadButton.Visibility =
+            BergamotTranslator.IsSupported(_cfg.SourceLanguage, _cfg.TargetLanguage)
+            && !BergamotTranslator.IsPairDownloaded(_cfg.SourceLanguage, _cfg.TargetLanguage)
+                ? Visibility.Visible : Visibility.Collapsed;
         var pairs = BergamotTranslator.InstalledPairs();
         if (pairs.Count == 0)
         {
@@ -1384,6 +1420,22 @@ public sealed partial class MainPage : Page
     {
         BergamotTranslator.RemoveAll();
         RefreshBergamotAddonUi();
+        UpdateEngineKeyWarnings();
+    }
+
+    private async void BergamotDownloadButton_Click(object sender, RoutedEventArgs e)
+    {
+        BergamotDownloadButton.IsEnabled = false;
+        try
+        {
+            await BergamotTranslator.DownloadPairAsync(_cfg.SourceLanguage, _cfg.TargetLanguage);
+        }
+        finally
+        {
+            BergamotDownloadButton.IsEnabled = true;
+            RefreshBergamotAddonUi();
+            UpdateEngineKeyWarnings();
+        }
     }
 
     private async void SenseVoiceAddonButton_Click(object sender, RoutedEventArgs e)

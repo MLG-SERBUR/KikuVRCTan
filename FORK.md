@@ -445,7 +445,11 @@ download on first use into `addons/bergamot/models` — only pairs the
 configured languages need, both directions prewarmed at engine start.
 Translations return no result until the download finishes; the status
 line reports downloading/ready/failed. The Local addons section lists
-installed pairs and offers Remove. Languages with no Bergamot pair
+installed pairs and offers Remove. "Download pairs automatically"
+(default on) can be turned off per the addon: then pairs download only
+from the "Download current pair" button there, and selecting Bergamot
+with the configured pair missing warns under the dropdown with a link
+to the addons section. Languages with no Bergamot pair
 (hy, kk, km, lo, mk, mn, ne, or, pa, si, uz) warn under the dropdown.
 
 ## Tests
