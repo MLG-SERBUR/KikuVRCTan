@@ -435,6 +435,19 @@ get-key link under it (Groq console, Google AI Studio, Cloudflare
 dashboard/token page): click opens the page, right-click offers
 open/copy, and the tooltip shows the URL.
 
+Bergamot (Firefox Translations) is a local translator option for both
+the final translator (index 2) and the interim translator (index 2),
+via Tarjamot, a pure-.NET reimplementation of the Bergamot engine
+(net10-only, so `BergamotTranslator.cs` lives in the Uno host; the
+library adds ~1.2 MB to the base install). Models are per language
+pair (17-55 MB int8, non-English pairs pivot through English) and
+download on first use into `addons/bergamot/models` — only pairs the
+configured languages need, both directions prewarmed at engine start.
+Translations return no result until the download finishes; the status
+line reports downloading/ready/failed. The Local addons section lists
+installed pairs and offers Remove. Languages with no Bergamot pair
+(hy, kk, km, lo, mk, mn, ne, or, pa, si, uz) warn under the dropdown.
+
 ## Tests
 
 `tests/FeedTests` — Linux-runnable: feed pipe round-trip (skipped on Linux,

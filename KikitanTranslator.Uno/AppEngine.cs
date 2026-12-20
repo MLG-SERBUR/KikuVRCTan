@@ -357,10 +357,15 @@ public sealed class AppEngine : IDisposable
             !string.IsNullOrWhiteSpace(cfg.CloudflareApiToken);
         if (cfg.InterimTranslator == 1 && cfg.Recognizer is 0 or 3 && !hasCloudflareCredentials)
             Log.Warning("[FORK] Cloudflare interim translation is selected, but its account ID or API token is missing");
-        else if (cfg.InterimTranslator == 1 && cfg.Recognizer == 1)
-            Log.Information("[FORK] Cloudflare interim translation is idle because the Groq recognizer emits finals only");
-        else if (cfg.InterimTranslator == 1 && cfg.Recognizer == 2)
-            Log.Information("[FORK] Cloudflare interim translation is idle because the Gemini recognizer supplies its own translations");
+        else if (cfg.InterimTranslator != 0 && cfg.Recognizer == 1)
+            Log.Information("[FORK] Interim translation is idle because the Groq recognizer emits finals only");
+        else if (cfg.InterimTranslator != 0 && cfg.Recognizer == 2)
+            Log.Information("[FORK] Interim translation is idle because the Gemini recognizer supplies its own translations");
+
+        // FORK: Bergamot models download on first use; start that at
+        // engine start so the first utterance is not the trigger.
+        if (cfg.Translator == 2 || cfg.InterimTranslator == 2)
+            BergamotTranslator.Prewarm(cfg.SourceLanguage, cfg.TargetLanguage);
 
         // FORK: SenseVoice exists only when its addon pack is installed;
         // a config pointing at it without the pack falls back to Bing.
@@ -379,10 +384,15 @@ public sealed class AppEngine : IDisposable
             return new Bing(capture, silenceAudio);
         }
 
-        ITranslator? CreateInterimTranslatorForPipeline()
-            => cfg.InterimTranslator == 1 && cfg.Recognizer is 0 or 3 && hasCloudflareCredentials
-                ? new CloudflareTranslator(cfg.CloudflareAccountId, cfg.CloudflareApiToken)
-                : null;
+        ITranslator? CreateInterimTranslatorForPipeline() => cfg.Recognizer is 0 or 3
+            ? cfg.InterimTranslator switch
+            {
+                1 when hasCloudflareCredentials =>
+                    new CloudflareTranslator(cfg.CloudflareAccountId, cfg.CloudflareApiToken),
+                2 => new BergamotTranslator(),
+                _ => null,
+            }
+            : null;
 
         LaunchOverlay();
 
@@ -656,7 +666,10 @@ public sealed class AppEngine : IDisposable
             }
             return new GroqTranslator();
         }
-        // FORK: Translator == 2 was the Gemini stub (GeminiStub.Translate returns ""), removed from the UI; a saved 2 falls through to Google.
+        // FORK: Translator == 2 is Bergamot (local). It was the Gemini
+        // stub before 2026-12-20, removed from the UI then, so a saved
+        // 2 from that era now means Bergamot.
+        if (cfg.Translator == 2) return new BergamotTranslator();
         return new GoogleTranslate();
     }
 

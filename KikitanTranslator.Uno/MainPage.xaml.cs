@@ -278,7 +278,9 @@ public sealed partial class MainPage : Page
             or "Mic connecting…" or "Mic disconnected"
             or "Desktop connecting…" or "Desktop disconnected"
             or "SenseVoice addon is not installed"
-            or "SenseVoice model failed to load" => T(msg),
+            or "SenseVoice model failed to load"
+            or "Downloading Bergamot models…" or "Bergamot models ready"
+            or "Bergamot model download failed" => T(msg),
         _ => msg,
     };
 
@@ -304,13 +306,18 @@ public sealed partial class MainPage : Page
     // set; the link expands the API keys section and focuses the box.
     private void UpdateEngineKeyWarnings()
     {
-        void Show(StackPanel row, TextBlock text, HyperlinkButton link, string? message)
+        void Show(StackPanel row, TextBlock text, HyperlinkButton link, string? message,
+            bool showLink = true)
         {
             row.Visibility = message == null ? Visibility.Collapsed : Visibility.Visible;
             if (message == null) return;
             text.Text = T(message);
             link.Content = T("Open API key settings");
+            link.Visibility = showLink ? Visibility.Visible : Visibility.Collapsed;
         }
+
+        var bergamotUnsupported = !BergamotTranslator.IsSupported(
+            _cfg.SourceLanguage, _cfg.TargetLanguage);
 
         Show(RecognizerKeyWarning, RecognizerKeyWarningText, RecognizerKeyWarningLink,
             _cfg.Recognizer == 1 && string.IsNullOrWhiteSpace(_cfg.GroqApiKey)
@@ -321,13 +328,19 @@ public sealed partial class MainPage : Page
         Show(TranslatorKeyWarning, TranslatorKeyWarningText, TranslatorKeyWarningLink,
             _cfg.Translator == 1 && string.IsNullOrWhiteSpace(_cfg.GroqApiKey)
                 ? "Groq API key is not configured in settings."
-            : null);
+            : _cfg.Translator == 2 && bergamotUnsupported
+                ? "Bergamot does not support this language pair."
+            : null,
+            showLink: _cfg.Translator != 2);
         Show(InterimTranslatorKeyWarning, InterimTranslatorKeyWarningText, InterimTranslatorKeyWarningLink,
             _cfg.InterimTranslator == 1
                 && (string.IsNullOrWhiteSpace(_cfg.CloudflareAccountId)
                     || string.IsNullOrWhiteSpace(_cfg.CloudflareApiToken))
                 ? "Cloudflare account ID/API token is not configured in settings."
-            : null);
+            : _cfg.InterimTranslator == 2 && bergamotUnsupported
+                ? "Bergamot does not support this language pair."
+            : null,
+            showLink: _cfg.InterimTranslator != 2);
     }
 
     private void OpenApiKeySettings(TextBox box)
@@ -567,7 +580,7 @@ public sealed partial class MainPage : Page
     private void ApplyUiLanguage()
     {
         InterimTranslatorCombo.ItemsSource = new List<LangOption>
-            { new("0", T("Off")), new("1", "Cloudflare AI (m2m100)") };
+            { new("0", T("Off")), new("1", "Cloudflare AI (m2m100)"), new("2", "Bergamot (local)") };
         SelectByCode(InterimTranslatorCombo, _cfg.InterimTranslator.ToString());
 
         MainPivotItem.Header = T("Main");
@@ -576,6 +589,7 @@ public sealed partial class MainPage : Page
         DisplayGroupHeader.Text = T("Display");
         AddonsGroupHeader.Text = T("Local addons");
         SenseVoiceAddonLabel.Text = T("SenseVoice (local recognizer)");
+        BergamotAddonLabel.Text = T("Bergamot (local translator)");
         RefreshAddonUi();
         VoiceGroupHeader.Text = T("Voice");
         VrChatGroupHeader.Text = T("VRChat");
@@ -687,7 +701,7 @@ public sealed partial class MainPage : Page
         TargetCombo.ItemsSource = targets;
         RefreshRecognizerItems();
         TranslatorCombo.ItemsSource = new List<LangOption>
-            { new("0", "Google"), new("1", "Groq") }; // FORK: Gemini translator is a stub (GeminiStub.Translate returns ""), so it is not offered; Gemini stays in the recognizer list, which is a real implementation.
+            { new("0", "Google"), new("1", "Groq"), new("2", "Bergamot (local)") }; // FORK: Gemini translator is a stub (GeminiStub.Translate returns ""), so it is not offered; Gemini stays in the recognizer list, which is a real implementation.
 
         foreach (var cb in _sourceCombos)
         {
@@ -697,6 +711,7 @@ public sealed partial class MainPage : Page
                 {
                     _cfg.SourceLanguage = o.Code;
                     UpdateSenseVoiceNote();
+                    UpdateEngineKeyWarnings();
                     // FORK: the From dropdown exists twice (Main + Settings);
                     // keep the other one on the same language.
                     foreach (var other in _sourceCombos)
@@ -715,6 +730,7 @@ public sealed partial class MainPage : Page
                 if (o.Code == ConfigObject.TranscriptionOnlyTarget) _cfg.SpeechToTextOnly = true;
                 else { _cfg.TargetLanguage = o.Code; _cfg.SpeechToTextOnly = false; }
                 UpdateSenseVoiceNote();
+                UpdateEngineKeyWarnings();
             }
             RefreshTargetQuickButtons();
         };
@@ -928,8 +944,8 @@ public sealed partial class MainPage : Page
             SelectByCode(FromComboSettings, _cfg.SourceLanguage);
             SelectByCode(TargetCombo, _cfg.SpeechToTextOnly ? ConfigObject.TranscriptionOnlyTarget : _cfg.TargetLanguage);
             SelectByCode(RecognizerCombo, _cfg.Recognizer.ToString());
-            TranslatorCombo.SelectedIndex = Math.Clamp(_cfg.Translator, 0, 1); // FORK: 2 was the Gemini stub translator, removed; a saved 2 falls back to Groq (1).
-            InterimTranslatorCombo.SelectedIndex = Math.Clamp(_cfg.InterimTranslator, 0, 1);
+            TranslatorCombo.SelectedIndex = Math.Clamp(_cfg.Translator, 0, 2);
+            InterimTranslatorCombo.SelectedIndex = Math.Clamp(_cfg.InterimTranslator, 0, 2);
 
             SendToChatboxBox.IsChecked = _cfg.SendToChatbox;
             DebugTypingLogsBox.IsChecked = _cfg.DebugTypingLogs;
@@ -1230,6 +1246,12 @@ public sealed partial class MainPage : Page
             _lastStatus = msg;
             StatusText.Text = TranslateStatus(msg);
         });
+        BergamotTranslator.StatusChanged += msg => DispatcherQueue.TryEnqueue(() =>
+        {
+            _lastStatus = msg;
+            StatusText.Text = TranslateStatus(msg);
+            RefreshAddonUi();
+        });
         // FORK: show a mute state pulled at startup even if it arrived
         // before this page wired up (the gate in AppEngine already has it).
         MutedText.Text = _engine.IsMuted ? T("MUTED") : "";
@@ -1320,6 +1342,7 @@ public sealed partial class MainPage : Page
 
     private void RefreshAddonUi()
     {
+        RefreshBergamotAddonUi();
         if (_addonBusy) return;
         var pack = AddonPacks.SenseVoice;
         SenseVoiceAddonProgress.Visibility = Visibility.Collapsed;
@@ -1335,6 +1358,32 @@ public sealed partial class MainPage : Page
                 $"{T("Not installed")} · {pack.TotalDownloadBytes / 1_000_000} MB {T("download")}";
             SenseVoiceAddonButton.Content = T("Download");
         }
+    }
+
+    // FORK: Bergamot pairs download on first use (only the pairs the
+    // configured languages need), so this row only reports what is on
+    // disk and offers Remove; there is no Download button.
+    private void RefreshBergamotAddonUi()
+    {
+        var pairs = BergamotTranslator.InstalledPairs();
+        if (pairs.Count == 0)
+        {
+            BergamotAddonStatus.Text = T("Not installed · pairs download on first use");
+            BergamotAddonButton.Visibility = Visibility.Collapsed;
+        }
+        else
+        {
+            BergamotAddonStatus.Text =
+                $"{T("Installed")}: {string.Join(", ", pairs)} · {BergamotTranslator.InstalledBytes() / 1_000_000} MB";
+            BergamotAddonButton.Content = T("Remove");
+            BergamotAddonButton.Visibility = Visibility.Visible;
+        }
+    }
+
+    private void BergamotAddonButton_Click(object sender, RoutedEventArgs e)
+    {
+        BergamotTranslator.RemoveAll();
+        RefreshBergamotAddonUi();
     }
 
     private async void SenseVoiceAddonButton_Click(object sender, RoutedEventArgs e)

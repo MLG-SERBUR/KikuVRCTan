@@ -730,6 +730,14 @@
                                 ContentTemplate="{StaticResource ButtonTextTemplate}"
                                 HorizontalAlignment="Left" MinHeight="36" Padding="8,4"
                                 Click="SenseVoiceAddonButton_Click" />
+                        <!-- FORK: Bergamot pairs download on first use; row reports disk state + Remove. -->
+                        <TextBlock x:Name="BergamotAddonLabel" Text="Bergamot (local translator)" TextWrapping="Wrap" Margin="0,12,0,0" />
+                        <TextBlock x:Name="BergamotAddonStatus" Opacity="0.7" FontSize="12"
+                                   TextWrapping="Wrap" Margin="0,2,0,6" />
+                        <Button x:Name="BergamotAddonButton" Content="Remove" Visibility="Collapsed"
+                                ContentTemplate="{StaticResource ButtonTextTemplate}"
+                                HorizontalAlignment="Left" MinHeight="36" Padding="8,4"
+                                Click="BergamotAddonButton_Click" />
                     </StackPanel>
                 </Expander>
                 <Button x:Name="ClearFeedButton" Content="Clear feed" ContentTemplate="{StaticResource ButtonTextTemplate}"
