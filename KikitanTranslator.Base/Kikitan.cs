@@ -74,16 +74,6 @@ public class Kikitan : IDisposable
         string SourceLanguage,
         string TargetLanguage);
 
-    // FORK: debug log for a stuck typing indicator — reason lines at the
-    // speech state transitions, gated by the setting (see AppConfig).
-    // The choke-point line in Chatbox.SetTyping is ground truth for what
-    // went out; these explain why.
-    private static void LogTypingDebug(string message)
-    {
-        if (AppConfig.ConfigObject.DebugTypingLogs)
-            Log.Debug($"[OSC] Typing: {message}");
-    }
-    
     public event OnRecognizerStatus? OnRecognizerStatusChanged;
 
     public Kikitan(IRecognizer recognizer, ITranslator translator, IErrorHandler errorHandler, bool loopback, Func<bool>? shouldProcess = null, Action<bool>? onTyping = null, ITranslator? interimTranslator = null)
@@ -199,7 +189,6 @@ public class Kikitan : IDisposable
                 _onTyping?.Invoke(true);
                 _lastMicInterimAt = DateTime.UtcNow;
                 _speechTypingOn = true;
-                LogTypingDebug("mic interim -> true");
             }
             if (AppConfig.ConfigObject.Recognizer == 2)
             {
@@ -514,7 +503,6 @@ public class Kikitan : IDisposable
         if (manual || _isLoopback) return;
         _speechTypingOn = false;
         _onTyping?.Invoke(false);
-        LogTypingDebug("mic final -> false");
     }
 
     // FORK: speech typing idle timeout (see _lastMicInterimAt). No mic
@@ -529,7 +517,6 @@ public class Kikitan : IDisposable
         {
             _speechTypingOn = false;
             _onTyping(false);
-            LogTypingDebug("mic 3s idle -> false");
         }
     }
 
@@ -543,7 +530,6 @@ public class Kikitan : IDisposable
         {
             _speechTypingOn = false;
             _onTyping?.Invoke(false);
-            LogTypingDebug("mic stop/dispose -> false");
         }
     }
 

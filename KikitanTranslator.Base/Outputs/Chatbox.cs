@@ -7,20 +7,14 @@ namespace KikitanTranslator.Base.Outputs;
 
 public class Chatbox : IOutput
 {
-    // FORK: the writer name, for the debug typing log — "manual" (Send
-    // box) vs "mic" (speech pipeline). The indicator is one shared bool
-    // in VRChat with two independent writers; the log tags which one sent
-    // each value so a stuck indicator can be traced to its writer.
-    private readonly string _name;
     private readonly Action? _onManualSendCompleted;
 
     // FORK: VRChat listens on UDP 9000, hardcoded on their end and not
     // configurable. The old configurable port only served to silently break
     // the chatbox, so it is fixed here.
-    public Chatbox(string name = "", Action? onManualSendCompleted = null)
+    public Chatbox(Action? onManualSendCompleted = null)
     {
         OscConnectionSettings.SendPort = 9000;
-        _name = name;
         _onManualSendCompleted = onManualSendCompleted;
     }
     
@@ -84,12 +78,6 @@ public class Chatbox : IOutput
         try
         {
             OscChatbox.SetIsTyping(typing);
-            // FORK: debug log for a stuck typing indicator — one line per
-            // send, tagged with the writer, so the log shows the exact
-            // interleaving of manual and speech true/false. Gated by the
-            // setting (spammy during active use).
-            if (AppConfig.ConfigObject.DebugTypingLogs)
-                Log.Debug($"[OSC] Typing: {typing} via {_name}");
         }
         catch (Exception e)
         {

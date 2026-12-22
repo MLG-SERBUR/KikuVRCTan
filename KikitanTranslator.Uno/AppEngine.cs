@@ -408,7 +408,7 @@ public sealed class AppEngine : IDisposable
 
             // FORK: speech typing indicator — mic interims drive it via this
             // callback; desktop (incoming) speech and typed text never do.
-            var chatbox = cfg.SendToChatbox ? new Chatbox("mic", () => ManualSendCompleted?.Invoke()) : null;
+            var chatbox = cfg.SendToChatbox ? new Chatbox(() => ManualSendCompleted?.Invoke()) : null;
             _microphoneKikitan = new Kikitan(rMic, _translator, errorHandler, false,
                 // FORK: when "disable when muted" is on, drop mic input at recognition
                 // time (no transcription/translation). In-flight items already queued
@@ -601,7 +601,7 @@ public sealed class AppEngine : IDisposable
 
     // FORK: one chatbox for the manual path (send + typing indicator),
     // created on demand so neither needs the engine started.
-    private Chatbox ManualChatbox => _manualChatbox ??= new Chatbox("manual", () => ManualSendCompleted?.Invoke());
+    private Chatbox ManualChatbox => _manualChatbox ??= new Chatbox(() => ManualSendCompleted?.Invoke());
 
     // FORK: typing indicator for the Send text box. Plain OSC, so it works
     // without Start. Gated on SendToChatbox: no chatbox, no indicator.

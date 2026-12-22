@@ -705,7 +705,6 @@ public sealed partial class MainPage : Page
         PosZRightLabel.Text = T("Pos Z (m):");
 
         SendToChatboxBox.Content = T("Send to chatbox");
-        DebugTypingLogsBox.Content = T("Debug typing logs");
         TranslateMySpeechLabel.Text = T("Translate my speech");
         TranslateIncomingLabel.Text = T("Translate incoming speech");
         TranslationOnlyBox.Content = T("Translation only (no original)");
@@ -846,7 +845,6 @@ public sealed partial class MainPage : Page
             RefreshBergamotAddonUi();
         });
         WireCheck(SendToChatboxBox, v => _cfg.SendToChatbox = v);
-        WireCheck(DebugTypingLogsBox, v => _cfg.DebugTypingLogs = v);
         WireCheck(TranslateMySpeechBox, v => _cfg.MicTranslation = v);
         WireCheck(TranslateIncomingBox, v => _cfg.DesktopTranslation = v);
         WireCheck(TranslationOnlyBox, v => _cfg.TranslationOnly = v);
@@ -989,7 +987,6 @@ public sealed partial class MainPage : Page
 
             BergamotAutoDownloadBox.IsChecked = _cfg.BergamotAutoDownload;
             SendToChatboxBox.IsChecked = _cfg.SendToChatbox;
-            DebugTypingLogsBox.IsChecked = _cfg.DebugTypingLogs;
             TranslateMySpeechBox.IsOn = _cfg.MicTranslation;
             TranslateIncomingBox.IsOn = _cfg.DesktopTranslation;
             TranslationOnlyBox.IsChecked = _cfg.TranslationOnly;
@@ -1745,7 +1742,6 @@ public sealed partial class MainPage : Page
             // FORK: disabling the box during the send dropped focus;
             // take it back so the next message types straight in.
             ManualBox.Focus(FocusState.Programmatic);
-            LogTypingDebug("manual message sent -> false");
         });
     }
 
@@ -1765,18 +1761,9 @@ public sealed partial class MainPage : Page
         if (!_manualTypingOn)
         {
             _engine.SetTyping(true);
-            LogTypingDebug("manual keystroke -> true");
         }
         _manualTypingOn = true;
         _lastManualKeystroke = DateTime.UtcNow;
-    }
-
-    // FORK: debug log for a stuck typing indicator — reason lines at the
-    // manual state transitions, gated by the setting (see AppConfig).
-    private void LogTypingDebug(string message)
-    {
-        if (_cfg.DebugTypingLogs)
-            Log.Debug($"[OSC] Typing: {message}");
     }
 
     private static bool IsTypingKey(KeyRoutedEventArgs e)
@@ -1844,7 +1831,6 @@ public sealed partial class MainPage : Page
     {
         _manualTypingOn = false;
         _engine.SetTyping(false);
-        LogTypingDebug("manual clear -> false");
     }
 
     private void StopTypingIndicator() => ClearManualTyping();

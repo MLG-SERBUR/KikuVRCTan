@@ -193,26 +193,6 @@ public class ConfigObject : INotifyPropertyChanged
         }
     }
 
-    // FORK: debug logging for the typing indicator (see Chatbox.SetTyping
-    // and the manual/speech reason lines). Off by default — the lines are
-    // spammy during active use (several per second while typing or
-    // speaking); turn it on only to capture a repro of a stuck indicator.
-    [JsonProperty("debug_typing_logs")] private bool _debugTypingLogs = false;
-
-    [JsonIgnore]
-    public bool DebugTypingLogs
-    {
-        get => _debugTypingLogs;
-        set
-        {
-            if (_debugTypingLogs != value)
-            {
-                _debugTypingLogs = value;
-                OnPropertyChanged();
-            }
-        }
-    }
-
     [JsonProperty("chatbox_wait_per_char_ms")] private int _chatboxWaitPerCharMs = 30;
 
     [JsonIgnore]

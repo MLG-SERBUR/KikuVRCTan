@@ -626,7 +626,6 @@
                         <CheckBox x:Name="DisableWhenMutedBox" Content="Disable when muted" />
                         <CheckBox x:Name="SendUserDataBox" Content="Send user data (OSC)" />
                         <CheckBox x:Name="SendToChatboxBox" Content="Send to chatbox" />
-                        <CheckBox x:Name="DebugTypingLogsBox" Content="Debug typing logs" />
                     </StackPanel>
                 </Expander>
                 <Expander x:Name="ApiKeysExpander" HorizontalAlignment="Stretch" Margin="0,0,0,8">
