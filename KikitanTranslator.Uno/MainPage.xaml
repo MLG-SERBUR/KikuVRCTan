@@ -722,17 +722,16 @@
                 <Button x:Name="ResetSettingsButton" Content="Reset to default settings" ContentTemplate="{StaticResource ButtonTextTemplate}"
                         HorizontalAlignment="Left" MinHeight="36" Padding="8,4" Margin="0,0,0,8"
                         Click="ResetSettingsButton_Click" />
-                    </StackPanel>
-                    </ScrollViewer>
-                </PivotItem>
-                <!-- FORK: opt-in local-feature packs, own pivot tab since
-                     more addons are planned; categories as expanders.
-                     Nothing downloads until the user opts in here or
-                     selects the engine with auto-download on. -->
-                <PivotItem x:Name="AddonsPivotItem" Header="Addons">
-                    <ScrollViewer x:Name="AddonsScroll" HorizontalAlignment="Stretch"
-                                  HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled">
-                <StackPanel>
+                <!-- FORK: opt-in local-feature packs as the bottom
+                     Settings category; Recognizers/Translators
+                     sub-categories inside. Nothing downloads until the
+                     user opts in here or selects the engine with
+                     auto-download on. -->
+                <Expander x:Name="AddonsExpander" HorizontalAlignment="Stretch" Margin="0,0,0,8">
+                    <Expander.Header>
+                        <TextBlock x:Name="AddonsHeader" FontWeight="SemiBold" Text="Addons" />
+                    </Expander.Header>
+                    <StackPanel>
                 <Expander x:Name="AddonRecognizersExpander" HorizontalAlignment="Stretch" Margin="0,0,0,8" IsExpanded="True">
                     <Expander.Header>
                         <TextBlock x:Name="AddonRecognizersHeader" FontWeight="SemiBold" Text="Recognizers" />
@@ -769,7 +768,9 @@
                                 Click="BergamotAddonButton_Click" />
                     </StackPanel>
                 </Expander>
-                </StackPanel>
+                    </StackPanel>
+                </Expander>
+                    </StackPanel>
                     </ScrollViewer>
                 </PivotItem>
             </Pivot>

@@ -375,7 +375,8 @@ public sealed partial class MainPage : Page
 
     private void OpenAddonSettings()
     {
-        ViewPivot.SelectedItem = AddonsPivotItem;
+        ViewPivot.SelectedItem = SettingsPivotItem;
+        AddonsExpander.IsExpanded = true;
         AddonTranslatorsExpander.IsExpanded = true;
         BergamotAddonLabel.StartBringIntoView();
     }
@@ -613,7 +614,7 @@ public sealed partial class MainPage : Page
         MainPivotItem.Header = T("Main");
         OverlayPivotItem.Header = T("Overlay");
         SettingsPivotItem.Header = T("Settings");
-        AddonsPivotItem.Header = T("Addons");
+        AddonsHeader.Text = T("Addons");
         DisplayGroupHeader.Text = T("Display");
         AddonRecognizersHeader.Text = T("Recognizers");
         AddonTranslatorsHeader.Text = T("Translators");
