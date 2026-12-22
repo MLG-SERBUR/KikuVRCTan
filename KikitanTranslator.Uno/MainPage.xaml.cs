@@ -192,6 +192,11 @@ public sealed partial class MainPage : Page
     private bool _manualTypingOn;
     private bool _manualSendPending;
     private bool _clearingManualBoxForSend;
+    // FORK: interim typed-text chatbox preview. TextChanged records the
+    // latest text; the 500ms typing timer sends it if it changed since
+    // the last preview, capping previews at 2/s while typing.
+    private string _pendingTypingPreview = "";
+    private string _sentTypingPreview = "";
     private readonly System.Threading.Timer _manualTypingTimer;
     private readonly Updater _updater = new();
     private readonly List<(ToggleButton Button, string Code)> _targetQuickButtons = [];
@@ -700,6 +705,7 @@ public sealed partial class MainPage : Page
         PosZRightLabel.Text = T("Pos Z (m):");
 
         SendToChatboxBox.Content = T("Send to chatbox");
+        ChatboxTypingPreviewBox.Content = T("Show typing in chatbox");
         DebugTypingLogsBox.Content = T("Debug typing logs");
         TranslateMySpeechLabel.Text = T("Translate my speech");
         TranslateIncomingLabel.Text = T("Translate incoming speech");
@@ -841,6 +847,7 @@ public sealed partial class MainPage : Page
             RefreshBergamotAddonUi();
         });
         WireCheck(SendToChatboxBox, v => _cfg.SendToChatbox = v);
+        WireCheck(ChatboxTypingPreviewBox, v => _cfg.ChatboxTypingPreview = v);
         WireCheck(DebugTypingLogsBox, v => _cfg.DebugTypingLogs = v);
         WireCheck(TranslateMySpeechBox, v => _cfg.MicTranslation = v);
         WireCheck(TranslateIncomingBox, v => _cfg.DesktopTranslation = v);
@@ -984,6 +991,7 @@ public sealed partial class MainPage : Page
 
             BergamotAutoDownloadBox.IsChecked = _cfg.BergamotAutoDownload;
             SendToChatboxBox.IsChecked = _cfg.SendToChatbox;
+            ChatboxTypingPreviewBox.IsChecked = _cfg.ChatboxTypingPreview;
             DebugTypingLogsBox.IsChecked = _cfg.DebugTypingLogs;
             TranslateMySpeechBox.IsOn = _cfg.MicTranslation;
             TranslateIncomingBox.IsOn = _cfg.DesktopTranslation;
@@ -1701,6 +1709,10 @@ public sealed partial class MainPage : Page
     private void ManualBox_TextChanged(object sender, TextChangedEventArgs e)
     {
         if (ManualBox.Text.Length == 0 && !_clearingManualBoxForSend) StopTypingIndicator();
+        // FORK: queue the interim preview (empty text sends nothing;
+        // the final send replaces the preview in the chatbox).
+        _pendingTypingPreview = ManualBox.Text.Trim();
+        if (_pendingTypingPreview.Length == 0) _sentTypingPreview = "";
     }
 
     private void SendManualText()
@@ -1812,6 +1824,15 @@ public sealed partial class MainPage : Page
     // A pending send holds typing until its translated message is emitted.
     private void CheckManualTypingClear()
     {
+        // FORK: flush the interim typed-text preview at most twice a
+        // second, latest text only. Skipped while a send is in flight
+        // so a preview never lands after the final message.
+        if (!_manualSendPending && _pendingTypingPreview.Length > 0
+            && _pendingTypingPreview != _sentTypingPreview)
+        {
+            _sentTypingPreview = _pendingTypingPreview;
+            _engine.SendTypingPreview(_sentTypingPreview);
+        }
         if (_manualSendPending) return;
         var now = DateTime.UtcNow;
         if (_manualTypingOn && now - _lastManualKeystroke > TimeSpan.FromSeconds(5))

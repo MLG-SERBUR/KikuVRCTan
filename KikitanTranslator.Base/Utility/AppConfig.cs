@@ -261,6 +261,25 @@ public class ConfigObject : INotifyPropertyChanged
         }
     }
 
+    // FORK: interim typed text goes to the chatbox as it is typed
+    // (throttled, no notification SFX), like a live transcription.
+    // Off by default: partial text is broadcast before sending.
+    [JsonProperty("chatbox_typing_preview")] private bool _chatboxTypingPreview = false;
+
+    [JsonIgnore]
+    public bool ChatboxTypingPreview
+    {
+        get => _chatboxTypingPreview;
+        set
+        {
+            if (_chatboxTypingPreview != value)
+            {
+                _chatboxTypingPreview = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
     [JsonProperty("send_user_data")] private bool _sendUserData = false;
 
     [JsonIgnore]

@@ -94,6 +94,24 @@ public class Chatbox : IOutput
         }
     }
 
+    // FORK: interim typed text while composing in the Send box. No
+    // notification SFX (third arg), truncated to the chatbox's
+    // 144-character limit. OSC sends are auto-sent messages, which
+    // VRChat's rate limiter does not count (2026.2.1: 5 manual
+    // messages per 5s); the caller throttles anyway.
+    public void SendTypingPreview(string text)
+    {
+        try
+        {
+            if (text.Length > 144) text = text[..144];
+            OscChatbox.SendMessage(PrepareArabic(text), true, false);
+        }
+        catch (Exception e)
+        {
+            Log.Error($"[OSC]  Error sending typing preview! Reason: {e}");
+        }
+    }
+
     // FORK: verbatim send — the message goes out exactly as given, with no
     // translation and no "(original)" suffix. Used for typed text when
     // "translate my speech" is off: the Send box is a plain chatbox then.
