@@ -180,6 +180,24 @@ Render("live", new FeedPipeState
     Check(frame.Height > 240, $"render live transcription-only: height {frame.Height} (live shows despite show-original off)");
 }
 
+// FORK: switching to transcription-only must not resurrect originals
+// of entries translated before the switch. ShowOriginal=false +
+// TranscriptionOnly=true + one pre-switch entry (original+translation)
+// renders one line (240px minimum), not two.
+{
+    var sttConfig = new FeedPipeConfig { ShowTimestamps = true, DesktopOverlay = true, TranscriptionOnly = true, Desktop = new FeedPipeAnchorConfig { FontSize = 64, MaxEntries = 6, Opacity = 85, WidthCm = 90, ShowOriginal = false } };
+    var frame = FeedRenderer.DrawFeedToFrame(new FeedPipeState
+    {
+        Counter = 13,
+        Config = sttConfig,
+        Entries =
+        [
+            new() { Timestamp = new DateTime(2026, 10, 10, 12, 9, 0), FromDesktop = true, Original = "pre-switch original", Translation = "pre-switch translation" },
+        ],
+    }, sttConfig.Desktop);
+    Check(frame.Height == 240, $"render stt switch keeps show-original off: height {frame.Height} (one line, original hidden)");
+}
+
 // FORK: the live entry does not count against max-entries — with
 // MaxEntries=1 and two finalized entries plus a live one, the frame
 // still shows the newest finalized entry AND the live entry (two
