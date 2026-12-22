@@ -85,14 +85,14 @@ public sealed class Updater
             http.DefaultRequestHeaders.UserAgent.ParseAdd("KikuVRCTan-updater");
 
             LoadPending();
-            var local = LocalVersion();
+            var local = LocalVersionRaw();
             // FORK: cache-bust — GitHub's release-asset CDN can serve
             // the previous version.txt briefly after a clobber upload,
             // which reads as a phantom update right after restarting
             // into the new build.
             var remote = (await http.GetStringAsync(
                 $"{ReleaseBase}/version.txt?cb={DateTimeOffset.UtcNow.ToUnixTimeSeconds()}")).Trim();
-            if (string.IsNullOrEmpty(remote) || remote == local)
+            if (string.IsNullOrEmpty(remote) || !IsNewer(remote, local))
             {
                 // Running the latest; any pending zip is stale (already
                 // applied or superseded by a rollback) — drop it.
@@ -100,7 +100,8 @@ public sealed class Updater
                 return UpdateCheckResult.UpToDate;
             }
 
-            if (remote == _downloadedVersion
+            if (_downloadedVersion != null && !IsNewer(remote, _downloadedVersion)
+                && IsNewer(_downloadedVersion, local)
                 && _downloadedZip != null && File.Exists(_downloadedZip))
             {
                 // Pending is still the newest. Fire the events anyway:
@@ -122,7 +123,7 @@ public sealed class Updater
             // FORK: if the zip actually contains the running build
             // (stale remote version.txt), there is no update — drop
             // it instead of offering a same-build restart loop.
-            if (ZipVersion(ZipPath) == local)
+            if (ZipVersion(ZipPath) is { } zipVersion && !IsNewer(zipVersion, local))
             {
                 ClearPending();
                 return UpdateCheckResult.UpToDate;
@@ -142,7 +143,7 @@ public sealed class Updater
             // download — it is still ready to apply.
             LoadPending();
             if (_downloadedZip != null && File.Exists(_downloadedZip)
-                && _downloadedVersion != LocalVersion())
+                && _downloadedVersion != null && IsNewer(_downloadedVersion, LocalVersionRaw()))
             {
                 UpdateReady?.Invoke();
                 return UpdateCheckResult.UpdateReady;
@@ -247,11 +248,34 @@ public sealed class Updater
         catch { return null; }
     }
 
-    // FORK: local version (full SHA from version.txt, or "unknown").
-    // MainForm shows the short form in the title bar.
-    internal static string LocalVersion()
+    // FORK: version.txt is "<build> <full SHA>", build = commit
+    // count, monotonic along the branch. Old builds wrote the SHA
+    // alone (build 0). Ordering by build number means a stale
+    // remote version.txt (older build) never reads as an update.
+    private static (long Build, string Sha) ParseVersion(string version)
+    {
+        var parts = version.Trim().Split(' ', 2);
+        return parts.Length == 2 && long.TryParse(parts[0], out var build)
+            ? (build, parts[1].Trim())
+            : (0, version.Trim());
+    }
+
+    private static bool IsNewer(string candidate, string current)
+    {
+        var (candidateBuild, candidateSha) = ParseVersion(candidate);
+        var (currentBuild, currentSha) = ParseVersion(current);
+        if (candidateBuild != currentBuild) return candidateBuild > currentBuild;
+        // Same build number: only a different SHA with no build
+        // number on either side (pre-build-number builds) counts.
+        return candidateBuild == 0 && candidateSha != currentSha;
+    }
+
+    private static string LocalVersionRaw()
     {
         var path = Path.Combine(AppContext.BaseDirectory, "version.txt");
         return File.Exists(path) ? File.ReadAllText(path).Trim() : "unknown";
     }
+
+    // FORK: local version SHA (or "unknown"); title bar shows short form.
+    internal static string LocalVersion() => ParseVersion(LocalVersionRaw()).Sha;
 }

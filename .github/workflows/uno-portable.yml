@@ -47,6 +47,9 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: feed-overlay
+          # FORK: full history so version.txt can carry the commit
+          # count as a monotonic build number for the updater.
+          fetch-depth: 0
 
       # FORK: the Uno host needs SDK 10; the overlay (net9.0-windows) and
       # Base (net9.0) still target .NET 9, so install that SDK too for their
@@ -86,7 +89,8 @@ jobs:
           # overlay's files never collide with anything the host ships.)
           dotnet publish KikitanTranslator.Overlay/KikitanTranslator.Overlay.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o KikitanTranslator.Uno/publish/app/overlay
           if ($LASTEXITCODE -ne 0) { throw "Overlay publish failed" }
-          $env:GITHUB_SHA | Out-File -FilePath KikitanTranslator.Uno/publish/app/version.txt -NoNewline
+          $build = git rev-list --count HEAD
+          "$build $env:GITHUB_SHA" | Out-File -FilePath KikitanTranslator.Uno/publish/app/version.txt -NoNewline
           # FORK: manifest of shipped files, so the updater can delete files a
           # release stops shipping (stale files otherwise linger forever).
           # Relative paths, forward slashes, sorted for a stable diff.
