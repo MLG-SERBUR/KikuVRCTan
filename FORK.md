@@ -431,9 +431,16 @@ recognizer, Groq final translator, Cloudflare interim translator) shows
 a warning under that dropdown — "… API key is not configured in
 settings." — with an "Open API key settings" link that expands the API
 keys section and focuses the missing field. Each API key field has a
-get-key link under it (Groq console, Google AI Studio, Cloudflare
-dashboard/token page): click opens the page, right-click offers
-open/copy, and the tooltip shows the URL.
+link-out icon beside it (Groq console, Google AI Studio): click opens
+the page, right-click offers open/copy, and the tooltip shows the URL.
+Cloudflare: the account ID icon opens the Workers AI REST API
+quick-start page (shows the account ID; the endpoint is
+account-scoped, so the token alone is not sufficient), and the token
+icon opens a template URL prefilled with name "KikuVRCTan" and only
+the Workers AI Read permission — the one permission `/ai/run` needs
+(template key `ai`, verified live; the quick-start page's own token
+button also adds Edit). For future user docs: state that only
+Workers AI Read is required.
 
 Bergamot (Firefox Translations) is a local translator option for both
 the final translator (index 2) and the interim translator (index 2),
