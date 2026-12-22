@@ -417,6 +417,26 @@ public sealed partial class MainPage : Page
     }
 
 
+    // FORK: see DropDownOpening wiring — make room below the combo
+    // by scrolling its pane, in unscaled scroll units.
+    private void EnsureDropDownSpace(ComboBox combo)
+    {
+        ScrollViewer? pane = null;
+        for (var el = VisualTreeHelper.GetParent(combo); el != null;
+             el = VisualTreeHelper.GetParent(el))
+            if (el is ScrollViewer sv) { pane = sv; break; }
+        if (pane == null) return;
+
+        var bottom = combo.TransformToVisual(ViewportGrid)
+            .TransformPoint(new Point(0, combo.ActualHeight)).Y;
+        // ~40px per item at scale 1, capped like the popup itself.
+        var needed = Math.Min(combo.Items.Count * 40, 320) * _uiFactor;
+        var deficit = bottom + needed - ViewportGrid.ActualHeight;
+        if (deficit <= 0) return;
+        pane.ChangeView(null, pane.VerticalOffset + deficit / _uiFactor, null, true);
+        UpdateLayout();
+    }
+
     private void ApplyUiScale()
     {
         _uiFactor = Math.Clamp(_cfg.UiScale, 80, 250) / 100.0;
@@ -800,6 +820,18 @@ public sealed partial class MainPage : Page
         // FORK: device lists refresh when the dropdown opens — no
         // Refresh button. RefreshMics/RefreshDesktopAudio preserve the
         // configured selection and guard SelectionChanged via _loading.
+        // FORK: dropdown popups clip at the window bottom instead of
+        // flipping up — ComboBox placement math does not account for
+        // the root ScaleTransform, so it overestimates the space
+        // below. Scroll the containing pane up before the popup
+        // opens so the list fits below the box.
+        foreach (var combo in new[]
+                 {
+                     FromComboMain, TargetCombo, FromComboSettings,
+                     RecognizerCombo, TranslatorCombo, InterimTranslatorCombo,
+                     MicCombo, DesktopAudioCombo,
+                 })
+            combo.DropDownOpening += (sender, _) => EnsureDropDownSpace((ComboBox)sender);
         MicCombo.DropDownOpened += (_, _) => RefreshMics();
         DesktopAudioCombo.DropDownOpened += (_, _) => RefreshDesktopAudio();
         MicCombo.SelectionChanged += (_, _) =>
