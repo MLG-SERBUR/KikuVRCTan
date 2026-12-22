@@ -86,7 +86,12 @@ public sealed class Updater
 
             LoadPending();
             var local = LocalVersion();
-            var remote = (await http.GetStringAsync($"{ReleaseBase}/version.txt")).Trim();
+            // FORK: cache-bust — GitHub's release-asset CDN can serve
+            // the previous version.txt briefly after a clobber upload,
+            // which reads as a phantom update right after restarting
+            // into the new build.
+            var remote = (await http.GetStringAsync(
+                $"{ReleaseBase}/version.txt?cb={DateTimeOffset.UtcNow.ToUnixTimeSeconds()}")).Trim();
             if (string.IsNullOrEmpty(remote) || remote == local)
             {
                 // Running the latest; any pending zip is stale (already
@@ -112,6 +117,15 @@ public sealed class Updater
                 resp.EnsureSuccessStatusCode();
                 await using var fs = File.Create(ZipPath);
                 await resp.Content.CopyToAsync(fs);
+            }
+
+            // FORK: if the zip actually contains the running build
+            // (stale remote version.txt), there is no update — drop
+            // it instead of offering a same-build restart loop.
+            if (ZipVersion(ZipPath) == local)
+            {
+                ClearPending();
+                return UpdateCheckResult.UpToDate;
             }
 
             _downloadedZip = ZipPath;
@@ -217,6 +231,20 @@ public sealed class Updater
                 Log.Debug(e, "[FORK] Could not delete stale root overlay exe");
             }
         }
+    }
+
+    // FORK: version.txt inside a downloaded zip, or null if absent.
+    private static string? ZipVersion(string zipPath)
+    {
+        try
+        {
+            using var zip = ZipFile.OpenRead(zipPath);
+            var entry = zip.GetEntry("version.txt");
+            if (entry == null) return null;
+            using var reader = new StreamReader(entry.Open());
+            return reader.ReadToEnd().Trim();
+        }
+        catch { return null; }
     }
 
     // FORK: local version (full SHA from version.txt, or "unknown").
