@@ -464,7 +464,7 @@ public class ConfigObject : INotifyPropertyChanged
         }
     }
 
-    [JsonProperty("overlay_max_entries_hmd")] private int _overlayMaxEntriesHmd = 6;
+    [JsonProperty("overlay_max_entries_hmd")] private int _overlayMaxEntriesHmd = 5;
 
     [JsonIgnore]
     public int OverlayMaxEntriesHmd
@@ -728,7 +728,7 @@ public class ConfigObject : INotifyPropertyChanged
         }
     }
 
-    [JsonProperty("overlay_width_cm_hmd")] private int _overlayWidthCmHmd = 90;
+    [JsonProperty("overlay_width_cm_hmd")] private int _overlayWidthCmHmd = 100;
 
     [JsonIgnore]
     public int OverlayWidthCmHmd
@@ -744,7 +744,7 @@ public class ConfigObject : INotifyPropertyChanged
         }
     }
 
-    [JsonProperty("overlay_width_cm_left")] private int _overlayWidthCmLeft = 25;
+    [JsonProperty("overlay_width_cm_left")] private int _overlayWidthCmLeft = 50;
 
     [JsonIgnore]
     public int OverlayWidthCmLeft
@@ -1139,7 +1139,7 @@ public class ConfigObject : INotifyPropertyChanged
         }
     }
 
-    [JsonProperty("overlay_show_original_right")] private bool _overlayShowOriginalRight = false;
+    [JsonProperty("overlay_show_original_right")] private bool _overlayShowOriginalRight = true;
 
     [JsonIgnore]
     public bool OverlayShowOriginalRight
