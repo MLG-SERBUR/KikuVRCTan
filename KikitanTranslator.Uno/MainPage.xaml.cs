@@ -666,7 +666,8 @@ public sealed partial class MainPage : Page
         GroqLabel.Text = T("Groq:");
         GeminiLabel.Text = T("Gemini:");
         CloudflareAccountLabel.Text = T("Cloudflare account ID:");
-        CloudflareTokenLabel.Text = T("Cloudflare API token:");
+        CloudflareTokenLabel.Text = T("Cloudflare Workers AI API Token:");
+        ToolTipService.SetToolTip(CloudflareTokenHelp, T("Needs only the Workers AI Read permission."));
         ToolTipService.SetToolTip(GroqKeyLink, $"{T("Get a Groq API key")} — https://console.groq.com/keys");
         ToolTipService.SetToolTip(GeminiKeyLink, $"{T("Get a Gemini API key")} — https://aistudio.google.com/apikey");
         ToolTipService.SetToolTip(CloudflareAccountLink, $"{T("Find your Cloudflare account ID")} — https://dash.cloudflare.com/?to=/:account/ai/workers-ai/api-quick-start");
