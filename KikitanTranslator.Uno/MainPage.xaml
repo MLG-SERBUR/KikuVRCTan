@@ -676,7 +676,7 @@
                             <!-- FORK: get-key link-out icon; click opens, right-click copies. -->
                             <Button x:Name="CloudflareAccountLink" Grid.Column="2" Margin="6,0,0,0" Padding="8,4"
                                     VerticalAlignment="Stretch"
-                                    ToolTipService.ToolTip="Find your Cloudflare account ID — https://dash.cloudflare.com/"
+                                    ToolTipService.ToolTip="Find your Cloudflare account ID — https://dash.cloudflare.com/?to=/:account/ai/workers-ai/api-quick-start"
                                     AutomationProperties.Name="Find your Cloudflare account ID">
                                 <FontIcon Glyph="&#xE8A7;" FontSize="14" />
                             </Button>
@@ -692,7 +692,7 @@
                             <!-- FORK: get-key link-out icon; click opens, right-click copies. -->
                             <Button x:Name="CloudflareTokenLink" Grid.Column="2" Margin="6,0,0,0" Padding="8,4"
                                     VerticalAlignment="Stretch"
-                                    ToolTipService.ToolTip="Get a Cloudflare API token — https://dash.cloudflare.com/profile/api-tokens"
+                                    ToolTipService.ToolTip="Get a Cloudflare API token — https://dash.cloudflare.com/?to=/:account/ai/workers-ai/api-quick-start"
                                     AutomationProperties.Name="Get a Cloudflare API token">
                                 <FontIcon Glyph="&#xE8A7;" FontSize="14" />
                             </Button>
