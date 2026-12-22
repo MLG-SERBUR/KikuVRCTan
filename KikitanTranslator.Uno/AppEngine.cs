@@ -251,8 +251,7 @@ public sealed class AppEngine : IDisposable
             if (name.StartsWith("Overlay") || name.StartsWith("DesktopOverlay")
                 || name.StartsWith("Log") || name.StartsWith("Copy")
                 || name.StartsWith("Ui") || name is "Language" or "LightMode"
-                or "QuickstartViewed" or "LastVersion" or "BergamotAutoDownload"
-                or "ChatboxTypingPreview")
+                or "QuickstartViewed" or "LastVersion" or "BergamotAutoDownload")
                 continue;
             parts.Add(name + "=" + Convert.ToString(
                 prop.GetValue(cfg), System.Globalization.CultureInfo.InvariantCulture));
@@ -612,12 +611,13 @@ public sealed class AppEngine : IDisposable
         ManualChatbox.SetTyping(typing);
     }
 
-    // FORK: interim typed text to the chatbox while composing.
+    // FORK: interim typed text to the chatbox while composing, under
+    // the same Send Text Automatically option as speech interims.
     // Plain OSC like the typing indicator; works without Start.
     public void SendTypingPreview(string text)
     {
         var cfg = AppConfig.ConfigObject;
-        if (!cfg.SendToChatbox || !cfg.ChatboxTypingPreview) return;
+        if (!cfg.SendToChatbox || !cfg.SendWithoutWaitingForFinish) return;
         ManualChatbox.SendTypingPreview(text);
     }
 

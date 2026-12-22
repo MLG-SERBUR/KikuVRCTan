@@ -456,10 +456,11 @@ with the configured pair missing warns under the dropdown with a link
 to the addons section. Languages with no Bergamot pair
 (hy, kk, km, lo, mk, mn, ne, or, pa, si, uz) warn under the dropdown.
 
-"Show typing in chatbox" (Settings > VRChat, default off) sends the
-Send box text to the VRChat chatbox as it is typed — interim
-transcription, throttled to 2 updates/s, latest text only, no
-notification SFX, truncated to 144 chars. OSC sends are auto-sent
+"Send Text Automatically" (Settings > VRChat, default on; upstream's
+"Send without waiting for finish") sends interim speech and the Send
+box text to the VRChat chatbox live as spoken/typed — throttled to
+2 updates/s for typing, latest text only, no notification SFX on
+interims, typed text truncated to 144 chars. OSC sends are auto-sent
 messages, exempt from VRChat's manual rate limiter (2026.2.1: 5
 manual messages per 5s). The final send replaces the preview.
 

@@ -67,9 +67,12 @@ public class Chatbox : IOutput
     {
         if (!final && !AppConfig.ConfigObject.SendWithoutWaitingForFinish) return;
 
-        if (AppConfig.ConfigObject.SpeechToTextOnly) OscChatbox.SendMessage(PrepareArabic(recognized), true);
-        else if (AppConfig.ConfigObject.TranslationOnly) OscChatbox.SendMessage(PrepareArabic(translated), true);
-        else OscChatbox.SendMessage(FormatMessage(recognized, translated), true);
+        // FORK: notification SFX only on the final message. Interim
+        // sends (Send Text Automatically) update silently instead of
+        // dinging on every partial.
+        if (AppConfig.ConfigObject.SpeechToTextOnly) OscChatbox.SendMessage(PrepareArabic(recognized), true, final);
+        else if (AppConfig.ConfigObject.TranslationOnly) OscChatbox.SendMessage(PrepareArabic(translated), true, final);
+        else OscChatbox.SendMessage(FormatMessage(recognized, translated), true, final);
         Log.Debug($"[OSC]  Chatbox send completed: final={final}, sourceChars={recognized.Length}, translationChars={translated.Length}");
     }
 
@@ -151,6 +154,11 @@ public class Chatbox : IOutput
     // line instead, no parentheses.
     private static string FormatMessage(string recognized, string translated)
     {
+        // FORK: interims often have no translation yet (and finals can
+        // have an empty one); show whichever side exists instead of
+        // " (text)" with an empty front.
+        if (translated.Length == 0) return PrepareArabic(recognized);
+        if (recognized.Length == 0) return PrepareArabic(translated);
         bool rtl = IsRtl(recognized) || IsRtl(translated);
         recognized = PrepareArabic(recognized);
         translated = PrepareArabic(translated);

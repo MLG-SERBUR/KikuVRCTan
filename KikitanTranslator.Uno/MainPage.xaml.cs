@@ -705,12 +705,11 @@ public sealed partial class MainPage : Page
         PosZRightLabel.Text = T("Pos Z (m):");
 
         SendToChatboxBox.Content = T("Send to chatbox");
-        ChatboxTypingPreviewBox.Content = T("Show typing in chatbox");
         DebugTypingLogsBox.Content = T("Debug typing logs");
         TranslateMySpeechLabel.Text = T("Translate my speech");
         TranslateIncomingLabel.Text = T("Translate incoming speech");
         TranslationOnlyBox.Content = T("Translation only (no original)");
-        SendWithoutWaitingBox.Content = T("Send without waiting for finish");
+        SendWithoutWaitingBox.Content = T("Send Text Automatically");
         DisableWhenMutedBox.Content = T("Disable when muted");
         SendUserDataBox.Content = T("Send user data (OSC)");
         DesktopOverlayLabel.Text = T("Desktop overlay");
@@ -847,7 +846,6 @@ public sealed partial class MainPage : Page
             RefreshBergamotAddonUi();
         });
         WireCheck(SendToChatboxBox, v => _cfg.SendToChatbox = v);
-        WireCheck(ChatboxTypingPreviewBox, v => _cfg.ChatboxTypingPreview = v);
         WireCheck(DebugTypingLogsBox, v => _cfg.DebugTypingLogs = v);
         WireCheck(TranslateMySpeechBox, v => _cfg.MicTranslation = v);
         WireCheck(TranslateIncomingBox, v => _cfg.DesktopTranslation = v);
@@ -991,7 +989,6 @@ public sealed partial class MainPage : Page
 
             BergamotAutoDownloadBox.IsChecked = _cfg.BergamotAutoDownload;
             SendToChatboxBox.IsChecked = _cfg.SendToChatbox;
-            ChatboxTypingPreviewBox.IsChecked = _cfg.ChatboxTypingPreview;
             DebugTypingLogsBox.IsChecked = _cfg.DebugTypingLogs;
             TranslateMySpeechBox.IsOn = _cfg.MicTranslation;
             TranslateIncomingBox.IsOn = _cfg.DesktopTranslation;
