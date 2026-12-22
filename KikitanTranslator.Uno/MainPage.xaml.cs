@@ -670,7 +670,7 @@ public sealed partial class MainPage : Page
         ToolTipService.SetToolTip(GroqKeyLink, $"{T("Get a Groq API key")} — https://console.groq.com/keys");
         ToolTipService.SetToolTip(GeminiKeyLink, $"{T("Get a Gemini API key")} — https://aistudio.google.com/apikey");
         ToolTipService.SetToolTip(CloudflareAccountLink, $"{T("Find your Cloudflare account ID")} — https://dash.cloudflare.com/?to=/:account/ai/workers-ai/api-quick-start");
-        ToolTipService.SetToolTip(CloudflareTokenLink, $"{T("Get a Cloudflare API token")} — https://dash.cloudflare.com/?to=/:account/ai/workers-ai/api-quick-start");
+        ToolTipService.SetToolTip(CloudflareTokenLink, $"{T("Get a Cloudflare API token")} — https://dash.cloudflare.com/profile/api-tokens");
         RefreshKeyLinkFlyouts();
         UpdateEngineKeyWarnings();
         MaxEntriesDesktopLabel.Text = T("Max entries:");
@@ -904,14 +904,15 @@ public sealed partial class MainPage : Page
         WireKeyOnCommit(CloudflareTokenBox, v => _cfg.CloudflareApiToken = v);
         WireKeyLink(GroqKeyLink, "https://console.groq.com/keys");
         WireKeyLink(GeminiKeyLink, "https://aistudio.google.com/apikey");
-        // FORK: both Cloudflare links go to the Workers AI REST API
-        // quick-start page: it shows the account ID and has a "Create
-        // a Workers AI API Token" button with the right permissions
-        // prefilled (Workers AI Read + Edit). A hand-built template
-        // URL would need the exact permission key; a wrong key is
-        // silently dropped and lands on an empty form.
+        // FORK: Cloudflare account ID link goes to the Workers AI
+        // REST API quick-start page (shows the account ID). Token
+        // link is a template URL prefilled with only Workers AI
+        // Read, the one permission the /ai/run endpoint needs;
+        // key "ai" verified live 2026-12-22 (workers_ai,
+        // workers-ai and "Workers AI" all silently drop). The
+        // quick-start page's own token button also adds Edit.
         WireKeyLink(CloudflareAccountLink, "https://dash.cloudflare.com/?to=/:account/ai/workers-ai/api-quick-start");
-        WireKeyLink(CloudflareTokenLink, "https://dash.cloudflare.com/?to=/:account/ai/workers-ai/api-quick-start");
+        WireKeyLink(CloudflareTokenLink, "https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=%5B%7B%22key%22%3A%22ai%22%2C%22type%22%3A%22read%22%7D%5D&accountId=%2A&zoneId=all&name=KikuVRCTan");
 
         WireOpacity(OpacityHmdSlider, OpacityHmdValueLabel, v => _cfg.OverlayOpacityHmd = v);
         WireOpacity(OpacityLeftSlider, OpacityLeftValueLabel, v => _cfg.OverlayOpacityLeft = v);

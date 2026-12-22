@@ -692,7 +692,7 @@
                             <!-- FORK: get-key link-out icon; click opens, right-click copies. -->
                             <Button x:Name="CloudflareTokenLink" Grid.Column="2" Margin="6,0,0,0" Padding="8,4"
                                     VerticalAlignment="Stretch"
-                                    ToolTipService.ToolTip="Get a Cloudflare API token — https://dash.cloudflare.com/?to=/:account/ai/workers-ai/api-quick-start"
+                                    ToolTipService.ToolTip="Get a Cloudflare API token — https://dash.cloudflare.com/profile/api-tokens"
                                     AutomationProperties.Name="Get a Cloudflare API token">
                                 <FontIcon Glyph="&#xE8A7;" FontSize="14" />
                             </Button>
