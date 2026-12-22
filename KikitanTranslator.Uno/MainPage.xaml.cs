@@ -417,26 +417,6 @@ public sealed partial class MainPage : Page
     }
 
 
-    // FORK: see DropDownOpening wiring — make room below the combo
-    // by scrolling its pane, in unscaled scroll units.
-    private void EnsureDropDownSpace(ComboBox combo)
-    {
-        ScrollViewer? pane = null;
-        for (var el = VisualTreeHelper.GetParent(combo); el != null;
-             el = VisualTreeHelper.GetParent(el))
-            if (el is ScrollViewer sv) { pane = sv; break; }
-        if (pane == null) return;
-
-        var bottom = combo.TransformToVisual(ViewportGrid)
-            .TransformPoint(new Point(0, combo.ActualHeight)).Y;
-        // ~40px per item at scale 1, capped like the popup itself.
-        var needed = Math.Min(combo.Items.Count * 40, 320) * _uiFactor;
-        var deficit = bottom + needed - ViewportGrid.ActualHeight;
-        if (deficit <= 0) return;
-        pane.ChangeView(null, pane.VerticalOffset + deficit / _uiFactor, null, true);
-        UpdateLayout();
-    }
-
     private void ApplyUiScale()
     {
         _uiFactor = Math.Clamp(_cfg.UiScale, 80, 250) / 100.0;
@@ -474,9 +454,12 @@ public sealed partial class MainPage : Page
             ? Math.Max(0, RootGrid.Width - SplitterColumn.Width.Value)
             : EffectiveSettingsWidth();
         if (paneWidth <= 0) return;
-        ViewPivot.MaxWidth = paneWidth;
-        MainScroll.MaxWidth = paneWidth;
-        SettingsScroll.MaxWidth = paneWidth;
+        // FORK: Width + Left alignment, not MaxWidth: Stretch with a
+        // MaxWidth below the column width centers the pivot, which
+        // is the left margin seen when a transient layout pass
+        // (dropdown popup) shrank the cap.
+        ViewPivot.HorizontalAlignment = HorizontalAlignment.Left;
+        ViewPivot.Width = paneWidth;
         // FORK: ManualBox no longer lives in the pane (it moved to the
         // top of the feed), so it is not capped by the pane width.
     }
@@ -820,18 +803,24 @@ public sealed partial class MainPage : Page
         // FORK: device lists refresh when the dropdown opens — no
         // Refresh button. RefreshMics/RefreshDesktopAudio preserve the
         // configured selection and guard SelectionChanged via _loading.
-        // FORK: dropdown popups clip at the window bottom instead of
-        // flipping up — ComboBox placement math does not account for
-        // the root ScaleTransform, so it overestimates the space
-        // below. Scroll the containing pane up before the popup
-        // opens so the list fits below the box.
-        foreach (var combo in new[]
-                 {
-                     FromComboMain, TargetCombo, FromComboSettings,
-                     RecognizerCombo, TranslatorCombo, InterimTranslatorCombo,
-                     MicCombo, DesktopAudioCombo,
-                 })
-            combo.DropDownOpening += (sender, _) => EnsureDropDownSpace((ComboBox)sender);
+        // FORK: opening a dropdown (mic list especially) shifted the
+        // whole settings pane right, leaving a left margin: the
+        // popup's selected item asks ancestors to bring it into
+        // view and the pane ScrollViewer answers with a horizontal
+        // offset despite horizontal scrolling being disabled. Refuse
+        // bring-into-view from dropdown items and pin the offset.
+        foreach (var pane in new[] { MainScroll, OverlayScroll, SettingsScroll })
+        {
+            pane.BringIntoViewRequested += (_, e) =>
+            {
+                if (e.TargetElement is ComboBoxItem) e.Handled = true;
+            };
+            pane.ViewChanged += (_, _) =>
+            {
+                if (pane.HorizontalOffset != 0)
+                    pane.ChangeView(0, null, null, true);
+            };
+        }
         MicCombo.DropDownOpened += (_, _) => RefreshMics();
         DesktopAudioCombo.DropDownOpened += (_, _) => RefreshDesktopAudio();
         MicCombo.SelectionChanged += (_, _) =>
