@@ -1335,15 +1335,15 @@ public sealed partial class MainPage : Page
         }
     }
 
-    // FORK: reset every setting to defaults behind a confirm dialog —
-    // API keys included, hence the warning. UI reloads from the reset
-    // config; the engine restarts via the usual config-update path.
+    // FORK: reset every setting to defaults behind a confirm dialog.
+    // API keys are kept. UI reloads from the reset config; the engine
+    // restarts via the usual config-update path.
     private async void ResetSettingsButton_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new ContentDialog
         {
             Title = T("Reset to default settings"),
-            Content = T("Reset all settings to defaults? This clears your API keys and cannot be undone."),
+            Content = T("Reset all settings to defaults? API keys are kept. This cannot be undone."),
             PrimaryButtonText = T("Reset"),
             CloseButtonText = T("Cancel"),
             DefaultButton = ContentDialogButton.Close,

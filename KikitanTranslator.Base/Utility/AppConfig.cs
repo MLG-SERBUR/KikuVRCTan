@@ -1492,7 +1492,13 @@ public static class AppConfig
     
     // FORK: copy every default value onto the live ConfigObject
     // (references held elsewhere stay valid), save once, notify once.
-    // Reflection so new settings reset automatically.
+    // Reflection so new settings reset automatically. Credentials are
+    // kept — re-entering API keys is the painful part of a reset, and
+    // resetting settings is not a credential wipe. Add new credential
+    // properties here.
+    private static readonly HashSet<string> CredentialProperties =
+        ["GroqApiKey", "GeminiApiKey", "CloudflareAccountId", "CloudflareApiToken"];
+
     public static void ResetToDefaults()
     {
         var defaults = new ConfigObject();
@@ -1503,7 +1509,7 @@ public static class AppConfig
                          System.Reflection.BindingFlags.Public |
                          System.Reflection.BindingFlags.Instance))
             {
-                if (prop.CanRead && prop.CanWrite)
+                if (prop.CanRead && prop.CanWrite && !CredentialProperties.Contains(prop.Name))
                     prop.SetValue(ConfigObject, prop.GetValue(defaults));
             }
         }
