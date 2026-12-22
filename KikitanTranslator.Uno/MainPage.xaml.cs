@@ -388,12 +388,12 @@ public sealed partial class MainPage : Page
             ? CloudflareAccountBox : CloudflareTokenBox);
     }
 
-    // FORK: get-key link beside each API key field. Click opens the
-    // provider page; right-click offers open/copy. The tooltip (set in
-    // XAML) shows the URL.
-    private readonly List<(HyperlinkButton Link, string Url)> _keyLinks = [];
+    // FORK: get-key link-out icon beside each API key field. Click
+    // opens the provider page; right-click offers open/copy. Tooltip
+    // says what it gets plus the URL.
+    private readonly List<(Button Link, string Url)> _keyLinks = [];
 
-    private void WireKeyLink(HyperlinkButton link, string url)
+    private void WireKeyLink(Button link, string url)
     {
         link.Click += async (_, _) => await Launcher.LaunchUriAsync(new Uri(url));
         _keyLinks.Add((link, url));
@@ -667,10 +667,10 @@ public sealed partial class MainPage : Page
         GeminiLabel.Text = T("Gemini:");
         CloudflareAccountLabel.Text = T("Cloudflare account ID:");
         CloudflareTokenLabel.Text = T("Cloudflare API token:");
-        GroqKeyLink.Content = T("Get a Groq API key");
-        GeminiKeyLink.Content = T("Get a Gemini API key");
-        CloudflareAccountLink.Content = T("Find your Cloudflare account ID");
-        CloudflareTokenLink.Content = T("Get a Cloudflare API token");
+        ToolTipService.SetToolTip(GroqKeyLink, $"{T("Get a Groq API key")} — https://console.groq.com/keys");
+        ToolTipService.SetToolTip(GeminiKeyLink, $"{T("Get a Gemini API key")} — https://aistudio.google.com/apikey");
+        ToolTipService.SetToolTip(CloudflareAccountLink, $"{T("Find your Cloudflare account ID")} — https://dash.cloudflare.com/");
+        ToolTipService.SetToolTip(CloudflareTokenLink, $"{T("Get a Cloudflare API token")} — https://dash.cloudflare.com/profile/api-tokens");
         RefreshKeyLinkFlyouts();
         UpdateEngineKeyWarnings();
         MaxEntriesDesktopLabel.Text = T("Max entries:");

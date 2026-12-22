@@ -637,46 +637,66 @@
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="100" />
                                 <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <TextBlock x:Name="GroqLabel" Text="Groq:" VerticalAlignment="Center" />
                             <TextBox x:Name="GroqKeyBox" Grid.Column="1" />
+                            <!-- FORK: get-key link-out icon; click opens, right-click copies. -->
+                            <Button x:Name="GroqKeyLink" Grid.Column="2" Margin="6,0,0,0" Padding="8,4"
+                                    VerticalAlignment="Stretch"
+                                    ToolTipService.ToolTip="Get a Groq API key — https://console.groq.com/keys"
+                                    AutomationProperties.Name="Get a Groq API key">
+                                <FontIcon Glyph="&#xE8A7;" FontSize="14" />
+                            </Button>
                         </Grid>
-                        <!-- FORK: get-key link; click opens, right-click copies. -->
-                        <HyperlinkButton x:Name="GroqKeyLink" Content="Get a Groq API key" Margin="100,0,0,6" Padding="0"
-                                         ToolTipService.ToolTip="https://console.groq.com/keys" />
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="100" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="GeminiLabel" Text="Gemini:" VerticalAlignment="Center" />
+                            <TextBox x:Name="GeminiKeyBox" Grid.Column="1" />
+                            <!-- FORK: get-key link-out icon; click opens, right-click copies. -->
+                            <Button x:Name="GeminiKeyLink" Grid.Column="2" Margin="6,0,0,0" Padding="8,4"
+                                    VerticalAlignment="Stretch"
+                                    ToolTipService.ToolTip="Get a Gemini API key — https://aistudio.google.com/apikey"
+                                    AutomationProperties.Name="Get a Gemini API key">
+                                <FontIcon Glyph="&#xE8A7;" FontSize="14" />
+                            </Button>
+                        </Grid>
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="100" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="CloudflareAccountLabel" Text="Cloudflare account ID:" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            <TextBox x:Name="CloudflareAccountBox" Grid.Column="1" />
+                            <!-- FORK: get-key link-out icon; click opens, right-click copies. -->
+                            <Button x:Name="CloudflareAccountLink" Grid.Column="2" Margin="6,0,0,0" Padding="8,4"
+                                    VerticalAlignment="Stretch"
+                                    ToolTipService.ToolTip="Find your Cloudflare account ID — https://dash.cloudflare.com/"
+                                    AutomationProperties.Name="Find your Cloudflare account ID">
+                                <FontIcon Glyph="&#xE8A7;" FontSize="14" />
+                            </Button>
+                        </Grid>
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="100" />
                                 <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock x:Name="GeminiLabel" Text="Gemini:" VerticalAlignment="Center" />
-                            <TextBox x:Name="GeminiKeyBox" Grid.Column="1" />
-                        </Grid>
-                        <!-- FORK: get-key link; click opens, right-click copies. -->
-                        <HyperlinkButton x:Name="GeminiKeyLink" Content="Get a Gemini API key" Margin="100,0,0,6" Padding="0"
-                                         ToolTipService.ToolTip="https://aistudio.google.com/apikey" />
-                        <Grid Margin="0,6,0,0">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="100" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock x:Name="CloudflareAccountLabel" Text="Cloudflare account ID:" VerticalAlignment="Center" TextWrapping="Wrap" />
-                            <TextBox x:Name="CloudflareAccountBox" Grid.Column="1" />
-                        </Grid>
-                        <!-- FORK: get-key link; click opens, right-click copies. -->
-                        <HyperlinkButton x:Name="CloudflareAccountLink" Content="Find your Cloudflare account ID" Margin="100,0,0,6" Padding="0"
-                                         ToolTipService.ToolTip="https://dash.cloudflare.com/" />
-                        <Grid Margin="0,6,0,0">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="100" />
-                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <TextBlock x:Name="CloudflareTokenLabel" Text="Cloudflare API token:" VerticalAlignment="Center" TextWrapping="Wrap" />
                             <TextBox x:Name="CloudflareTokenBox" Grid.Column="1" />
+                            <!-- FORK: get-key link-out icon; click opens, right-click copies. -->
+                            <Button x:Name="CloudflareTokenLink" Grid.Column="2" Margin="6,0,0,0" Padding="8,4"
+                                    VerticalAlignment="Stretch"
+                                    ToolTipService.ToolTip="Get a Cloudflare API token — https://dash.cloudflare.com/profile/api-tokens"
+                                    AutomationProperties.Name="Get a Cloudflare API token">
+                                <FontIcon Glyph="&#xE8A7;" FontSize="14" />
+                            </Button>
                         </Grid>
-                        <!-- FORK: get-key link; click opens, right-click copies. -->
-                        <HyperlinkButton x:Name="CloudflareTokenLink" Content="Get a Cloudflare API token" Margin="100,0,0,6" Padding="0"
-                                         ToolTipService.ToolTip="https://dash.cloudflare.com/profile/api-tokens" />
                     </StackPanel>
                 </Expander>
                 <Expander HorizontalAlignment="Stretch" Margin="0,0,0,8">
