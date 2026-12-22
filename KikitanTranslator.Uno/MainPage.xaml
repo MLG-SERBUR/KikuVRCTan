@@ -686,11 +686,17 @@
                                 <ColumnDefinition Width="100" />
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock x:Name="CloudflareTokenLabel" Text="Cloudflare API token:" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            <TextBlock x:Name="CloudflareTokenLabel" Text="Cloudflare Workers AI API Token:" VerticalAlignment="Center" TextWrapping="Wrap" />
                             <TextBox x:Name="CloudflareTokenBox" Grid.Column="1" />
+                            <!-- FORK: permission help icon. -->
+                            <FontIcon x:Name="CloudflareTokenHelp" Grid.Column="2" Margin="6,0,0,0" Glyph="&#xE897;" FontSize="14"
+                                      VerticalAlignment="Center"
+                                      ToolTipService.ToolTip="Needs only the Workers AI Read permission."
+                                      AutomationProperties.Name="Needs only the Workers AI Read permission." />
                             <!-- FORK: get-key link-out icon; click opens, right-click copies. -->
-                            <Button x:Name="CloudflareTokenLink" Grid.Column="2" Margin="6,0,0,0" Padding="8,4"
+                            <Button x:Name="CloudflareTokenLink" Grid.Column="3" Margin="6,0,0,0" Padding="8,4"
                                     VerticalAlignment="Stretch"
                                     ToolTipService.ToolTip="Get a Cloudflare API token — https://dash.cloudflare.com/profile/api-tokens"
                                     AutomationProperties.Name="Get a Cloudflare API token">
@@ -733,17 +739,8 @@
                         </Grid>
                     </StackPanel>
                 </Expander>
-                <Button x:Name="ClearFeedButton" Content="Clear feed" ContentTemplate="{StaticResource ButtonTextTemplate}"
-                        HorizontalAlignment="Left" MinHeight="36" Padding="8,4" Margin="0,0,0,8"
-                        Click="ClearFeedButton_Click" />
-                <Button x:Name="CheckUpdatesButton" Content="Check for updates" ContentTemplate="{StaticResource ButtonTextTemplate}"
-                        HorizontalAlignment="Left" MinHeight="36" Padding="8,4" Margin="0,0,0,8"
-                        Click="CheckUpdatesButton_Click" />
-                <Button x:Name="ResetSettingsButton" Content="Reset to default settings" ContentTemplate="{StaticResource ButtonTextTemplate}"
-                        HorizontalAlignment="Left" MinHeight="36" Padding="8,4" Margin="0,0,0,8"
-                        Click="ResetSettingsButton_Click" />
-                <!-- FORK: opt-in local-feature packs as the bottom
-                     Settings category; Recognizers/Translators
+                <!-- FORK: opt-in local-feature packs as a Settings
+                     category above the buttons; Recognizers/Translators
                      sub-categories inside. Nothing downloads until the
                      user opts in here or selects the engine with
                      auto-download on. -->
@@ -790,6 +787,15 @@
                 </Expander>
                     </StackPanel>
                 </Expander>
+                <Button x:Name="ClearFeedButton" Content="Clear feed" ContentTemplate="{StaticResource ButtonTextTemplate}"
+                        HorizontalAlignment="Left" MinHeight="36" Padding="8,4" Margin="0,0,0,8"
+                        Click="ClearFeedButton_Click" />
+                <Button x:Name="CheckUpdatesButton" Content="Check for updates" ContentTemplate="{StaticResource ButtonTextTemplate}"
+                        HorizontalAlignment="Left" MinHeight="36" Padding="8,4" Margin="0,0,0,8"
+                        Click="CheckUpdatesButton_Click" />
+                <Button x:Name="ResetSettingsButton" Content="Reset to default settings" ContentTemplate="{StaticResource ButtonTextTemplate}"
+                        HorizontalAlignment="Left" MinHeight="36" Padding="8,4" Margin="0,0,0,8"
+                        Click="ResetSettingsButton_Click" />
                     </StackPanel>
                     </ScrollViewer>
                 </PivotItem>
