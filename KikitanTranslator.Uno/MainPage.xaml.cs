@@ -275,7 +275,10 @@ public sealed partial class MainPage : Page
     // FORK: status lines from the engine/updater arrive in English; show
     // the translated form for the known ones, pass the rest through (error
     // text stays English — it is diagnostic, not UI).
-    private string TranslateStatus(string msg) => msg switch
+    private string TranslateStatus(string msg) =>
+        msg.StartsWith("Downloading update... ")
+            ? T("Downloading update...") + msg["Downloading update...".Length..]
+            : msg switch
     {
         "Stopped" or "Running" or "Starting…" or "Translator unavailable: check API key"
             or "Translation failed" or "Downloading update..." or "Update downloaded"

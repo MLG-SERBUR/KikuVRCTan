@@ -116,8 +116,29 @@ public sealed class Updater
             using (var resp = await http.GetAsync($"{ReleaseBase}/{ZipName}", HttpCompletionOption.ResponseHeadersRead))
             {
                 resp.EnsureSuccessStatusCode();
+                // FORK: stream with progress — the zip is ~200 MB and a
+                // bare "Downloading update..." gives no sign of life.
+                var total = resp.Content.Headers.ContentLength;
                 await using var fs = File.Create(ZipPath);
-                await resp.Content.CopyToAsync(fs);
+                await using var stream = await resp.Content.ReadAsStreamAsync();
+                var buffer = new byte[128 * 1024];
+                long done = 0;
+                var lastPercent = -1;
+                int read;
+                while ((read = await stream.ReadAsync(buffer)) > 0)
+                {
+                    await fs.WriteAsync(buffer.AsMemory(0, read));
+                    done += read;
+                    if (total is > 0)
+                    {
+                        var percent = (int)(done * 100 / total.Value);
+                        if (percent != lastPercent)
+                        {
+                            lastPercent = percent;
+                            StatusChanged?.Invoke($"Downloading update... {percent}%");
+                        }
+                    }
+                }
             }
 
             // FORK: if the zip actually contains the running build
