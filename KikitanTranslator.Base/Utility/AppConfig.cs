@@ -193,10 +193,10 @@ public class ConfigObject : INotifyPropertyChanged
         }
     }
 
-    // FORK: startup update behavior: 0 Off, 1 Notify (check only),
-    // 2 Auto Download (default). Manual Check for updates always
-    // downloads.
-    [JsonProperty("auto_update_mode")] private int _autoUpdateMode = 2;
+    // FORK: auto-update behavior: 0 Disabled, 1 Notify only,
+    // 2 Startup, 3 Startup + Shutdown (default). Manual Check for
+    // updates always downloads.
+    [JsonProperty("auto_update_mode")] private int _autoUpdateMode = 3;
 
     [JsonIgnore]
     public int AutoUpdateMode
