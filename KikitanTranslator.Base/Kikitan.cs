@@ -30,14 +30,22 @@ public class Kikitan : IDisposable
     }
 
     // FORK: interim send: non-delayed outputs (feed/overlay) always
-    // update; delayed outputs (chatbox) only while no final is queued
-    // or holding.
-    private void SendInterimToOutputs(string text, string translated)
+    // update; delayed outputs (chatbox) only on a translation update
+    // and only while no final is queued or holding. Transcription
+    // updates alone never print to the chatbox — with a target
+    // language selected, the chatbox shows translation updates, not
+    // raw transcription churn. Transcription-only mode has no
+    // translation, so its transcription updates do print.
+    private void SendInterimToOutputs(string text, string translated,
+        bool translationUpdate = false)
     {
         var delayedBusy = DelayedOutputBusy();
+        var delayedAllowed = translationUpdate
+            || AppConfig.ConfigObject.SpeechToTextOnly;
         foreach (var output in _outputs)
         {
-            if (delayedBusy && output.IsDelayed()) continue;
+            if (output.IsDelayed() && (delayedBusy || !delayedAllowed))
+                continue;
             output.Send(text, translated, false);
         }
     }
@@ -215,7 +223,7 @@ public class Kikitan : IDisposable
             }
             if (AppConfig.ConfigObject.Recognizer == 2)
             {
-                SendInterimToOutputs(text.Split("|")[0], text.Split("|")[1]);
+                SendInterimToOutputs(text.Split("|")[0], text.Split("|")[1], translationUpdate: true);
             }
             else if (_interimTranslator != null && !AppConfig.ConfigObject.SpeechToTextOnly)
             {
@@ -412,7 +420,7 @@ public class Kikitan : IDisposable
                     _interimFailureCount = 0;
                     Log.Debug("[KKTN] Interim translation completed: desktop={Desktop}, elapsedMs={ElapsedMs}, sourceChars={SourceChars}, translationChars={TranslationChars}",
                         _isLoopback, timer.ElapsedMilliseconds, request.StableSource.Length, translated.Length);
-                    SendInterimToOutputs(_currentInterimText, translated);
+                    SendInterimToOutputs(_currentInterimText, translated, translationUpdate: true);
                 }
             }
         }
