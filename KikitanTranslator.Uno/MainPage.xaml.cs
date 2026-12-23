@@ -610,9 +610,7 @@ public sealed partial class MainPage : Page
 
     private void ApplyUiLanguage()
     {
-        InterimTranslatorCombo.ItemsSource = new List<LangOption>
-            { new("0", T("Off")), new("1", "Cloudflare AI (m2m100)"), new("2", "Bergamot (local)") };
-        SelectByCode(InterimTranslatorCombo, _cfg.InterimTranslator.ToString());
+        RefreshTranslatorItems();
 
         MainPivotItem.Header = T("Main");
         OverlayPivotItem.Header = T("Overlay");
@@ -734,8 +732,7 @@ public sealed partial class MainPage : Page
         FromComboSettings.ItemsSource = sources;
         TargetCombo.ItemsSource = targets;
         RefreshRecognizerItems();
-        TranslatorCombo.ItemsSource = new List<LangOption>
-            { new("0", "Google"), new("1", "Groq"), new("2", "Bergamot (local)") }; // FORK: Gemini translator is a stub (GeminiStub.Translate returns ""), so it is not offered; Gemini stays in the recognizer list, which is a real implementation.
+        RefreshTranslatorItems();
 
         foreach (var cb in _sourceCombos)
         {
@@ -1011,8 +1008,8 @@ public sealed partial class MainPage : Page
             SelectByCode(FromComboSettings, _cfg.SourceLanguage);
             SelectByCode(TargetCombo, _cfg.SpeechToTextOnly ? ConfigObject.TranscriptionOnlyTarget : _cfg.TargetLanguage);
             SelectByCode(RecognizerCombo, _cfg.Recognizer.ToString());
-            TranslatorCombo.SelectedIndex = Math.Clamp(_cfg.Translator, 0, 2);
-            InterimTranslatorCombo.SelectedIndex = Math.Clamp(_cfg.InterimTranslator, 0, 2);
+            SelectByCode(TranslatorCombo, _cfg.Translator.ToString());
+            SelectByCode(InterimTranslatorCombo, _cfg.InterimTranslator.ToString());
 
             BergamotAutoDownloadBox.IsChecked = _cfg.BergamotAutoDownload;
             SendToChatboxBox.IsChecked = _cfg.SendToChatbox;
@@ -1317,6 +1314,7 @@ public sealed partial class MainPage : Page
         {
             _lastStatus = msg;
             StatusText.Text = TranslateStatus(msg);
+            RefreshTranslatorItems();
             RefreshAddonUi();
         });
         // FORK: show a mute state pulled at startup even if it arrived
@@ -1405,6 +1403,33 @@ public sealed partial class MainPage : Page
         UpdateSenseVoiceNote();
     }
 
+    // FORK: Bergamot appears in the translator dropdowns only while its
+    // engine addon is downloaded, same as SenseVoice in the recognizer
+    // dropdown. Rebuilt on download/remove; selection follows the config
+    // code, falling back to Google/Off when absent. (Gemini translator
+    // is a stub, so it is not offered at all.)
+    private void RefreshTranslatorItems()
+    {
+        var finals = new List<LangOption> { new("0", "Google"), new("1", "Groq") };
+        var interims = new List<LangOption>
+            { new("0", T("Off")), new("1", "Cloudflare AI (m2m100)") };
+        if (BergamotTranslator.EngineInstalled)
+        {
+            finals.Add(new("2", "Bergamot (local)"));
+            interims.Add(new("2", "Bergamot (local)"));
+        }
+        var wasLoading = _loading;
+        _loading = true;
+        try
+        {
+            TranslatorCombo.ItemsSource = finals;
+            SelectByCode(TranslatorCombo, _cfg.Translator.ToString());
+            InterimTranslatorCombo.ItemsSource = interims;
+            SelectByCode(InterimTranslatorCombo, _cfg.InterimTranslator.ToString());
+        }
+        finally { _loading = wasLoading; }
+    }
+
     private bool _addonBusy;
 
     private void RefreshAddonUi()
@@ -1440,7 +1465,7 @@ public sealed partial class MainPage : Page
         var pairs = BergamotTranslator.InstalledPairs();
         if (pairs.Count == 0)
         {
-            BergamotAddonStatus.Text = T("Not installed · pairs download on first use");
+            BergamotAddonStatus.Text = T("Not installed");
             BergamotAddonButton.Visibility = Visibility.Collapsed;
         }
         else
@@ -1455,6 +1480,9 @@ public sealed partial class MainPage : Page
     private void BergamotAddonButton_Click(object sender, RoutedEventArgs e)
     {
         BergamotTranslator.RemoveAll();
+        if (_cfg.Translator == 2) _cfg.Translator = 0;
+        if (_cfg.InterimTranslator == 2) _cfg.InterimTranslator = 0;
+        RefreshTranslatorItems();
         RefreshBergamotAddonUi();
         UpdateEngineKeyWarnings();
     }
@@ -1469,6 +1497,7 @@ public sealed partial class MainPage : Page
         finally
         {
             BergamotDownloadButton.IsEnabled = true;
+            RefreshTranslatorItems();
             RefreshBergamotAddonUi();
             UpdateEngineKeyWarnings();
         }

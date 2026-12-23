@@ -444,10 +444,13 @@ Workers AI Read is required.
 
 Bergamot (Firefox Translations) is a local translator option for both
 the final translator (index 2) and the interim translator (index 2),
+shown in those dropdowns only while its engine addon is downloaded
+(like SenseVoice in the recognizer dropdown; download it from
+Settings > Addons > Translators),
 via Tarjamot, a pure-.NET reimplementation of the Bergamot engine
 (net10-only, so `BergamotTranslator.cs` lives in the Uno host). The
 engine dlls are an addon pack too: excluded from the base zip
-(ExcludeAssets=runtime) and downloaded on first Bergamot use, where a
+(ExcludeAssets=runtime) and downloaded from the addons section, where a
 resolving handler loads them from the pack folder — no reflection. The
 pack id embeds the Tarjamot version, so an app update expecting a
 newer engine re-downloads instead of loading stale dlls. Models are per language
