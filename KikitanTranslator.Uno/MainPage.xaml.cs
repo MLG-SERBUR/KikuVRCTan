@@ -640,7 +640,7 @@ public sealed partial class MainPage : Page
             : _engine.IsRunning ? T("Stop") : T("Start");
         ClearFeedButton.Content = T("Clear feed");
         CheckUpdatesButton.Content = T("Check for updates");
-        ApplicationGroupHeader.Text = T("Application");
+        MaintenanceGroupHeader.Text = T("Maintenance");
         AutoUpdateLabel.Text = T("Auto-update:");
         AutoUpdateCombo.ItemsSource = new List<LangOption>
             { new("3", T("Startup + Shutdown")), new("2", T("Startup")),

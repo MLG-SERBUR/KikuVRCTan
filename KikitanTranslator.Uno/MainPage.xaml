@@ -789,7 +789,7 @@
                 </Expander>
                 <Expander HorizontalAlignment="Stretch" Margin="0,0,0,8">
                     <Expander.Header>
-                        <TextBlock x:Name="ApplicationGroupHeader" FontWeight="SemiBold" Text="Application" />
+                        <TextBlock x:Name="MaintenanceGroupHeader" FontWeight="SemiBold" Text="Maintenance" />
                     </Expander.Header>
                     <StackPanel>
                         <TextBlock x:Name="AutoUpdateLabel" Text="Auto-update:" Margin="0,0,0,2" />
