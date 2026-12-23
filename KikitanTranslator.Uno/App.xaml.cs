@@ -13,9 +13,11 @@ public partial class App : Application
     // a background thread after the window shows. MainPage reads it here.
     public static AppEngine? Engine { get; set; }
 
-    // FORK: set by MainPage when Auto-update is Startup + Shutdown.
-    // Returns true when closing should wait for an update download.
-    public static Func<Task<bool>>? ShutdownUpdateCheck { get; set; }
+    // FORK: set by MainPage. ShouldShutdownUpdateCheck says whether
+    // Auto-update is Startup + Shutdown with no update queued;
+    // ShutdownUpdateCheck performs the check/download.
+    public static Func<bool>? ShouldShutdownUpdateCheck { get; set; }
+    public static Func<Task>? ShutdownUpdateCheck { get; set; }
     private bool _shutdownCheckDone;
 
     /// <summary>
@@ -35,15 +37,19 @@ public partial class App : Application
         MainWindow = new Window();
         MainWindow.Closed += (_, _) => Engine?.Dispose();
         // FORK: Startup + Shutdown auto-update: on close, if no update
-        // is queued, check (and download) before actually closing.
-        // The window stays up showing download progress in the status.
+        // is queued, check and download invisibly — window hides and
+        // the engine closes out immediately, download finishes in the
+        // background, then the process exits.
         if (MainWindow.AppWindow != null)
         {
             MainWindow.AppWindow.Closing += async (_, e) =>
             {
-                if (_shutdownCheckDone || ShutdownUpdateCheck == null) return;
+                if (_shutdownCheckDone || ShutdownUpdateCheck == null
+                    || ShouldShutdownUpdateCheck?.Invoke() != true) return;
                 e.Cancel = true;
                 _shutdownCheckDone = true;
+                MainWindow.AppWindow.Hide();
+                Engine?.Dispose();
                 try { await ShutdownUpdateCheck(); }
                 catch { /* a failed check never blocks closing */ }
                 MainWindow.Close();
