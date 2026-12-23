@@ -26,6 +26,8 @@ public sealed class Updater
 
     public event Action<string>? StatusChanged;
     public event Action? UpdateReady;
+    // FORK: Notify mode — a newer version exists but was not downloaded.
+    public event Action? UpdateAvailable;
 
     private string? _downloadedZip;
     private string? _downloadedVersion;
@@ -40,7 +42,7 @@ public sealed class Updater
 
     // FORK: result of a check — the startup check stays silent when up
     // to date, but a manual check (button) wants an answer.
-    public enum UpdateCheckResult { UpToDate, UpdateReady, Failed }
+    public enum UpdateCheckResult { UpToDate, UpdateReady, UpdateAvailable, Failed }
 
     // FORK: one check at a time — a manual click during the startup
     // check (or a double click) joins the in-flight one instead of
@@ -51,7 +53,7 @@ public sealed class Updater
     private readonly object _checkLock = new();
     private Task<UpdateCheckResult>? _inFlight;
 
-    public Task<UpdateCheckResult> CheckAsync()
+    public Task<UpdateCheckResult> CheckAsync(bool download = true)
     {
         lock (_checkLock)
         {
@@ -63,7 +65,7 @@ public sealed class Updater
             // re-downloaded when the remote actually moved.
             if (_inFlight is { IsCompleted: false })
                 return _inFlight;
-            _inFlight = CheckAsyncCore();
+            _inFlight = CheckAsyncCore(download);
             return _inFlight;
         }
     }
@@ -85,7 +87,7 @@ public sealed class Updater
         try { File.Delete(PendingVersionPath); } catch { /* best effort */ }
     }
 
-    private async Task<UpdateCheckResult> CheckAsyncCore()
+    private async Task<UpdateCheckResult> CheckAsyncCore(bool download)
     {
         try
         {
@@ -118,6 +120,13 @@ public sealed class Updater
                 UpdateReady?.Invoke();
                 StatusChanged?.Invoke("Update downloaded");
                 return UpdateCheckResult.UpdateReady;
+            }
+
+            if (!download)
+            {
+                UpdateAvailable?.Invoke();
+                StatusChanged?.Invoke("Update available");
+                return UpdateCheckResult.UpdateAvailable;
             }
 
             StatusChanged?.Invoke("Downloading update...");

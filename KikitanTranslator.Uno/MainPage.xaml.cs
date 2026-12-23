@@ -199,6 +199,7 @@ public sealed partial class MainPage : Page
     private string _sentTypingPreview = "";
     private readonly System.Threading.Timer _manualTypingTimer;
     private readonly Updater _updater = new();
+    private bool _updateDownloaded;
     private readonly List<(ToggleButton Button, string Code)> _targetQuickButtons = [];
     private readonly List<ComboBox> _sourceCombos = [];
     private string _uiLang = "en";
@@ -281,7 +282,7 @@ public sealed partial class MainPage : Page
             : msg switch
     {
         "Stopped" or "Running" or "Starting…" or "Translator unavailable: check API key"
-            or "Translation failed" or "Downloading update..." or "Update downloaded"
+            or "Translation failed" or "Downloading update..." or "Update downloaded" or "Update available"
             or "You're up to date" or "Update check failed" or "Checking for updates..."
             or "Mic connecting…" or "Mic disconnected"
             or "Desktop connecting…" or "Desktop disconnected"
@@ -639,8 +640,11 @@ public sealed partial class MainPage : Page
             : _engine.IsRunning ? T("Stop") : T("Start");
         ClearFeedButton.Content = T("Clear feed");
         CheckUpdatesButton.Content = T("Check for updates");
-        AutoUpdateBox.Content = T("Automatically check for updates on startup");
-        UpdatesGroupHeader.Text = T("Updates");
+        ApplicationGroupHeader.Text = T("Application");
+        AutoUpdateLabel.Text = T("Auto-update:");
+        AutoUpdateCombo.ItemsSource = new List<LangOption>
+            { new("0", T("Off")), new("1", T("Notify")), new("2", T("Auto Download")) };
+        SelectByCode(AutoUpdateCombo, _cfg.AutoUpdateMode.ToString());
         ResetSettingsButton.Content = T("Reset to default settings");
         SendButton.Content = T("Send");
         ManualBox.PlaceholderText = T("Send a chat message...");
@@ -883,7 +887,11 @@ public sealed partial class MainPage : Page
         WireCheck(TranslationOnlyBox, v => _cfg.TranslationOnly = v);
         WireCheck(SendWithoutWaitingBox, v => _cfg.SendWithoutWaitingForFinish = v);
         WireCheck(DisableWhenMutedBox, v => _cfg.DisableWhenMuted = v);
-        WireCheck(AutoUpdateBox, v => _cfg.AutoUpdate = v);
+        AutoUpdateCombo.SelectionChanged += (_, _) =>
+        {
+            if (!_loading && AutoUpdateCombo.SelectedItem is LangOption o)
+                _cfg.AutoUpdateMode = int.Parse(o.Code);
+        };
         WireCheck(SendUserDataBox, v => _cfg.SendUserData = v);
         WireCheck(DesktopOverlayBox, v => _cfg.DesktopOverlayEnabled = v);
         WireCheck(DesktopOverlayHideWhenSteamVrBox, v => _cfg.DesktopOverlayHideWhenSteamVr = v);
@@ -1033,7 +1041,7 @@ public sealed partial class MainPage : Page
             TranslationOnlyBox.IsChecked = _cfg.TranslationOnly;
             SendWithoutWaitingBox.IsChecked = _cfg.SendWithoutWaitingForFinish;
             DisableWhenMutedBox.IsChecked = _cfg.DisableWhenMuted;
-            AutoUpdateBox.IsChecked = _cfg.AutoUpdate;
+            SelectByCode(AutoUpdateCombo, _cfg.AutoUpdateMode.ToString());
             SendUserDataBox.IsChecked = _cfg.SendUserData;
             DesktopOverlayBox.IsOn = _cfg.DesktopOverlayEnabled;
             DesktopOverlayHideWhenSteamVrBox.IsOn = _cfg.DesktopOverlayHideWhenSteamVr;
@@ -1347,10 +1355,21 @@ public sealed partial class MainPage : Page
             StatusText.Text = TranslateStatus(msg);
         });
         _updater.UpdateReady += () => DispatcherQueue.TryEnqueue(() =>
-            UpdateButton.Visibility = Visibility.Visible);
-        // FORK: startup check only; the manual button always checks.
-        if (_cfg.AutoUpdate)
-            _ = Task.Run(() => _updater.CheckAsync());
+        {
+            _updateDownloaded = true;
+            UpdateButton.Content = T("Restart to update");
+            UpdateButton.Visibility = Visibility.Visible;
+        });
+        _updater.UpdateAvailable += () => DispatcherQueue.TryEnqueue(() =>
+        {
+            _updateDownloaded = false;
+            UpdateButton.Content = T("Download update");
+            UpdateButton.Visibility = Visibility.Visible;
+        });
+        // FORK: startup behavior per Auto-update setting; the manual
+        // button always checks and downloads.
+        if (_cfg.AutoUpdateMode != 0)
+            _ = Task.Run(() => _updater.CheckAsync(download: _cfg.AutoUpdateMode == 2));
     }
 
     // FORK: Start/Stop block (recognizer connect, capture activation,
@@ -1572,7 +1591,20 @@ public sealed partial class MainPage : Page
         _feedItems.Clear();
     }
 
-    private void UpdateButton_Click(object sender, RoutedEventArgs e) => _updater.ApplyAndRestart();
+    private async void UpdateButton_Click(object sender, RoutedEventArgs e)
+    {
+        // FORK: Notify mode shows this button before anything is
+        // downloaded; first click downloads, then it becomes
+        // Restart to update via the UpdateReady event.
+        if (_updateDownloaded)
+        {
+            _updater.ApplyAndRestart();
+            return;
+        }
+        UpdateButton.IsEnabled = false;
+        await _updater.CheckAsync();
+        UpdateButton.IsEnabled = true;
+    }
 
     // FORK: manual update check — the startup check stays silent when up
     // to date, but a button press wants an answer. The button lives in
