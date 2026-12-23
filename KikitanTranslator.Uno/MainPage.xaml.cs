@@ -800,17 +800,26 @@ public sealed partial class MainPage : Page
         // FORK: device lists refresh when the dropdown opens — no
         // Refresh button. RefreshMics/RefreshDesktopAudio preserve the
         // configured selection and guard SelectionChanged via _loading.
-        // FORK: opening a dropdown (mic list especially) shifted the
-        // whole settings pane right, leaving a left margin: the
-        // popup's selected item asks ancestors to bring it into
-        // view and the pane ScrollViewer answers with a horizontal
-        // offset despite horizontal scrolling being disabled. Refuse
-        // bring-into-view from dropdown items and pin the offset.
+        // FORK: opening the mic dropdown shifted the whole settings
+        // pane right, leaving a left margin, reverting on close; other
+        // dropdowns do not do it. The mic combo is the one whose
+        // selected text ("Default (Microphone (...))") is wider than
+        // the pane, so a bring-into-view request from the combo or its
+        // popup makes the pane ScrollViewer offset horizontally
+        // despite horizontal scrolling being disabled. The first guard
+        // refused only ComboBoxItem targets and did not stop it, so
+        // refuse any request whose target is a ComboBox or inside one,
+        // and pin the offset. Label/textbox bring-into-view (API key
+        // and addon links) still works.
         foreach (var pane in new[] { MainScroll, OverlayScroll, SettingsScroll })
         {
             pane.BringIntoViewRequested += (_, e) =>
             {
-                if (e.TargetElement is ComboBoxItem) e.Handled = true;
+                for (DependencyObject? el = e.TargetElement; el != null;
+                     el = VisualTreeHelper.GetParent(el))
+                {
+                    if (el is ComboBox or ComboBoxItem) { e.Handled = true; break; }
+                }
             };
             pane.ViewChanged += (_, _) =>
             {
