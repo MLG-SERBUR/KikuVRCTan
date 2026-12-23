@@ -1,6 +1,9 @@
-// FORK (feed-overlay): feed channel reader. Mirrors FeedPipeWriter.cs in
+﻿// FORK (feed-overlay): feed channel reader. Mirrors FeedPipeWriter.cs in
 // KikitanTranslator.Uno (keep the JSON shape in sync). JSON over MMF so
 // the schema can grow without breaking native struct layouts.
+// FORK (linux): named MMFs are Windows-only; Linux reads the file-backed
+// MMF at $XDG_RUNTIME_DIR/kiku-feed.mmf (temp fallback), same format.
+// This file is link-compiled into KikitanTranslator.Overlay.Linux.
 
 using System.IO.MemoryMappedFiles;
 using System.Text;
@@ -110,7 +113,26 @@ public sealed class FeedPipeReader : IDisposable
         if (_accessor != null) return true;
         try
         {
-            _mmf = MemoryMappedFile.OpenExisting(PipeName);
+            if (OperatingSystem.IsWindows())
+            {
+                _mmf = MemoryMappedFile.OpenExisting(PipeName);
+            }
+            else
+            {
+                var path = Path.Combine(
+                    Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR") is { Length: > 0 } dir
+                        ? dir
+                        : Path.GetTempPath(),
+                    "kiku-feed.mmf");
+                // Not created yet, or the writer is mid-create: retry
+                // next poll instead of mapping a short file.
+                if (!File.Exists(path) || new FileInfo(path).Length < 65536)
+                    return false;
+                var stream = new FileStream(path, FileMode.Open,
+                    FileAccess.ReadWrite, FileShare.ReadWrite);
+                _mmf = MemoryMappedFile.CreateFromFile(stream, null, 0,
+                    MemoryMappedFileAccess.ReadWrite, HandleInheritability.None, leaveOpen: false);
+            }
             _accessor = _mmf.CreateViewAccessor();
             return true;
         }
