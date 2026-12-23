@@ -18,6 +18,29 @@ public class Kikitan : IDisposable
 
     private List<(string[] Texts, bool Manual)> _queue = [];
     private readonly object _queueLock = new object();
+    // FORK: when the delayed (chatbox) output is free again: a queued
+    // final or an unexpired per-char display hold means interims must
+    // not send to it, or they clobber the final being read (issue #14).
+    private DateTime _delayedHoldUntilUtc = DateTime.MinValue;
+
+    private bool DelayedOutputBusy()
+    {
+        lock (_queueLock)
+            return _queue.Count > 0 || DateTime.UtcNow < _delayedHoldUntilUtc;
+    }
+
+    // FORK: interim send: non-delayed outputs (feed/overlay) always
+    // update; delayed outputs (chatbox) only while no final is queued
+    // or holding.
+    private void SendInterimToOutputs(string text, string translated)
+    {
+        var delayedBusy = DelayedOutputBusy();
+        foreach (var output in _outputs)
+        {
+            if (delayedBusy && output.IsDelayed()) continue;
+            output.Send(text, translated, false);
+        }
+    }
 
     private bool _running;
     private bool _isLoopback;
@@ -192,10 +215,7 @@ public class Kikitan : IDisposable
             }
             if (AppConfig.ConfigObject.Recognizer == 2)
             {
-                foreach (var output in _outputs)
-                {
-                    output.Send(text.Split("|")[0], text.Split("|")[1], false);
-                }
+                SendInterimToOutputs(text.Split("|")[0], text.Split("|")[1]);
             }
             else if (_interimTranslator != null && !AppConfig.ConfigObject.SpeechToTextOnly)
             {
@@ -203,10 +223,7 @@ public class Kikitan : IDisposable
             }
             else
             {
-                foreach (var output in _outputs)
-                {
-                    output.Send(text, "", false);
-                }
+                SendInterimToOutputs(text, "");
             }
             return;
         }
@@ -237,7 +254,11 @@ public class Kikitan : IDisposable
             return;
         }
 
-        foreach (var output in _outputs)
+        // FORK: this pre-translation update goes to non-delayed outputs
+        // only. Sending it to the chatbox showed the original alone as
+        // if it were the final, seconds before the queued translated
+        // final replaced it (or interims clobbered it first).
+        foreach (var output in _outputs.Where(v => !v.IsDelayed()))
         {
             output.Send(text, interimTranslation, false);
         }
@@ -332,8 +353,7 @@ public class Kikitan : IDisposable
             if (startWorker)
                 _ = Task.Run(ProcessInterimTranslationQueueAsync);
 
-            foreach (var output in _outputs)
-                output.Send(text, _lastInterimTranslation, false);
+            SendInterimToOutputs(text, _lastInterimTranslation);
         }
     }
 
@@ -392,8 +412,7 @@ public class Kikitan : IDisposable
                     _interimFailureCount = 0;
                     Log.Debug("[KKTN] Interim translation completed: desktop={Desktop}, elapsedMs={ElapsedMs}, sourceChars={SourceChars}, translationChars={TranslationChars}",
                         _isLoopback, timer.ElapsedMilliseconds, request.StableSource.Length, translated.Length);
-                    foreach (var output in _outputs)
-                        output.Send(_currentInterimText, translated, false);
+                    SendInterimToOutputs(_currentInterimText, translated);
                 }
             }
         }
@@ -564,6 +583,7 @@ public class Kikitan : IDisposable
                 // each final stays up translationChars * ms before the
                 // next queued final replaces it (issue #14).
                 textDelayTime = item.Texts[1].Length * AppConfig.ConfigObject.ChatboxWaitPerCharMs;
+                _delayedHoldUntilUtc = DateTime.UtcNow.AddMilliseconds(textDelayTime);
             }
 
             await Task.Delay(textDelayTime);

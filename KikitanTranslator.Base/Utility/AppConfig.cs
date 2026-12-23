@@ -177,7 +177,7 @@ public class ConfigObject : INotifyPropertyChanged
         }
     }
 
-    [JsonProperty("disable_when_muted")] private bool _disableWhenMuted = false;
+    [JsonProperty("disable_when_muted")] private bool _disableWhenMuted = true; // FORK: default on
 
     [JsonIgnore]
     public bool DisableWhenMuted
