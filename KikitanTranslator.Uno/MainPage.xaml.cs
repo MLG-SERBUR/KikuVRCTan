@@ -1372,12 +1372,9 @@ public sealed partial class MainPage : Page
         // checks on close when no update is already queued.
         if (_cfg.AutoUpdateMode != 0)
             _ = Task.Run(() => _updater.CheckAsync(download: _cfg.AutoUpdateMode >= 2));
-        App.ShutdownUpdateCheck = async () =>
-        {
-            if (_cfg.AutoUpdateMode != 3 || _updateDownloaded) return false;
-            await _updater.CheckAsync();
-            return true;
-        };
+        App.ShouldShutdownUpdateCheck = () =>
+            _cfg.AutoUpdateMode == 3 && !_updateDownloaded;
+        App.ShutdownUpdateCheck = async () => await _updater.CheckAsync();
     }
 
     // FORK: Start/Stop block (recognizer connect, capture activation,
