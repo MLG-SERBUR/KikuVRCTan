@@ -204,6 +204,7 @@ public sealed partial class MainPage : Page
     private readonly List<ComboBox> _sourceCombos = [];
     private string _uiLang = "en";
     private string _lastStatus = "Stopped";
+    private string _lastUpdateStatus = "";
     private double _uiFactor = 1;
     private double _settingsWidth = 320;
     private double _lastExpandedSettingsWidth = 320;
@@ -655,8 +656,10 @@ public sealed partial class MainPage : Page
         CopySelectedButton.Content = T("Copy");
         AdvancedCopySelectedButton.Content = T("Advanced copy...");
         CancelSelectionButton.Content = T("Cancel");
-        UpdateButton.Content = T("Restart to update");
+        UpdateButton.Content = T(_updateDownloaded ? "Restart to update" : "Download update");
         StatusText.Text = TranslateStatus(_lastStatus);
+        if (_lastUpdateStatus.Length > 0)
+            UpdateStatusText.Text = TranslateStatus(_lastUpdateStatus);
         MutedText.Text = _engine.IsMuted ? T("MUTED") : "";
         LangName.Text = UiLanguage.NativeName(_uiLang);
         LangFlag.Source = FlagImages.Get(_uiLang);
@@ -1351,10 +1354,7 @@ public sealed partial class MainPage : Page
         _engine.LiveFeedUpdated += update => DispatcherQueue.TryEnqueue(() => UpdateLiveFeedItem(update));
 
         _updater.StatusChanged += msg => DispatcherQueue.TryEnqueue(() =>
-        {
-            _lastStatus = msg;
-            StatusText.Text = TranslateStatus(msg);
-        });
+            ShowUpdateStatus(msg));
         _updater.UpdateReady += () => DispatcherQueue.TryEnqueue(() =>
         {
             _updateDownloaded = true;
@@ -1622,6 +1622,15 @@ public sealed partial class MainPage : Page
     // check runs; an update found shows the "Restart to update" button
     // and the "Update downloaded" status via the updater's events, so
     // only the other two outcomes need a status line here.
+    // FORK: update status has its own line under the engine status,
+    // so download progress never interrupts other status updates.
+    private void ShowUpdateStatus(string msg)
+    {
+        _lastUpdateStatus = msg;
+        UpdateStatusText.Text = TranslateStatus(msg);
+        UpdateStatusText.Visibility = Visibility.Visible;
+    }
+
     private async void CheckUpdatesButton_Click(object sender, RoutedEventArgs e)
     {
         ViewPivot.SelectedItem = MainPivotItem;
@@ -1629,13 +1638,13 @@ public sealed partial class MainPage : Page
         // FORK: show progress immediately — the version check takes a
         // while, and without this the status sits on "Stopped" until the
         // result lands.
-        StatusText.Text = TranslateStatus("Checking for updates...");
+        ShowUpdateStatus("Checking for updates...");
         var result = await _updater.CheckAsync();
         CheckUpdatesButton.IsEnabled = true;
         if (result == Updater.UpdateCheckResult.UpToDate)
-            StatusText.Text = TranslateStatus("You're up to date");
+            ShowUpdateStatus("You're up to date");
         else if (result == Updater.UpdateCheckResult.Failed)
-            StatusText.Text = TranslateStatus("Update check failed");
+            ShowUpdateStatus("Update check failed");
     }
 
     private void SendButton_Click(object sender, RoutedEventArgs e) => SendManualText();

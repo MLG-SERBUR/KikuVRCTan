@@ -87,6 +87,9 @@
                             </Button>
                         </Grid>
                         <TextBlock x:Name="StatusText" Text="Stopped" Margin="0,6,0,0" />
+                        <!-- FORK: update status on its own line so download
+                             progress never interrupts engine status. -->
+                        <TextBlock x:Name="UpdateStatusText" Margin="0,2,0,0" Visibility="Collapsed" />
                         <TextBlock x:Name="MutedText" Foreground="{ThemeResource SystemFillColorCriticalBrush}" Margin="0,2,0,0" />
                         <Button x:Name="UpdateButton" Content="Restart to update" ContentTemplate="{StaticResource ButtonTextTemplate}"
                                 Style="{StaticResource AccentButtonStyle}"
