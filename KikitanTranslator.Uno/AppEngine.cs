@@ -266,7 +266,8 @@ public sealed class AppEngine : IDisposable
             if (name.StartsWith("Overlay") || name.StartsWith("DesktopOverlay")
                 || name.StartsWith("Log") || name.StartsWith("Copy")
                 || name.StartsWith("Ui") || name is "Language" or "LightMode"
-                or "QuickstartViewed" or "LastVersion" or "BergamotAutoDownload")
+                or "QuickstartViewed" or "LastVersion" or "BergamotAutoDownload"
+                or "DisableAutoUpdate")
                 continue;
             parts.Add(name + "=" + Convert.ToString(
                 prop.GetValue(cfg), System.Globalization.CultureInfo.InvariantCulture));
