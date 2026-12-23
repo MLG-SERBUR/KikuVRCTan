@@ -13,6 +13,11 @@ public partial class App : Application
     // a background thread after the window shows. MainPage reads it here.
     public static AppEngine? Engine { get; set; }
 
+    // FORK: set by MainPage when Auto-update is Startup + Shutdown.
+    // Returns true when closing should wait for an update download.
+    public static Func<Task<bool>>? ShutdownUpdateCheck { get; set; }
+    private bool _shutdownCheckDone;
+
     /// <summary>
     /// Initializes the singleton application object. This is the first line of authored code
     /// executed, and as such is the logical equivalent of main() or WinMain().
@@ -29,6 +34,21 @@ public partial class App : Application
     {
         MainWindow = new Window();
         MainWindow.Closed += (_, _) => Engine?.Dispose();
+        // FORK: Startup + Shutdown auto-update: on close, if no update
+        // is queued, check (and download) before actually closing.
+        // The window stays up showing download progress in the status.
+        if (MainWindow.AppWindow != null)
+        {
+            MainWindow.AppWindow.Closing += async (_, e) =>
+            {
+                if (_shutdownCheckDone || ShutdownUpdateCheck == null) return;
+                e.Cancel = true;
+                _shutdownCheckDone = true;
+                try { await ShutdownUpdateCheck(); }
+                catch { /* a failed check never blocks closing */ }
+                MainWindow.Close();
+            };
+        }
 
         // FORK: dark title bar. The title bar is drawn by DWM, not WinUI,
         // and Windows defaults it to light; it never follows the app theme

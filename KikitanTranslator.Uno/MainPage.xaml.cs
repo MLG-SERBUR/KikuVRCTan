@@ -643,7 +643,8 @@ public sealed partial class MainPage : Page
         ApplicationGroupHeader.Text = T("Application");
         AutoUpdateLabel.Text = T("Auto-update:");
         AutoUpdateCombo.ItemsSource = new List<LangOption>
-            { new("0", T("Off")), new("1", T("Notify")), new("2", T("Auto Download")) };
+            { new("3", T("Startup + Shutdown")), new("2", T("Startup")),
+              new("1", T("Notify only")), new("0", T("Disabled")) };
         SelectByCode(AutoUpdateCombo, _cfg.AutoUpdateMode.ToString());
         ResetSettingsButton.Content = T("Reset to default settings");
         SendButton.Content = T("Send");
@@ -1367,9 +1368,16 @@ public sealed partial class MainPage : Page
             UpdateButton.Visibility = Visibility.Visible;
         });
         // FORK: startup behavior per Auto-update setting; the manual
-        // button always checks and downloads.
+        // button always checks and downloads. Startup + Shutdown also
+        // checks on close when no update is already queued.
         if (_cfg.AutoUpdateMode != 0)
-            _ = Task.Run(() => _updater.CheckAsync(download: _cfg.AutoUpdateMode == 2));
+            _ = Task.Run(() => _updater.CheckAsync(download: _cfg.AutoUpdateMode >= 2));
+        App.ShutdownUpdateCheck = async () =>
+        {
+            if (_cfg.AutoUpdateMode != 3 || _updateDownloaded) return false;
+            await _updater.CheckAsync();
+            return true;
+        };
     }
 
     // FORK: Start/Stop block (recognizer connect, capture activation,
