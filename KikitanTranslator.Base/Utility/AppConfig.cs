@@ -193,6 +193,24 @@ public class ConfigObject : INotifyPropertyChanged
         }
     }
 
+    // FORK: skip the startup update check (manual Check for updates
+    // still works). Default off = auto update check on.
+    [JsonProperty("disable_auto_update")] private bool _disableAutoUpdate = false;
+
+    [JsonIgnore]
+    public bool DisableAutoUpdate
+    {
+        get => _disableAutoUpdate;
+        set
+        {
+            if (_disableAutoUpdate != value)
+            {
+                _disableAutoUpdate = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
     [JsonProperty("chatbox_wait_per_char_ms")] private int _chatboxWaitPerCharMs = 30;
 
     [JsonIgnore]

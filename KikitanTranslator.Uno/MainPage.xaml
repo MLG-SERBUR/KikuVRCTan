@@ -787,6 +787,7 @@
                 <Button x:Name="ClearFeedButton" Content="Clear feed" ContentTemplate="{StaticResource ButtonTextTemplate}"
                         HorizontalAlignment="Left" MinHeight="36" Padding="8,4" Margin="0,0,0,8"
                         Click="ClearFeedButton_Click" />
+                <CheckBox x:Name="DisableAutoUpdateBox" Content="Disable auto update" Margin="0,0,0,8" />
                 <Button x:Name="CheckUpdatesButton" Content="Check for updates" ContentTemplate="{StaticResource ButtonTextTemplate}"
                         HorizontalAlignment="Left" MinHeight="36" Padding="8,4" Margin="0,0,0,8"
                         Click="CheckUpdatesButton_Click" />
