@@ -252,7 +252,7 @@ public sealed class AppEngine : IDisposable
                 || name.StartsWith("Log") || name.StartsWith("Copy")
                 || name.StartsWith("Ui") || name is "Language" or "LightMode"
                 or "QuickstartViewed" or "LastVersion" or "BergamotAutoDownload"
-                or "DisableAutoUpdate")
+                or "AutoUpdate")
                 continue;
             parts.Add(name + "=" + Convert.ToString(
                 prop.GetValue(cfg), System.Globalization.CultureInfo.InvariantCulture));
