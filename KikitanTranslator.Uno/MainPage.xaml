@@ -63,7 +63,7 @@
                 <PivotItem x:Name="MainPivotItem" Header="Main">
                     <ScrollViewer x:Name="MainScroll" HorizontalAlignment="Stretch"
                                   HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled">
-                <StackPanel Spacing="12">
+                <StackPanel x:Name="MainContent" Spacing="12" HorizontalAlignment="Left">
                     <StackPanel HorizontalAlignment="Stretch" Spacing="6">
                         <Grid HorizontalAlignment="Stretch" ColumnSpacing="6">
                             <Grid.ColumnDefinitions>
@@ -153,7 +153,7 @@
                 <PivotItem x:Name="OverlayPivotItem" Header="Overlay">
                     <ScrollViewer x:Name="OverlayScroll" HorizontalAlignment="Stretch"
                                   HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled">
-                <StackPanel Spacing="12">
+                <StackPanel x:Name="OverlayContent" Spacing="12" HorizontalAlignment="Left">
                     <Expander HorizontalAlignment="Stretch" Margin="0,0,0,8">
                         <Expander.Header>
                             <TextBlock x:Name="DesktopSectionHeader" FontWeight="SemiBold" Text="Desktop" />
@@ -557,7 +557,7 @@
                 <PivotItem x:Name="SettingsPivotItem" Header="Settings">
                     <ScrollViewer x:Name="SettingsScroll" HorizontalAlignment="Stretch"
                                   HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled">
-                <StackPanel>
+                <StackPanel x:Name="SettingsContent" HorizontalAlignment="Left">
                 <Expander HorizontalAlignment="Stretch" Margin="0,0,0,8">
                     <Expander.Header>
                         <TextBlock x:Name="VoiceGroupHeader" FontWeight="SemiBold" Text="Voice" />
@@ -796,7 +796,7 @@
                     </Expander.Header>
                     <StackPanel>
                         <TextBlock x:Name="AutoUpdateLabel" Text="Auto-update:" Margin="0,0,0,2" />
-                        <ComboBox x:Name="AutoUpdateCombo" HorizontalAlignment="Stretch" Margin="0,0,0,6" />
+                        <ComboBox x:Name="AutoUpdateCombo" HorizontalAlignment="Stretch" Margin="0,0,0,6" DisplayMemberPath="Name" />
                         <Button x:Name="CheckUpdatesButton" Content="Check for updates" ContentTemplate="{StaticResource ButtonTextTemplate}"
                                 HorizontalAlignment="Left" MinHeight="36" Padding="8,4" Margin="0,0,0,6"
                                 Click="CheckUpdatesButton_Click" />
