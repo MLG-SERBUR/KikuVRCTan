@@ -824,6 +824,23 @@ public sealed partial class MainPage : Page
         // refuse any request whose target is a ComboBox or inside one,
         // and pin the offset. Label/textbox bring-into-view (API key
         // and addon links) still works.
+        // FORK: pane content spans the available width. A StackPanel
+        // inside a ScrollViewer otherwise sizes to its widest child's
+        // desired width (the longest dropdown text), centering with a
+        // left margin and resizing when a dropdown opens. Pin each
+        // root panel to the viewport width.
+        foreach (var (pane, content) in new[]
+                 { (MainScroll, MainContent), (OverlayScroll, OverlayContent),
+                   (SettingsScroll, SettingsContent) })
+        {
+            void PinWidth()
+            {
+                if (pane.ViewportWidth > 0) content.Width = pane.ViewportWidth;
+            }
+            pane.SizeChanged += (_, _) => PinWidth();
+            pane.ViewChanged += (_, _) => PinWidth();
+            PinWidth();
+        }
         foreach (var pane in new[] { MainScroll, OverlayScroll, SettingsScroll })
         {
             pane.BringIntoViewRequested += (_, e) =>
