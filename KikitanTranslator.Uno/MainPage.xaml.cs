@@ -639,7 +639,8 @@ public sealed partial class MainPage : Page
             : _engine.IsRunning ? T("Stop") : T("Start");
         ClearFeedButton.Content = T("Clear feed");
         CheckUpdatesButton.Content = T("Check for updates");
-        DisableAutoUpdateBox.Content = T("Disable auto update");
+        AutoUpdateBox.Content = T("Automatically check for updates on startup");
+        UpdatesGroupHeader.Text = T("Updates");
         ResetSettingsButton.Content = T("Reset to default settings");
         SendButton.Content = T("Send");
         ManualBox.PlaceholderText = T("Send a chat message...");
@@ -882,7 +883,7 @@ public sealed partial class MainPage : Page
         WireCheck(TranslationOnlyBox, v => _cfg.TranslationOnly = v);
         WireCheck(SendWithoutWaitingBox, v => _cfg.SendWithoutWaitingForFinish = v);
         WireCheck(DisableWhenMutedBox, v => _cfg.DisableWhenMuted = v);
-        WireCheck(DisableAutoUpdateBox, v => _cfg.DisableAutoUpdate = v);
+        WireCheck(AutoUpdateBox, v => _cfg.AutoUpdate = v);
         WireCheck(SendUserDataBox, v => _cfg.SendUserData = v);
         WireCheck(DesktopOverlayBox, v => _cfg.DesktopOverlayEnabled = v);
         WireCheck(DesktopOverlayHideWhenSteamVrBox, v => _cfg.DesktopOverlayHideWhenSteamVr = v);
@@ -1032,7 +1033,7 @@ public sealed partial class MainPage : Page
             TranslationOnlyBox.IsChecked = _cfg.TranslationOnly;
             SendWithoutWaitingBox.IsChecked = _cfg.SendWithoutWaitingForFinish;
             DisableWhenMutedBox.IsChecked = _cfg.DisableWhenMuted;
-            DisableAutoUpdateBox.IsChecked = _cfg.DisableAutoUpdate;
+            AutoUpdateBox.IsChecked = _cfg.AutoUpdate;
             SendUserDataBox.IsChecked = _cfg.SendUserData;
             DesktopOverlayBox.IsOn = _cfg.DesktopOverlayEnabled;
             DesktopOverlayHideWhenSteamVrBox.IsOn = _cfg.DesktopOverlayHideWhenSteamVr;
@@ -1348,7 +1349,7 @@ public sealed partial class MainPage : Page
         _updater.UpdateReady += () => DispatcherQueue.TryEnqueue(() =>
             UpdateButton.Visibility = Visibility.Visible);
         // FORK: startup check only; the manual button always checks.
-        if (!_cfg.DisableAutoUpdate)
+        if (_cfg.AutoUpdate)
             _ = Task.Run(() => _updater.CheckAsync());
     }
 

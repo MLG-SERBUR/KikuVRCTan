@@ -193,19 +193,19 @@ public class ConfigObject : INotifyPropertyChanged
         }
     }
 
-    // FORK: skip the startup update check (manual Check for updates
-    // still works). Default off = auto update check on.
-    [JsonProperty("disable_auto_update")] private bool _disableAutoUpdate = false;
+    // FORK: check for updates on startup (OBS-style label, default
+    // checked). Manual Check for updates works either way.
+    [JsonProperty("auto_update")] private bool _autoUpdate = true;
 
     [JsonIgnore]
-    public bool DisableAutoUpdate
+    public bool AutoUpdate
     {
-        get => _disableAutoUpdate;
+        get => _autoUpdate;
         set
         {
-            if (_disableAutoUpdate != value)
+            if (_autoUpdate != value)
             {
-                _disableAutoUpdate = value;
+                _autoUpdate = value;
                 OnPropertyChanged();
             }
         }

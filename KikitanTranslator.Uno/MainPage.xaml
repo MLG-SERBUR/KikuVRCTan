@@ -734,6 +734,9 @@
                             <NumberBox x:Name="UiScaleBox" Grid.Column="1" Minimum="80" Maximum="250" SmallChange="10"
                                        SpinButtonPlacementMode="Inline" />
                         </Grid>
+                        <Button x:Name="ClearFeedButton" Content="Clear feed" ContentTemplate="{StaticResource ButtonTextTemplate}"
+                                HorizontalAlignment="Left" MinHeight="36" Padding="8,4" Margin="0,6,0,0"
+                                Click="ClearFeedButton_Click" />
                     </StackPanel>
                 </Expander>
                 <!-- FORK: opt-in local-feature packs as a Settings
@@ -784,13 +787,17 @@
                 </Expander>
                     </StackPanel>
                 </Expander>
-                <Button x:Name="ClearFeedButton" Content="Clear feed" ContentTemplate="{StaticResource ButtonTextTemplate}"
-                        HorizontalAlignment="Left" MinHeight="36" Padding="8,4" Margin="0,0,0,8"
-                        Click="ClearFeedButton_Click" />
-                <CheckBox x:Name="DisableAutoUpdateBox" Content="Disable auto update" Margin="0,0,0,8" />
-                <Button x:Name="CheckUpdatesButton" Content="Check for updates" ContentTemplate="{StaticResource ButtonTextTemplate}"
-                        HorizontalAlignment="Left" MinHeight="36" Padding="8,4" Margin="0,0,0,8"
-                        Click="CheckUpdatesButton_Click" />
+                <Expander HorizontalAlignment="Stretch" Margin="0,0,0,8">
+                    <Expander.Header>
+                        <TextBlock x:Name="UpdatesGroupHeader" FontWeight="SemiBold" Text="Updates" />
+                    </Expander.Header>
+                    <StackPanel>
+                        <CheckBox x:Name="AutoUpdateBox" Content="Automatically check for updates on startup" Margin="0,0,0,6" />
+                        <Button x:Name="CheckUpdatesButton" Content="Check for updates" ContentTemplate="{StaticResource ButtonTextTemplate}"
+                                HorizontalAlignment="Left" MinHeight="36" Padding="8,4"
+                                Click="CheckUpdatesButton_Click" />
+                    </StackPanel>
+                </Expander>
                 <Button x:Name="ResetSettingsButton" Content="Reset to default settings" ContentTemplate="{StaticResource ButtonTextTemplate}"
                         HorizontalAlignment="Left" MinHeight="36" Padding="8,4" Margin="0,0,0,8"
                         Click="ResetSettingsButton_Click" />
