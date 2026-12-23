@@ -1,4 +1,4 @@
-// FORK: optional local-feature packs ("addons"), downloaded only when
+﻿// FORK: optional local-feature packs ("addons"), downloaded only when
 // the user clicks Download in Settings — the base install stays
 // online-only and minimal. A pack is a folder addons/<id> beside the
 // exe holding its files plus a pack.json marker written last; the
@@ -156,12 +156,20 @@ public static class AddonPacks
         "sensevoice",
         "SenseVoice (local recognizer)",
         [
-            new PackFile(
-                "sherpa-onnx-c-api.dll",
-                "https://api.nuget.org/v3-flatcontainer/org.k2fsa.sherpa.onnx.runtime.win-x64/2.0.4/org.k2fsa.sherpa.onnx.runtime.win-x64.2.0.4.nupkg",
-                "ed3560d8abd22766f97c873c00e51701fa92be2a2b9a20646e21a8cde681fb6a",
-                9_050_858,
-                ZipEntry: "runtimes/win-x64/native/sherpa-onnx-c-api.dll"),
+            // FORK: sherpa native is per-OS; the model/tokens are shared.
+            OperatingSystem.IsWindows()
+                ? new PackFile(
+                    "sherpa-onnx-c-api.dll",
+                    "https://api.nuget.org/v3-flatcontainer/org.k2fsa.sherpa.onnx.runtime.win-x64/2.0.4/org.k2fsa.sherpa.onnx.runtime.win-x64.2.0.4.nupkg",
+                    "ed3560d8abd22766f97c873c00e51701fa92be2a2b9a20646e21a8cde681fb6a",
+                    9_050_858,
+                    ZipEntry: "runtimes/win-x64/native/sherpa-onnx-c-api.dll")
+                : new PackFile(
+                    "libsherpa-onnx-c-api.so",
+                    "https://api.nuget.org/v3-flatcontainer/org.k2fsa.sherpa.onnx.runtime.linux-x64/2.0.4/org.k2fsa.sherpa.onnx.runtime.linux-x64.2.0.4.nupkg",
+                    "948c81be6ea25c9ebe90ba1efe597a499f694c857da109ce12cc59c22daa5648",
+                    11_713_039,
+                    ZipEntry: "runtimes/linux-x64/native/libsherpa-onnx-c-api.so"),
             new PackFile(
                 "model.int8.onnx",
                 "https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/main/model.int8.onnx",

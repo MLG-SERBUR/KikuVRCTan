@@ -9,7 +9,7 @@ namespace KikitanTranslator.Uno;
 public partial class App : Application
 {
     // FORK (feed-overlay): the pipeline, constructed in
-    // WindowsStartup.Initialize() from the App constructor, initialized on
+    // AppStartup.Initialize() from the App constructor, initialized on
     // a background thread after the window shows. MainPage reads it here.
     public static AppEngine? Engine { get; set; }
 
@@ -19,7 +19,7 @@ public partial class App : Application
     /// </summary>
     public App()
     {
-        WindowsStartup.Initialize();
+        AppStartup.Initialize();
         this.InitializeComponent();
     }
 

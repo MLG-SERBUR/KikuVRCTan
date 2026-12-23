@@ -1,4 +1,4 @@
-// FORK: local SenseVoice Small recognizer (sherpa-onnx, int8 ONNX on
+﻿// FORK: local SenseVoice Small recognizer (sherpa-onnx, int8 ONNX on
 // CPU). Five languages only (zh/yue/en/ja/ko); an unsupported language
 // still runs with auto-detect (the UI shows an inline note). The model
 // and native library are an opt-in addon pack (Addons/AddonPack.cs),
@@ -35,15 +35,18 @@ public class SenseVoiceRecognizer : IRecognizer
         NativeLibrary.SetDllImportResolver(typeof(OfflineRecognizer).Assembly, (name, _, _) =>
         {
             if (!name.Contains("sherpa-onnx-c-api")) return IntPtr.Zero;
-            var path = AddonPacks.SenseVoice.FilePath("sherpa-onnx-c-api.dll");
+            var path = AddonPacks.SenseVoice.FilePath(
+                OperatingSystem.IsWindows() ? "sherpa-onnx-c-api.dll" : "libsherpa-onnx-c-api.so");
             if (!File.Exists(path)) return IntPtr.Zero;
             // Preload onnxruntime from the base install so the pack
             // native's dependency binds to it wherever publish put it
-            // (app root or runtimes/win-x64/native).
+            // (app root or runtimes/<rid>/native).
+            var ortName = OperatingSystem.IsWindows() ? "onnxruntime.dll" : "libonnxruntime.so";
+            var rid = OperatingSystem.IsWindows() ? "win-x64" : "linux-x64";
             foreach (var candidate in new[]
             {
-                Path.Combine(AppContext.BaseDirectory, "onnxruntime.dll"),
-                Path.Combine(AppContext.BaseDirectory, "runtimes", "win-x64", "native", "onnxruntime.dll"),
+                Path.Combine(AppContext.BaseDirectory, ortName),
+                Path.Combine(AppContext.BaseDirectory, "runtimes", rid, "native", ortName),
             })
             {
                 if (!File.Exists(candidate)) continue;

@@ -3,7 +3,7 @@ using KikitanTranslator.Utility;
 
 namespace KikitanTranslator.Uno;
 
-internal static class WindowsStartup
+internal static class AppStartup
 {
     private static Mutex? _singleInstance;
 

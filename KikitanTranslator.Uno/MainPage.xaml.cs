@@ -1,4 +1,4 @@
-// FORK (feed-overlay): native Uno UI. Replaces the WinForms host.
+﻿// FORK (feed-overlay): native Uno UI. Replaces the WinForms host.
 // All settings bind to the shared AppConfig (same config.json as upstream).
 // Unlike WinForms, the UI scale and UI language apply live without a
 // layout rebuild: the scale is a root ScaleTransform, the language is
@@ -1123,7 +1123,7 @@ public sealed partial class MainPage : Page
             // That legacy alias is dropped from the list; the Default
             // entry represents it.
             _defaultMicName = _engine.GetDefaultMicrophoneName();
-            _defaultMicItem = $"{T("Default")} ({_defaultMicName})";
+            _defaultMicItem = _defaultMicName.Length > 0 ? $"{T("Default")} ({_defaultMicName})" : T("Default");
             var items = new List<string> { _defaultMicItem };
             items.AddRange(mics.Select(m => m.Name)
                 .Where(n => n != "Primary Sound Capture Driver" && n != _defaultMicName));
@@ -1166,7 +1166,7 @@ public sealed partial class MainPage : Page
             _discordOnlyItem = T("Discord Only");
             _customAppItem = T("Custom app...");
             var defaultOutputName = _engine.GetDefaultOutputDeviceName();
-            _defaultOutputItem = $"{T("Default Output")} ({defaultOutputName})";
+            _defaultOutputItem = defaultOutputName.Length > 0 ? $"{T("Default Output")} ({defaultOutputName})" : T("Default Output");
             var items = new List<string>
                 { _vrchatOnlyItem, _discordOnlyItem, _customAppItem, _defaultOutputItem };
             items.AddRange(_engine.GetPlaybackDevices()

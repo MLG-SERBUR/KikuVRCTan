@@ -32,6 +32,9 @@ public class Loopback : ICapture
     // chosen FriendlyName back to an MMDevice at Start time.
     public static string[] GetRenderDevices()
     {
+        // FORK: WASAPI enumeration is Windows-only; the Linux build has
+        // no incoming loopback, so the dropdown just gets no devices.
+        if (!OperatingSystem.IsWindows()) return [];
         using var enumerator = new MMDeviceEnumerator();
         return enumerator.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active)
             .Select(d => d.FriendlyName).ToArray();
@@ -43,6 +46,7 @@ public class Loopback : ICapture
     // instead, as "Default (<name>)".
     public static string GetDefaultCaptureDeviceName()
     {
+        if (!OperatingSystem.IsWindows()) return "";
         using var enumerator = new MMDeviceEnumerator();
         return enumerator.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Console).FriendlyName;
     }
@@ -51,6 +55,7 @@ public class Loopback : ICapture
     // incoming dropdown's "Default Output (<name>)" entry.
     public static string GetDefaultRenderDeviceName()
     {
+        if (!OperatingSystem.IsWindows()) return "";
         using var enumerator = new MMDeviceEnumerator();
         return enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Console).FriendlyName;
     }

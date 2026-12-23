@@ -45,6 +45,10 @@ public sealed class Updater
 
     public Task<UpdateCheckResult> CheckAsync()
     {
+        // FORK: the portable zip + batch-script apply is Windows-only.
+        // The Linux build updates by re-downloading the tarball.
+        if (!OperatingSystem.IsWindows())
+            return Task.FromResult(UpdateCheckResult.Failed);
         lock (_checkLock)
         {
             // FORK: a pending download does not skip the check — the

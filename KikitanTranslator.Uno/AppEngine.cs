@@ -1,4 +1,4 @@
-// FORK (feed-overlay): pipeline orchestration for the native Uno host.
+﻿// FORK (feed-overlay): pipeline orchestration for the native Uno host.
 // Mirrors KikitanTranslator.Photino.Manager (upstream) without the web UI:
 // same recognizers/translators/capture, plus the translation feed and the
 // overlay feed pipe. Base is untouched; the feed is attached as a plain
@@ -78,9 +78,20 @@ public sealed class AppEngine : IDisposable
 
     public DeviceInfo[] GetMicrophones()
     {
-        var engine = new MiniAudioEngine(backendPriority: [MiniAudioBackend.Wasapi, MiniAudioBackend.Oss]);
-        engine.UpdateAudioDevicesInfo();
-        return engine.CaptureDevices;
+        // FORK: no audio backend at all (headless Linux, no PipeWire/
+        // Pulse/ALSA) makes MiniAudioEngine throw; the dropdown gets
+        // an empty list instead of the app dying in MainPage's ctor.
+        try
+        {
+            var engine = new MiniAudioEngine(backendPriority: Microphone.BackendPriority);
+            engine.UpdateAudioDevicesInfo();
+            return engine.CaptureDevices;
+        }
+        catch (Exception e)
+        {
+            Log.Warning(e, "[FORK] No audio backend; microphone list empty");
+            return [];
+        }
     }
 
     // FORK: render (playback) devices for the incoming loopback source
@@ -192,7 +203,7 @@ public sealed class AppEngine : IDisposable
                     var configured = AppConfig.ConfigObject.Microphone;
                     if (configured.Length == 0) continue;
 
-                    var engine = new MiniAudioEngine(backendPriority: [MiniAudioBackend.Wasapi, MiniAudioBackend.Oss]);
+                    var engine = new MiniAudioEngine(backendPriority: Microphone.BackendPriority);
                     engine.UpdateAudioDevicesInfo();
                     if (engine.CaptureDevices.Any(d => d.Name == configured)) continue;
 

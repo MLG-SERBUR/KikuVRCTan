@@ -23,9 +23,17 @@ public class Microphone : ICapture
     
     public uint GetSampleRate() => 16000;
 
+    // FORK: MiniAudio backend priority per OS. Windows keeps WASAPI;
+    // Linux goes through PulseAudio (PipeWire's compat layer on
+    // Arch/KDE), then ALSA/JACK/OSS. [Wasapi, Oss] on Linux finds no
+    // backend and MiniAudioEngine throws NoBackend at startup.
+    public static MiniAudioBackend[] BackendPriority => OperatingSystem.IsWindows()
+        ? [MiniAudioBackend.Wasapi, MiniAudioBackend.Oss]
+        : [MiniAudioBackend.PulseAudio, MiniAudioBackend.Alsa, MiniAudioBackend.Jack, MiniAudioBackend.Oss];
+
     public Microphone(string sileroModelPath, IErrorHandler errorHandler)
     {
-        _engine = new MiniAudioEngine(backendPriority:[MiniAudioBackend.Wasapi, MiniAudioBackend.Oss]);
+        _engine = new MiniAudioEngine(backendPriority: BackendPriority);
         _vad = new(sileroModelPath);
         _errorHandler = errorHandler;
     }
