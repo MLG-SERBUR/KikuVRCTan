@@ -171,10 +171,14 @@ public sealed class AppEngine : IDisposable
 
         // FORK: the overlay lives in its own subfolder so its files
         // never collide with anything the host ships.
-        var overlayExe = Path.Combine(AppContext.BaseDirectory, "overlay", "KikuVRCTan.Overlay.exe");
+        // FORK (linux): same overlay exe name, no .exe extension.
+        var overlayName = OperatingSystem.IsWindows()
+            ? "KikuVRCTan.Overlay.exe"
+            : "KikuVRCTan.Overlay";
+        var overlayExe = Path.Combine(AppContext.BaseDirectory, "overlay", overlayName);
         if (!File.Exists(overlayExe))
         {
-            Log.Warning("[FORK] KikuVRCTan.Overlay.exe not found in overlay/ next to the app; overlay disabled");
+            Log.Warning($"[FORK] {overlayName} not found in overlay/ next to the app; overlay disabled");
             return;
         }
 
