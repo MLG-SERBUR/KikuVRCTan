@@ -546,6 +546,8 @@ public class Kikitan : IDisposable
                 continue;
             }
 
+            var textDelayTime = 0;
+
             lock (_queueLock)
             {
                 var item = _queue.First();
@@ -558,10 +560,13 @@ public class Kikitan : IDisposable
                     if (item.Manual) output.SendManual(item.Texts[0], item.Texts[1]);
                     else output.Send(item.Texts[0], item.Texts[1], true);
                 }
-                // FORK: no artificial per-char delay; send ASAP. Typing is
-                // driven by Kikitan (interim = true, mic final = false);
-                // Chatbox.Send itself does not touch it.
+                // Upstream per-char display hold, restored 2026-12-22:
+                // each final stays up translationChars * ms before the
+                // next queued final replaces it (issue #14).
+                textDelayTime = item.Texts[1].Length * AppConfig.ConfigObject.ChatboxWaitPerCharMs;
             }
+
+            await Task.Delay(textDelayTime);
         }
     }
 

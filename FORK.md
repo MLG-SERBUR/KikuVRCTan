@@ -467,9 +467,15 @@ to the addons section. Languages with no Bergamot pair
 "Send without waiting for finish") sends interim speech and the Send
 box text to the VRChat chatbox live as spoken/typed — throttled to
 2 updates/s for typing, latest text only, no notification SFX on
-interims, typed text truncated to 144 chars. OSC sends are auto-sent
-messages, exempt from VRChat's manual rate limiter (2026.2.1: 5
-manual messages per 5s). The final send replaces the preview.
+interims, typed text truncated to 144 chars. Whether OSC sends count
+against VRChat's manual rate limiter (2026.2.1: 5 manual messages per
+5s) is undocumented; the "auto sent" exemption appears to cover the
+client's own Send Text Automatically updates. The final send replaces
+the preview. Finals go through upstream's queue with its per-character
+display hold restored 2026-12-22 (`chatbox_wait_per_char_ms`, default
+30, no UI field): each final stays up translation-length × ms before
+the next queued final replaces it, pending a different approach to
+issue #14.
 
 ## Tests
 
