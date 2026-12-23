@@ -8,6 +8,9 @@
     mc:Ignorable="d">
 
     <Page.Resources>
+        <!-- FORK: divider column already spaces the pane from the feed,
+             so pivot content needs no right margin (default 12,0,12,0). -->
+        <Thickness x:Key="PivotItemMargin">12,0,0,0</Thickness>
         <DataTemplate x:Key="ButtonTextTemplate">
             <TextBlock Text="{Binding}" TextWrapping="Wrap" TextAlignment="Center"
                        HorizontalAlignment="Center" VerticalAlignment="Center" />
