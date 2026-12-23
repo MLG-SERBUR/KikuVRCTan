@@ -1,10 +1,14 @@
-// FORK (feed-overlay): simple self-updater for the portable distribution.
+﻿// FORK (feed-overlay): simple self-updater for the portable distribution.
 // Compares a version.txt on the feed-overlay-latest release against the local
 // one; on mismatch downloads KikuVRCTan-portable.zip, then applies it with a
 // batch script that copies the new files over after this process exits
 // (config.json is preserved). The user clicks "Restart to update" when ready.
+// FORK (linux): same flow against the linux-latest release tarball, applied
+// with a shell script. Separate release because the linux branch is
+// permanent and its build numbers diverge from feed-overlay's.
 
 using System.Diagnostics;
+using System.Formats.Tar;
 using System.IO.Compression;
 using Serilog;
 
@@ -12,9 +16,13 @@ namespace KikitanTranslator.Uno;
 
 public sealed class Updater
 {
-    private const string ReleaseBase = "https://github.com/MLG-SERBUR/KikuVRCTan/releases/download/feed-overlay-latest";
-    private const string ZipName = "KikuVRCTan-portable.zip";
-    private const string AppExe = "KikuVRCTan.exe";
+    private static string ReleaseBase => OperatingSystem.IsWindows()
+        ? "https://github.com/MLG-SERBUR/KikuVRCTan/releases/download/feed-overlay-latest"
+        : "https://github.com/MLG-SERBUR/KikuVRCTan/releases/download/linux-latest";
+    private static string ZipName => OperatingSystem.IsWindows()
+        ? "KikuVRCTan-portable.zip"
+        : "KikuVRCTan-linux-x64.tar.gz";
+    private static string AppExe => OperatingSystem.IsWindows() ? "KikuVRCTan.exe" : "KikuVRCTan";
 
     public event Action<string>? StatusChanged;
     public event Action? UpdateReady;
@@ -28,7 +36,7 @@ public sealed class Updater
     // instead of blindly re-downloading or blindly trusting the zip.
     private static string ZipPath => Path.Combine(Path.GetTempPath(), ZipName);
     private static string PendingVersionPath =>
-        Path.Combine(Path.GetTempPath(), "KikuVRCTan-portable.version.txt");
+        Path.Combine(Path.GetTempPath(), ZipName + ".version.txt");
 
     // FORK: result of a check — the startup check stays silent when up
     // to date, but a manual check (button) wants an answer.
@@ -45,10 +53,6 @@ public sealed class Updater
 
     public Task<UpdateCheckResult> CheckAsync()
     {
-        // FORK: the portable zip + batch-script apply is Windows-only.
-        // The Linux build updates by re-downloading the tarball.
-        if (!OperatingSystem.IsWindows())
-            return Task.FromResult(UpdateCheckResult.Failed);
         lock (_checkLock)
         {
             // FORK: a pending download does not skip the check — the
@@ -148,7 +152,7 @@ public sealed class Updater
             // FORK: if the zip actually contains the running build
             // (stale remote version.txt), there is no update — drop
             // it instead of offering a same-build restart loop.
-            if (ZipVersion(ZipPath) is { } zipVersion && !IsNewer(zipVersion, local))
+            if (ArchiveVersion(ZipPath) is { } zipVersion && !IsNewer(zipVersion, local))
             {
                 ClearPending();
                 return UpdateCheckResult.UpToDate;
@@ -184,8 +188,39 @@ public sealed class Updater
         var appDir = AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar);
         var stageDir = Path.Combine(Path.GetTempPath(), "KikuVRCTan-update");
         if (Directory.Exists(stageDir)) Directory.Delete(stageDir, true);
-        ZipFile.ExtractToDirectory(_downloadedZip, stageDir);
+        Directory.CreateDirectory(stageDir);
+        if (OperatingSystem.IsWindows())
+        {
+            ZipFile.ExtractToDirectory(_downloadedZip, stageDir);
+        }
+        else
+        {
+            using var fs = File.OpenRead(_downloadedZip);
+            using var gz = new GZipStream(fs, CompressionMode.Decompress);
+            TarFile.ExtractToDirectory(gz, stageDir, overwriteFiles: true);
+        }
         DeleteStaleFiles(appDir, stageDir);
+
+        if (!OperatingSystem.IsWindows())
+        {
+            // FORK (linux): shell-script apply. The tarball never
+            // contains config.json, and cp -a over the app folder
+            // leaves config/addons untouched.
+            var sh = Path.Combine(Path.GetTempPath(), "KikuVRCTan-apply-update.sh");
+            File.WriteAllText(sh,
+                "#!/bin/sh\n" +
+                "sleep 3\n" +
+                $"cp -a \"{stageDir}/.\" \"{appDir}/\"\n" +
+                $"chmod +x \"{Path.Combine(appDir, AppExe)}\"\n" +
+                $"nohup \"{Path.Combine(appDir, AppExe)}\" >/dev/null 2>&1 &\n" +
+                $"rm -f \"{ZipPath}\" \"{PendingVersionPath}\"\n" +
+                $"rm -rf \"{stageDir}\"\n" +
+                "rm -f \"$0\"\n");
+            Process.Start(new ProcessStartInfo("/bin/sh", $"\"{sh}\"")
+                { UseShellExecute = false, CreateNoWindow = true });
+            Environment.Exit(0);
+            return;
+        }
 
         var bat = Path.Combine(Path.GetTempPath(), "KikuVRCTan-apply-update.bat");
         File.WriteAllText(bat,
@@ -259,16 +294,30 @@ public sealed class Updater
         }
     }
 
-    // FORK: version.txt inside a downloaded zip, or null if absent.
-    private static string? ZipVersion(string zipPath)
+    // FORK: version.txt inside a downloaded archive, or null if absent.
+    private static string? ArchiveVersion(string archivePath)
     {
         try
         {
-            using var zip = ZipFile.OpenRead(zipPath);
-            var entry = zip.GetEntry("version.txt");
-            if (entry == null) return null;
-            using var reader = new StreamReader(entry.Open());
-            return reader.ReadToEnd().Trim();
+            if (OperatingSystem.IsWindows())
+            {
+                using var zip = ZipFile.OpenRead(archivePath);
+                var entry = zip.GetEntry("version.txt");
+                if (entry == null) return null;
+                using var reader = new StreamReader(entry.Open());
+                return reader.ReadToEnd().Trim();
+            }
+            using var fs = File.OpenRead(archivePath);
+            using var gz = new GZipStream(fs, CompressionMode.Decompress);
+            using var tar = new TarReader(gz);
+            while (tar.GetNextEntry() is { } entry)
+            {
+                if (entry.Name is not ("version.txt" or "./version.txt")) continue;
+                if (entry.DataStream == null) return null;
+                using var reader = new StreamReader(entry.DataStream);
+                return reader.ReadToEnd().Trim();
+            }
+            return null;
         }
         catch { return null; }
     }

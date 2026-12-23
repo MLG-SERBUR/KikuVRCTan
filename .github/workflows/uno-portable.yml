@@ -180,6 +180,9 @@ jobs:
           dotnet publish KikitanTranslator.Uno/KikitanTranslator.Uno.csproj -f net10.0-desktop -c Release -r linux-x64 --self-contained true -o KikitanTranslator.Uno/publish/linux
           build=$(git rev-list --count HEAD)
           printf '%s %s' "$build" "$GITHUB_SHA" > KikitanTranslator.Uno/publish/linux/version.txt
+          cp KikitanTranslator.Uno/publish/linux/version.txt version.txt
+          # Manifest for the updater's stale-file cleanup, same as Windows.
+          (cd KikitanTranslator.Uno/publish/linux && find . -type f | sed 's|^\./||' | sort > manifest.txt)
           chmod +x KikitanTranslator.Uno/publish/linux/KikuVRCTan
           tar -czf KikuVRCTan-linux-x64.tar.gz -C KikitanTranslator.Uno/publish/linux .
 
@@ -198,4 +201,4 @@ jobs:
           gh release view "$tag" 2>/dev/null || gh release create "$tag" --prerelease \
             --title "KikuVRCTan Linux (linux branch latest)" \
             --notes "Latest automated Linux build of the linux branch (Uno Skia Desktop head, X11; KDE Wayland via XWayland). Download KikuVRCTan-linux-x64.tar.gz, extract anywhere, run ./KikuVRCTan. No overlay, no incoming loopback, no self-updater — see issue #15."
-          gh release upload "$tag" KikuVRCTan-linux-x64.tar.gz --clobber
+          gh release upload "$tag" KikuVRCTan-linux-x64.tar.gz version.txt --clobber
