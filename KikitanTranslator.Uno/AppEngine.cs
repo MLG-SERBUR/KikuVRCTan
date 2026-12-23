@@ -57,7 +57,7 @@ public sealed class AppEngine : IDisposable
     private RecognizerStatus _lastDesktopStatus = RecognizerStatus.NotStarted;
     private ITranslator? _translator;
     private Microphone? _mic;
-    private Loopback? _loopback;
+    private ICapture? _loopback;
     private FeedPipeWriter? _feedWriter;
     private OscWatcher? _oscWatcher;
     private Process? _overlayProcess;
@@ -132,7 +132,7 @@ public sealed class AppEngine : IDisposable
         var errorHandler = new WinErrorHandler(msg => StatusChanged?.Invoke(msg));
 
         _mic = new Microphone(silero, errorHandler);
-        _loopback = new Loopback(silero);
+        _loopback = OperatingSystem.IsWindows() ? new Loopback(silero) : new PipeWireLoopback(silero);
 
         _oscWatcher = new OscWatcher();
         _oscWatcher.MuteStatusChanged += muted =>
