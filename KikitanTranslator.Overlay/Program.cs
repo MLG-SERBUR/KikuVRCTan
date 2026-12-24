@@ -65,13 +65,13 @@ static class Program
             const int w = 1280, h = 720;
             var screen = Screen.PrimaryScreen.Bounds;
             Rectangle bounds = new((screen.Width - w) / 2, (screen.Height - h) / 2, w, h);
-            Application.EnableVisualStyles();
-            Application.SetCompatibleTextRenderingDefault(false);
+            System.Windows.Forms.Application.EnableVisualStyles();
+            System.Windows.Forms.Application.SetCompatibleTextRenderingDefault(false);
 
             var form = new Form1(bounds);
             server.StartForm(form);
             
-            Application.Run(form);
+            System.Windows.Forms.Application.Run(form);
         }
     }
 }

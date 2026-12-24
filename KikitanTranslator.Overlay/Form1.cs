@@ -268,9 +268,9 @@ public partial class Form1 : Form
     {
         base.OnMouseMove(e);
         if (!_dragging) return;
-        // FORK: Cursor.Position is screen coords; the offset is where
+        // FORK: System.Windows.Forms.Cursor.Position is screen coords; the offset is where
         // the grab started inside the window.
-        Location = new Point(Cursor.Position.X - _dragOffset.X, Cursor.Position.Y - _dragOffset.Y);
+        Location = new Point(System.Windows.Forms.Cursor.Position.X - _dragOffset.X, System.Windows.Forms.Cursor.Position.Y - _dragOffset.Y);
     }
 
     protected override void OnMouseUp(System.Windows.Forms.MouseEventArgs e)
