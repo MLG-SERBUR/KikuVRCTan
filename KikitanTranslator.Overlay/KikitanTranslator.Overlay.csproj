@@ -2,11 +2,8 @@
 
     <PropertyGroup>
         <OutputType>Exe</OutputType>
-        <!-- FORK (feed-overlay): exe renamed to match the host (KikuVRCTan.exe).
-             Project/dir name stays KikitanTranslator.Overlay, like the Uno
-             host project stays KikitanTranslator.Uno. -->
         <AssemblyName>KikuVRCTan.Overlay</AssemblyName>
-        <TargetFramework>net9.0-windows</TargetFramework>
+        <TargetFramework>net10.0-windows</TargetFramework>
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <UseWindowsForms>true</UseWindowsForms>
@@ -16,10 +13,9 @@
     <ItemGroup>
         <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
         <PackageReference Include="OVRSharp" Version="1.2.0" />
-        <!-- FORK: DirectWrite/Direct2D/WIC text rendering via Vortice
-             (the Direct2D1 package bundles all three), replacing
-             SkiaSharp + HarfBuzz. Managed wrappers only; the natives
-             are Windows system DLLs. -->
+        <!-- DirectWrite/Direct2D/WIC text rendering via Vortice
+             (the Direct2D1 package bundles all three). Managed
+             wrappers only; the natives are Windows system DLLs. -->
         <PackageReference Include="Vortice.Direct2D1" Version="3.8.3" />
         <PackageReference Include="Vortice.Direct3D11" Version="3.8.3" />
     </ItemGroup>

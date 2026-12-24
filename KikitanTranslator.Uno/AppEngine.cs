@@ -158,8 +158,10 @@ public sealed class AppEngine : IDisposable
     {
         if (_overlayProcess is { HasExited: false }) return;
 
-        // FORK: the overlay lives in its own subfolder so its files
-        // never collide with anything the host ships.
+        // The overlay lives in its own subfolder so its files never
+        // collide with anything the main app ships. It is published
+        // framework-dependent and borrows the main app's .NET 10
+        // runtime via DOTNET_ROOT.
         var overlayExe = Path.Combine(AppContext.BaseDirectory, "overlay", "KikuVRCTan.Overlay.exe");
         if (!File.Exists(overlayExe))
         {
@@ -169,7 +171,9 @@ public sealed class AppEngine : IDisposable
 
         try
         {
-            _overlayProcess = Process.Start(new ProcessStartInfo(overlayExe) { CreateNoWindow = true, UseShellExecute = false });
+            var startInfo = new ProcessStartInfo(overlayExe) { CreateNoWindow = true, UseShellExecute = false };
+            startInfo.Environment["DOTNET_ROOT"] = AppContext.BaseDirectory;
+            _overlayProcess = Process.Start(startInfo);
             Log.Information("[FORK] Overlay process launched");
         }
         catch (Exception e)
