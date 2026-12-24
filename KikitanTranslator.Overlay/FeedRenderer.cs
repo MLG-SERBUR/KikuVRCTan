@@ -1,5 +1,3 @@
-using System.Drawing;
-using System.Windows.Forms;
 // FORK (feed-overlay): feed frame renderer, extracted from OverlayServer
 // into a static class so the rendering logic can be tested in isolation
 // (tests/FeedTests). DirectWrite text layout + Direct2D drawing into a

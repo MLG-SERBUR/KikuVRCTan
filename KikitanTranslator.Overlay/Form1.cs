@@ -8,7 +8,7 @@ namespace KikitanTranslator.Overlay;
 
 public partial class Form1 : Form
 {
-    private Image img;
+    private System.Drawing.Image img;
     private Bitmap _backBuffer;
     // FORK (feed-overlay): feed frames persist until replaced (no clear timer).
     private bool _feedMode;
@@ -241,7 +241,7 @@ public partial class Form1 : Form
     // itself, and the drawn minimize/close buttons are hit-tested here.
     // (Fully transparent pixels don't take mouse input on a layered
     // window, so the grab area is the translucent frame and the text.)
-    protected override void OnMouseDown(MouseEventArgs e)
+    protected override void OnMouseDown(System.Windows.Forms.MouseEventArgs e)
     {
         base.OnMouseDown(e);
         if (e.Button != MouseButtons.Left) return;
@@ -264,7 +264,7 @@ public partial class Form1 : Form
         _dragOffset = e.Location;
     }
 
-    protected override void OnMouseMove(MouseEventArgs e)
+    protected override void OnMouseMove(System.Windows.Forms.MouseEventArgs e)
     {
         base.OnMouseMove(e);
         if (!_dragging) return;
@@ -273,7 +273,7 @@ public partial class Form1 : Form
         Location = new Point(Cursor.Position.X - _dragOffset.X, Cursor.Position.Y - _dragOffset.Y);
     }
 
-    protected override void OnMouseUp(MouseEventArgs e)
+    protected override void OnMouseUp(System.Windows.Forms.MouseEventArgs e)
     {
         base.OnMouseUp(e);
         if (_dragging) SavePosition();
@@ -344,7 +344,7 @@ public partial class Form1 : Form
 
     // FORK (feed-overlay): persistent feed frame (desktop overlay).
     // displayDurationSec > 0 hides the frame that long after it is shown.
-    public void SetFeedImage(Image newImg, int displayDurationSec = 0)
+    public void SetFeedImage(System.Drawing.Image newImg, int displayDurationSec = 0)
     {
         _feedMode = true;
         var old = Interlocked.Exchange(ref img, newImg);
