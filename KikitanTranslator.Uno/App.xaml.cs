@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Windowing;
@@ -95,14 +94,10 @@ public partial class App : Application
         // FORK: restore window position/size from window-state.json
         // beside the exe; first run defaults to 980x720.
         RestoreWindowState();
+        // Save on close only; Restart to update saves explicitly
+        // before Environment.Exit.
         if (MainWindow.AppWindow != null)
-        {
-            MainWindow.AppWindow.Changed += (_, e) =>
-            {
-                if (e.DidPositionChange || e.DidSizeChange)
-                    SaveWindowStateDebounced();
-            };
-        }
+            MainWindow.AppWindow.Closing += (_, _) => SaveWindowState();
         // Ensure the current window is active
         MainWindow.Activate();
 
@@ -116,7 +111,6 @@ public partial class App : Application
     // config.json (no AppData).
     private static string WindowStatePath =>
         Path.Combine(AppContext.BaseDirectory, "window-state.json");
-    private Timer? _windowStateTimer;
 
     private void RestoreWindowState()
     {
@@ -137,21 +131,17 @@ public partial class App : Application
         MainWindow?.AppWindow?.Resize(new Windows.Graphics.SizeInt32(980, 720));
     }
 
-    private void SaveWindowStateDebounced()
+    internal void SaveWindowState()
     {
-        _windowStateTimer?.Dispose();
-        _windowStateTimer = new Timer(_ =>
+        try
         {
-            try
-            {
-                var appWindow = MainWindow?.AppWindow;
-                if (appWindow == null) return;
-                File.WriteAllText(WindowStatePath,
-                    $"{appWindow.Position.X},{appWindow.Position.Y}," +
-                    $"{appWindow.Size.Width},{appWindow.Size.Height}");
-            }
-            catch { /* state save must never break the app */ }
-        }, null, 500, Timeout.Infinite);
+            var appWindow = MainWindow?.AppWindow;
+            if (appWindow == null) return;
+            File.WriteAllText(WindowStatePath,
+                $"{appWindow.Position.X},{appWindow.Position.Y}," +
+                $"{appWindow.Size.Width},{appWindow.Size.Height}");
+        }
+        catch { /* state save must never break closing */ }
     }
 
     /// <summary>
