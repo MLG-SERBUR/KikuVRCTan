@@ -16,26 +16,28 @@ public class Kikitan : IDisposable
     private IErrorHandler _errorHandler;
     private List<IOutput> _outputs = [];
 
-    private List<(string[] Texts, bool Manual)> _queue = [];
-    private readonly object _queueLock = new object();
-    // FORK: when the delayed (chatbox) output is free again: a queued
-    // final or an unexpired per-char display hold means interims must
-    // not send to it, or they clobber the final being read (issue #14).
-    private DateTime _delayedHoldUntilUtc = DateTime.MinValue;
+    private sealed class DelayedOutputItem(string text, bool manual)
+    {
+        public string Text { get; } = text;
+        public bool Manual { get; } = manual;
+        public Dictionary<IOutput, object?> Reservations { get; } = new();
+    }
+
+    private readonly Queue<DelayedOutputItem> _queue = new();
+    private readonly object _queueLock = new();
+    private readonly SemaphoreSlim _queueSignal = new(0);
+    // AppEngine shares one translator across the mic and desktop pipelines.
+    private static readonly SemaphoreSlim FinalTranslationLock = new(1, 1);
 
     private bool DelayedOutputBusy()
     {
         lock (_queueLock)
-            return _queue.Count > 0 || DateTime.UtcNow < _delayedHoldUntilUtc;
+            return _queue.Count > 0;
     }
 
-    // FORK: interim send: non-delayed outputs (feed/overlay) always
-    // update; delayed outputs (chatbox) only on a translation update
-    // and only while no final is queued or holding. Transcription
-    // updates alone never print to the chatbox — with a target
-    // language selected, the chatbox shows translation updates, not
-    // raw transcription churn. Transcription-only mode has no
-    // translation, so its transcription updates do print.
+    // FORK: feed and overlay always receive interims. Chatbox accepts only
+    // translation updates, except in transcription-only mode. Its presenter
+    // keeps the newest preview while ordered finals wait for Google.
     private void SendInterimToOutputs(string text, string translated,
         bool translationUpdate = false)
     {
@@ -44,8 +46,8 @@ public class Kikitan : IDisposable
             || AppConfig.ConfigObject.SpeechToTextOnly;
         foreach (var output in _outputs)
         {
-            if (output.IsDelayed() && (delayedBusy || !delayedAllowed))
-                continue;
+            if (output.IsDelayed() && !delayedAllowed) continue;
+            if (output.IsDelayed() && delayedBusy && !output.BuffersInterimsWhileFinalPending) continue;
             output.Send(text, translated, false);
         }
     }
@@ -143,13 +145,14 @@ public class Kikitan : IDisposable
         _typingIdleTimer?.Dispose();
         _typingIdleTimer = new Timer(_ => CheckSpeechTypingIdle(), null, 500, 500);
 
-        Task.Run(QueueWorker);
+        _ = Task.Run(QueueWorker);
     }
 
     public void Stop()
     {
         _recognizer.Stop();
         _running = false;
+        _queueSignal.Release();
         CompleteInterimTranslation();
         StopSpeechTyping();
         Log.Information("[KKTN] Kikitan has stopped");
@@ -242,8 +245,7 @@ public class Kikitan : IDisposable
     private void ProcessFinal(string text, bool manual = false)
     {
         // FORK: the user stopped speaking the moment the final arrives, so
-        // clear the typing indicator now — before the blocking translation
-        // below. A slow translator must not hold the indicator.
+        // clear the typing indicator before the ordered worker translates it.
         ClearSpeechTyping(manual);
         var interimTranslation = !manual && text.Length > 0
             ? CompleteInterimTranslation(text)
@@ -273,37 +275,15 @@ public class Kikitan : IDisposable
 
         if (text.Length == 0) return;
 
-        try
+        var item = new DelayedOutputItem(text, manual);
+        lock (_queueLock)
         {
-            var translationTimer = System.Diagnostics.Stopwatch.StartNew();
-            Log.Debug($"[KKTN] Translation started: desktop={_isLoopback}, translator={_translator.GetType().Name}, chars={text.Length}, transcriptionOnly={AppConfig.ConfigObject.SpeechToTextOnly}");
-            var translated = AppConfig.ConfigObject.SpeechToTextOnly ? "" : _isLoopback ? _translator.Translate(text, AppConfig.ConfigObject.TargetLanguage, AppConfig.ConfigObject.SourceLanguage) : _translator.Translate(text, AppConfig.ConfigObject.SourceLanguage, AppConfig.ConfigObject.TargetLanguage);
-        
-            Log.Debug($"[KKTN] Translation completed: desktop={_isLoopback}, elapsedMs={translationTimer.ElapsedMilliseconds}, resultChars={translated?.Length}, hasResult={translated != null}");
-            if (translated == null) Log.Warning($"[KKTN] No translation result; final output skipped: desktop={_isLoopback}");
-            if (translated != null)
-            {
-                lock (_queueLock)
-                {
-                    _queue.Add(([text, translated], manual));
-                    Log.Debug($"[KKTN] Translation queued: desktop={_isLoopback}, depth={_queue.Count}");
-                }
-            
-                foreach (var output in _outputs.Where(v => !v.IsDelayed()))
-                {
-                    if (manual) output.SendManual(text, translated);
-                    else output.Send(text, translated, true);
-                }
-            }
-            else if (manual) NotifyManualSendFailed();
+            foreach (var output in _outputs.Where(v => v.IsDelayed()))
+                item.Reservations.Add(output, output.ReserveFinal(text, manual));
+            _queue.Enqueue(item);
+            Log.Debug($"[KKTN] Final queued for ordered translation: desktop={_isLoopback}, depth={_queue.Count}, chars={text.Length}");
         }
-        catch (Exception e)
-        {
-            Log.Error(e, $"[KKTN] Translation/output processing failed: desktop={_isLoopback}");
-            if (manual) NotifyManualSendFailed();
-            
-            _errorHandler.OnError($"Error while translating: {e.Message}");
-        }
+        _queueSignal.Release();
     }
 
     private void NotifyManualSendFailed()
@@ -562,39 +542,118 @@ public class Kikitan : IDisposable
 
     private void OnRecognizerStatus(RecognizerStatus status) => OnRecognizerStatusChanged?.Invoke(status);
 
-    private async void QueueWorker()
+    private async Task QueueWorker()
     {
-        while (_running)
+        try
         {
-            if (_queue.Count == 0)
+            while (_running)
             {
-                await Task.Delay(50);
-                
-                continue;
+                await _queueSignal.WaitAsync().ConfigureAwait(false);
+                if (!_running) break;
+
+                DelayedOutputItem? item;
+                lock (_queueLock)
+                    item = _queue.Count > 0 ? _queue.Peek() : null;
+                if (item == null) continue;
+
+                string? translated = null;
+                Exception? translationError = null;
+                var translationTimer = System.Diagnostics.Stopwatch.StartNew();
+                try
+                {
+                    if (AppConfig.ConfigObject.SpeechToTextOnly)
+                    {
+                        Log.Debug($"[KKTN] Translation skipped (transcription only): desktop={_isLoopback}, chars={item.Text.Length}");
+                        translated = "";
+                    }
+                    else
+                    {
+                        await FinalTranslationLock.WaitAsync().ConfigureAwait(false);
+                        try
+                        {
+                            Log.Debug($"[KKTN] Translation started: desktop={_isLoopback}, translator={_translator.GetType().Name}, chars={item.Text.Length}");
+                            translated = _isLoopback
+                                ? _translator.Translate(item.Text, AppConfig.ConfigObject.TargetLanguage, AppConfig.ConfigObject.SourceLanguage)
+                                : _translator.Translate(item.Text, AppConfig.ConfigObject.SourceLanguage, AppConfig.ConfigObject.TargetLanguage);
+                        }
+                        finally
+                        {
+                            FinalTranslationLock.Release();
+                        }
+                    }
+                }
+                catch (Exception e)
+                {
+                    translationError = e;
+                }
+
+                Log.Debug($"[KKTN] Translation completed: desktop={_isLoopback}, elapsedMs={translationTimer.ElapsedMilliseconds}, resultChars={translated?.Length}, hasResult={translated != null}");
+                if (translationError != null || translated == null)
+                {
+                    if (translationError != null)
+                    {
+                        Log.Error(translationError, $"[KKTN] Translation failed: desktop={_isLoopback}");
+                        try { _errorHandler.OnError($"Error while translating: {translationError.Message}"); }
+                        catch (Exception e) { Log.Warning(e, "[KKTN] Error handler failed"); }
+                    }
+                    else
+                    {
+                        Log.Warning($"[KKTN] No translation result; final output skipped: desktop={_isLoopback}");
+                    }
+
+                    foreach (var output in _outputs.Where(v => v.IsDelayed()))
+                    {
+                        try { output.CompleteFinal(item.Reservations.GetValueOrDefault(output), item.Text, null, item.Manual); }
+                        catch (Exception e) { Log.Error(e, "[KKTN] Delayed output reservation failed to close"); }
+                    }
+                    if (item.Manual) NotifyManualSendFailed();
+                }
+                else
+                {
+                    foreach (var output in _outputs)
+                    {
+                        try
+                        {
+                            if (output.IsDelayed())
+                                output.CompleteFinal(item.Reservations.GetValueOrDefault(output), item.Text, translated, item.Manual);
+                            else if (item.Manual)
+                                output.SendManual(item.Text, translated);
+                            else
+                                output.Send(item.Text, translated, true);
+                        }
+                        catch (Exception e)
+                        {
+                            Log.Error(e, $"[KKTN] Final output failed: desktop={_isLoopback}, delayed={output.IsDelayed()}");
+                            if (item.Manual) output.ManualSendFailed();
+                        }
+                    }
+                }
+
+                lock (_queueLock)
+                {
+                    if (_queue.Count > 0 && ReferenceEquals(_queue.Peek(), item)) _queue.Dequeue();
+                    Log.Debug($"[KKTN] Ordered final processed: desktop={_isLoopback}, remaining={_queue.Count}");
+                }
             }
-
-            var textDelayTime = 0;
-
+        }
+        finally
+        {
+            List<DelayedOutputItem> abandoned;
             lock (_queueLock)
             {
-                var item = _queue.First();
-                _queue.RemoveAt(0);
-            
-                Log.Debug($"[KKTN] Processing delayed output: desktop={_isLoopback}, remaining={_queue.Count}, sourceChars={item.Texts[0].Length}, translationChars={item.Texts[1].Length}");
-            
-                foreach (var output in _outputs.Where(v => v.IsDelayed()))
-                {
-                    if (item.Manual) output.SendManual(item.Texts[0], item.Texts[1]);
-                    else output.Send(item.Texts[0], item.Texts[1], true);
-                }
-                // Upstream per-char display hold, restored 2026-12-22:
-                // each final stays up translationChars * ms before the
-                // next queued final replaces it (issue #14).
-                textDelayTime = item.Texts[1].Length * AppConfig.ConfigObject.ChatboxWaitPerCharMs;
-                _delayedHoldUntilUtc = DateTime.UtcNow.AddMilliseconds(textDelayTime);
+                abandoned = _queue.ToList();
+                _queue.Clear();
             }
 
-            await Task.Delay(textDelayTime);
+            foreach (var item in abandoned)
+            {
+                foreach (var output in _outputs.Where(v => v.IsDelayed()))
+                {
+                    try { output.CompleteFinal(item.Reservations.GetValueOrDefault(output), item.Text, null, item.Manual); }
+                    catch (Exception e) { Log.Error(e, "[KKTN] Abandoned final reservation failed to close"); }
+                }
+                if (item.Manual) NotifyManualSendFailed();
+            }
         }
     }
 
@@ -607,6 +666,7 @@ public class Kikitan : IDisposable
     public void Dispose()
     {
         _running = false;
+        _queueSignal.Release();
         CompleteInterimTranslation();
         StopSpeechTyping();
         _recognizer.Dispose();

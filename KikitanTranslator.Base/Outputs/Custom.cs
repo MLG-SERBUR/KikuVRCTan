@@ -6,7 +6,9 @@ public class Custom(
     OnData onData,
     bool isDelayed,
     Action<string, string>? onManualData = null,
-    Action? onManualSendFailed = null) : IOutput
+    Action? onManualSendFailed = null,
+    Func<string, bool, object?>? onReserveFinal = null,
+    Action<object?, string, string?, bool>? onCompleteFinal = null) : IOutput
 {
     public void Send(string recognized, string translated, bool final) => onData(recognized, translated, final);
 
@@ -19,4 +21,21 @@ public class Custom(
     public void ManualSendFailed() => onManualSendFailed?.Invoke();
 
     public bool IsDelayed() => isDelayed;
+
+    public bool BuffersInterimsWhileFinalPending => onReserveFinal != null && onCompleteFinal != null;
+
+    public object? ReserveFinal(string recognized, bool manual) => onReserveFinal?.Invoke(recognized, manual);
+
+    public void CompleteFinal(object? reservation, string recognized, string? translated, bool manual)
+    {
+        if (onCompleteFinal != null)
+        {
+            onCompleteFinal(reservation, recognized, translated, manual);
+            return;
+        }
+
+        if (translated == null) return;
+        if (manual) SendManual(recognized, translated);
+        else Send(recognized, translated, true);
+    }
 }

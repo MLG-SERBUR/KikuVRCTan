@@ -184,14 +184,18 @@ public class Bing : IRecognizer
                 case "speech.hypothesis":
                     using (SpeechData? data = JsonConvert.DeserializeObject<SpeechData>(json))
                     {
-                        if (data?.Text != null) Task.Run(() => OnRecognitionReceived?.Invoke(data.Text, false));
+                        // Keep recognizer events in websocket order. Separate
+                        // Task.Run calls can overtake each other, so a final
+                        // may reach Kikitan after a later interim or final.
+                        // Kikitan now queues final translation off this callback.
+                        if (data?.Text != null) OnRecognitionReceived?.Invoke(data.Text, false);
                     }
                     
                     break;
                 case "speech.phrase":
                     using (SpeechData? data = JsonConvert.DeserializeObject<SpeechData>(json))
                     {
-                        if (data?.DisplayText != null) Task.Run(() => OnRecognitionReceived?.Invoke(data.DisplayText, true));
+                        if (data?.DisplayText != null) OnRecognitionReceived?.Invoke(data.DisplayText, true);
                     }
                     
                     break;
