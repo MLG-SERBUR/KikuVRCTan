@@ -1620,6 +1620,7 @@ public sealed partial class MainPage : Page
         // Restart to update via the UpdateReady event.
         if (_updateDownloaded)
         {
+            (Application.Current as App)?.SaveWindowState();
             _updater.ApplyAndRestart();
             return;
         }
