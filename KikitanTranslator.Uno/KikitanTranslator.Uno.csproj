@@ -13,7 +13,7 @@
     <RootNamespace>KikitanTranslator.Uno</RootNamespace>
     <Version>2.1.0</Version>
     <Nullable>enable</Nullable>
-    <UseWindowsForms>true</UseWindowsForms>
+    <UseWPF>false</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
     <UnoSingleProject>true</UnoSingleProject>
 
@@ -119,5 +119,8 @@
 
   <ItemGroup>
     <Compile Include="..\KikitanTranslator.Overlay\*.cs" Link="Overlay\%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App" />
   </ItemGroup>
 </Project>
