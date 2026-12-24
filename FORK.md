@@ -375,14 +375,11 @@ collide with anything the host ships.
 
 ## Upstream sync strategy
 
-- Every fork change is marked `// FORK (feed-overlay):` — grep for it.
-- Rule: **additive only** in shared projects (`Base`, `Overlay`). New files or
-  new blocks; no signature changes, no restructures. The only modified shared
-  file with logic is `OverlayServer.cs`/`OpenVROverlay.cs`/`Form1.cs`
-  (overlay), each change fenced by `// FORK` comments.
-- To pull upstream: `git fetch upstream && git merge upstream/main`
-  (resolve; the `// FORK` blocks are small and localized). The Photino web UI
-  is untouched, so its churn never conflicts with the Uno host.
+Upstream has been dormant since 2026-09-16 (no commits; PRs #50-#52
+unmerged, checked 2026-12-24), so fork annotations are no longer
+maintained: existing `// FORK` marks stay, new changes do not add them,
+and the additive-only rule for shared projects is retired. Git history
+is the record. If upstream revives, reassess then.
 
 ## Distribution
 
