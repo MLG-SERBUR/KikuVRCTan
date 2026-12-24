@@ -87,7 +87,7 @@ jobs:
           # does not bundle the staged runtime copies.
           Remove-Item KikitanTranslator.Uno\publish\app\overlay -Recurse -Force -ErrorAction SilentlyContinue
           Remove-Item KikitanTranslator.Overlay\obj, KikitanTranslator.Overlay\bin -Recurse -Force -ErrorAction SilentlyContinue
-          dotnet publish KikitanTranslator.Overlay/KikitanTranslator.Overlay.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o KikitanTranslator.Uno/publish/app/overlay
+          dotnet publish KikitanTranslator.Overlay/KikitanTranslator.Overlay.csproj -c Release -r win-x64 --self-contained false -p:PublishSelfContained=false -p:PublishSingleFile=true -o KikitanTranslator.Uno/publish/app/overlay
           if ($LASTEXITCODE -ne 0) { throw "Overlay publish failed" }
           $build = git rev-list --count HEAD
           "$build $env:GITHUB_SHA" | Out-File -FilePath KikitanTranslator.Uno/publish/app/version.txt -NoNewline
