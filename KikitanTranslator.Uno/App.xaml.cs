@@ -1,4 +1,6 @@
 using System;
+using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Windowing;
@@ -90,8 +92,17 @@ public partial class App : Application
         // FORK: title bar shows the short build SHA, like the WinForms host.
         var version = Updater.LocalVersion();
         MainWindow.Title = version.Length >= 7 ? $"KikuVRCTan ({version[..7]})" : "KikuVRCTan";
-        // FORK: initial size, like the WinForms host (980x720).
-        MainWindow.AppWindow?.Resize(new Windows.Graphics.SizeInt32(980, 720));
+        // FORK: restore window position/size from window-state.json
+        // beside the exe; first run defaults to 980x720.
+        RestoreWindowState();
+        if (MainWindow.AppWindow != null)
+        {
+            MainWindow.AppWindow.Changed += (_, e) =>
+            {
+                if (e.DidPositionChange || e.DidSizeChange)
+                    SaveWindowStateDebounced();
+            };
+        }
         // Ensure the current window is active
         MainWindow.Activate();
 
@@ -99,6 +110,48 @@ public partial class App : Application
         // feed pipe) runs on a background thread; MainPage keeps Start
         // disabled until AppEngine.Initialized fires.
         _ = Task.Run(() => Engine?.Initialize());
+    }
+
+    // FORK: window position/size persistence, beside the exe like
+    // config.json (no AppData).
+    private static string WindowStatePath =>
+        Path.Combine(AppContext.BaseDirectory, "window-state.json");
+    private Timer? _windowStateTimer;
+
+    private void RestoreWindowState()
+    {
+        try
+        {
+            var parts = File.ReadAllText(WindowStatePath).Split(',');
+            if (parts.Length == 4
+                && int.TryParse(parts[0], out var x) && int.TryParse(parts[1], out var y)
+                && int.TryParse(parts[2], out var w) && int.TryParse(parts[3], out var h)
+                && w >= 400 && h >= 300)
+            {
+                MainWindow?.AppWindow?.MoveAndResize(
+                    new Windows.Graphics.RectInt32(x, y, w, h));
+                return;
+            }
+        }
+        catch { /* missing/corrupt state: default size below */ }
+        MainWindow?.AppWindow?.Resize(new Windows.Graphics.SizeInt32(980, 720));
+    }
+
+    private void SaveWindowStateDebounced()
+    {
+        _windowStateTimer?.Dispose();
+        _windowStateTimer = new Timer(_ =>
+        {
+            try
+            {
+                var appWindow = MainWindow?.AppWindow;
+                if (appWindow == null) return;
+                File.WriteAllText(WindowStatePath,
+                    $"{appWindow.Position.X},{appWindow.Position.Y}," +
+                    $"{appWindow.Size.Width},{appWindow.Size.Height}");
+            }
+            catch { /* state save must never break the app */ }
+        }, null, 500, Timeout.Infinite);
     }
 
     /// <summary>
