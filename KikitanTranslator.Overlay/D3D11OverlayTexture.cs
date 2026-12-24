@@ -1,3 +1,5 @@
+using System.Drawing;
+using System.Windows.Forms;
 // FORK: DirectX 11 GPU texture for the VR overlay. The file-based
 // SetOverlayFromFile path reloads the texture from disk on every frame,
 // which flashes on interim updates. This keeps one fixed-size texture

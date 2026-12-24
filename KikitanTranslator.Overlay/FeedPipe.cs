@@ -1,3 +1,5 @@
+using System.Drawing;
+using System.Windows.Forms;
 // FORK (feed-overlay): feed channel reader. Mirrors FeedPipeWriter.cs in
 // KikitanTranslator.Uno (keep the JSON shape in sync). JSON over MMF so
 // the schema can grow without breaking native struct layouts.

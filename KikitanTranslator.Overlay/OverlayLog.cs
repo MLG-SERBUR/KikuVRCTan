@@ -1,3 +1,5 @@
+using System.Drawing;
+using System.Windows.Forms;
 // FORK: overlay process log. The host launches this process with no
 // console, so Console.WriteLine goes nowhere — a wedged overlay
 // (frozen lines, flipping panels) left no evidence. Append to

@@ -1,3 +1,5 @@
+using System.Drawing;
+using System.Windows.Forms;
 ﻿namespace KikitanTranslator.Overlay;
 
 partial class Form1
