@@ -209,6 +209,7 @@ public sealed partial class MainPage : Page
     private double _settingsWidth = 320;
     private double _lastExpandedSettingsWidth = 320;
     private bool _feedCollapsed = false;
+    private bool _menuCollapsed = false;
     // FORK: the divider button is both a drag handle and a tap target.
     private bool _collapsePressed = false;
     private bool _collapseDragging = false;
@@ -437,7 +438,7 @@ public sealed partial class MainPage : Page
         if (ViewportGrid.ActualWidth <= 0 || ViewportGrid.ActualHeight <= 0) return;
         RootGrid.Width = ViewportGrid.ActualWidth / _uiFactor;
         RootGrid.Height = ViewportGrid.ActualHeight / _uiFactor;
-        if (!_feedCollapsed)
+        if (!_feedCollapsed && !_menuCollapsed)
             SettingsColumn.Width = new GridLength(EffectiveSettingsWidth());
         UpdateSplitterAlignment();
     }
@@ -471,15 +472,22 @@ public sealed partial class MainPage : Page
 
     private void SplitterThumb_DragDelta(object sender, DragDeltaEventArgs e)
     {
-        // Dragging the strip re-opens a hidden feed. Keep its pane width at
+        // Dragging the strip re-opens a hidden pane. Keep its width at
         // the last expanded size for this gesture so the scaled root does not
         // reflow while the pointer is captured.
-        if (_feedCollapsed)
-        {
-            SetFeedCollapsed(false);
-            return;
-        }
-        _settingsWidth = Math.Clamp(EffectiveSettingsWidth() + e.HorizontalChange, GetMinSettingsWidth(), GetMaxSettingsWidth());
+        if (_feedCollapsed) { SetFeedCollapsed(false); return; }
+        if (_menuCollapsed) { SetMenuCollapsed(false); return; }
+        ApplyDividerDrag(EffectiveSettingsWidth() + e.HorizontalChange);
+    }
+
+    // FORK: dragging the divider all the way right hides the feed;
+    // all the way left hides the menu. Either hidden state is the
+    // button's re-show target.
+    private void ApplyDividerDrag(double targetWidth)
+    {
+        if (targetWidth >= GetMaxSettingsWidth() - 1) { SetFeedCollapsed(true); return; }
+        if (targetWidth <= 40) { SetMenuCollapsed(true); return; }
+        _settingsWidth = Math.Clamp(targetWidth, GetMinSettingsWidth(), GetMaxSettingsWidth());
         RememberExpandedWidth();
         SettingsColumn.Width = new GridLength(_settingsWidth);
         UpdateSettingsContentWidth();
@@ -497,7 +505,7 @@ public sealed partial class MainPage : Page
         ((UIElement)sender).CapturePointer(e.Pointer);
         _collapsePressed = true;
         _collapseDragging = false;
-        _collapseStartedCollapsed = _feedCollapsed;
+        _collapseStartedCollapsed = _feedCollapsed || _menuCollapsed;
         _collapseStartX = e.GetCurrentPoint(RootGrid).Position.X;
         _collapseStartWidth = EffectiveSettingsWidth();
     }
@@ -510,24 +518,26 @@ public sealed partial class MainPage : Page
         if (!_collapseDragging)
         {
             _collapseDragging = true;
-            if (_collapseStartedCollapsed) SetFeedCollapsed(false);
+            if (_feedCollapsed) SetFeedCollapsed(false);
+            if (_menuCollapsed) SetMenuCollapsed(false);
         }
         // A drag from the collapsed edge is a restore gesture. Resizing in
         // the same gesture shifts the scaled content and can clip its left
         // edge, so leave the saved pane width alone.
         if (_collapseStartedCollapsed) return;
-        _settingsWidth = Math.Clamp(_collapseStartWidth + dx, GetMinSettingsWidth(), GetMaxSettingsWidth());
-        RememberExpandedWidth();
-        SettingsColumn.Width = new GridLength(_settingsWidth);
-        UpdateSettingsContentWidth();
-        UpdateSplitterAlignment();
+        ApplyDividerDrag(_collapseStartWidth + dx);
     }
 
     private void CollapseButton_PointerReleased(object sender, PointerRoutedEventArgs e)
     {
         ((UIElement)sender).ReleasePointerCapture(e.Pointer);
         if (_collapsePressed && !_collapseDragging)
-            SetFeedCollapsed(!_collapseStartedCollapsed);
+        {
+            // Tap re-shows whichever pane is hidden; from normal it
+            // hides the feed (menu hides by dragging left).
+            if (_menuCollapsed) SetMenuCollapsed(false);
+            else SetFeedCollapsed(!_collapseStartedCollapsed);
+        }
         _collapsePressed = false;
         _collapseDragging = false;
     }
@@ -560,6 +570,23 @@ public sealed partial class MainPage : Page
         UpdateSplitterAlignment();
     }
 
+    private void SetMenuCollapsed(bool collapsed)
+    {
+        if (collapsed)
+            RememberExpandedWidth();
+        else
+            _settingsWidth = _lastExpandedSettingsWidth;
+
+        _menuCollapsed = collapsed;
+        SettingsPane.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
+        SettingsColumn.Width = collapsed
+            ? new GridLength(0)
+            : new GridLength(EffectiveSettingsWidth());
+        CollapseGlyph.Text = "›";
+        UpdateSettingsContentWidth();
+        UpdateSplitterAlignment();
+    }
+
     private double GetMaxSettingsWidth() => Math.Max(0, RootGrid.Width - SplitterColumn.Width.Value);
 
     // FORK: the column's actual width: user intent clamped to the
@@ -578,7 +605,9 @@ public sealed partial class MainPage : Page
     private void UpdateSplitterAlignment()
     {
         var atRightEdge = !_feedCollapsed && EffectiveSettingsWidth() >= GetMaxSettingsWidth() - 1;
-        var alignment = _feedCollapsed || atRightEdge ? HorizontalAlignment.Right : HorizontalAlignment.Center;
+        var alignment = _menuCollapsed ? HorizontalAlignment.Left
+            : _feedCollapsed || atRightEdge ? HorizontalAlignment.Right
+            : HorizontalAlignment.Center;
         CollapseButton.HorizontalAlignment = alignment;
         SplitterLine.HorizontalAlignment = alignment;
     }
@@ -649,7 +678,7 @@ public sealed partial class MainPage : Page
         SelectByCode(AutoUpdateCombo, _cfg.AutoUpdateMode.ToString());
         ResetSettingsButton.Content = T("Reset to default settings");
         SendButton.Content = T("Send");
-        ManualBox.PlaceholderText = T("Send a chat message...");
+        ManualBox.PlaceholderText = T("Send message...");
         CopyAllMenuItem.Text = T("Copy all");
         AdvancedCopyMenuItem.Text = T("Advanced copy...");
         SelectMessagesMenuItem.Text = T("Select messages");
