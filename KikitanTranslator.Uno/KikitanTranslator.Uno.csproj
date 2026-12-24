@@ -84,11 +84,11 @@
          inheriting ours fails with NETSDK1139. -->
     <MSBuild Projects="..\KikitanTranslator.Overlay\KikitanTranslator.Overlay.csproj"
              Properties="Configuration=$(Configuration);EnableWindowsTargeting=true"
-             RemoveProperties="RuntimeIdentifier;TargetFramework;TargetFrameworks"
+             RemoveProperties="RuntimeIdentifier;TargetFramework;TargetFrameworks;SelfContained;PublishSingleFile"
              Targets="Restore" />
     <MSBuild Projects="..\KikitanTranslator.Overlay\KikitanTranslator.Overlay.csproj"
              Properties="Configuration=$(Configuration);EnableWindowsTargeting=true"
-             RemoveProperties="RuntimeIdentifier;TargetFramework;TargetFrameworks"
+             RemoveProperties="RuntimeIdentifier;TargetFramework;TargetFrameworks;SelfContained;PublishSingleFile"
              Targets="Build" />
     <ItemGroup>
       <OverlayFiles Include="..\KikitanTranslator.Overlay\bin\$(Configuration)\net10.0-windows\**\*" />

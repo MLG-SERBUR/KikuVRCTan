@@ -13,7 +13,7 @@
            it, and the SenseVoice addon pack's sherpa-onnx native (which
            requires 1.28.x) binds against this copy. -->
       <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.28.0" />
-      <PackageReference Include="NAudio" Version="2.3.0" />
+      <PackageReference Include="NAudio.Core" Version="2.3.0" />
       <PackageReference Include="NAudio.Wasapi" Version="2.3.0" />
       <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
       <!-- FORK: managed assembly only; the native library is part of
