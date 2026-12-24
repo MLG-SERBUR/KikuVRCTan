@@ -22,7 +22,7 @@ static class Program
     }
     
     [STAThread]
-    static void Main()
+    public static void Run()
     {
         if (Process.GetProcessesByName("KikuVRCTan.Overlay").Length > 1)
         {

@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.IO;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -35,6 +36,11 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
+        if (Environment.GetCommandLineArgs().Contains("--overlay"))
+        {
+            KikitanTranslator.Overlay.Program.Run();
+            Environment.Exit(0);
+        }
         MainWindow = new Window();
         MainWindow.Closed += (_, _) => Engine?.Dispose();
         // FORK: Startup + Shutdown auto-update: on close, if no update

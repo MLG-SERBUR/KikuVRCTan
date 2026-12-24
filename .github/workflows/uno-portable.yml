@@ -20,8 +20,6 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          ref: master
 
       - name: Setup .NET 10
         uses: actions/setup-dotnet@v4
@@ -46,7 +44,6 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: master
           # FORK: full history so version.txt can carry the commit
           # count as a monotonic build number for the updater.
           fetch-depth: 0
@@ -112,6 +109,7 @@ jobs:
           if-no-files-found: error
 
       - name: Publish to GitHub Release
+        if: github.ref == 'refs/heads/master'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
