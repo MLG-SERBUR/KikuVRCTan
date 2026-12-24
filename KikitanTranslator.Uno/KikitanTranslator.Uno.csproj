@@ -79,7 +79,7 @@
        where AppEngine launches it from. Staging into the output root
        leaked the overlay's WinForms/WPF libraries into the publish
        zip (~20 MB the main app never loads). -->
-  <Target Name="BuildAndStageOverlay" AfterTargets="Build">
+  <Target Name="BuildAndStageOverlay" Condition="false">
     <!-- Restore first: the overlay is built via a raw MSBuild task (not a
          ProjectReference), so a plain `dotnet build` on a fresh checkout
          would otherwise fail with NETSDK1004. TargetFramework(s) are
