@@ -1,4 +1,4 @@
-# Fork notes — `feed-overlay` branch
+# Fork notes — `master` branch (formerly `feed-overlay`)
 
 Fork of [YusufOzmen01/kikitan-translator](https://github.com/YusufOzmen01/kikitan-translator)
 (`upstream` remote). This branch adds a VRCT-style in-memory translation feed

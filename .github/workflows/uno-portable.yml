@@ -5,7 +5,7 @@ name: Build KikuVRCTan portable (fork)
 
 on:
   push:
-    branches: [feed-overlay]
+    branches: [master]
   workflow_dispatch:
 
 permissions:
@@ -21,7 +21,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: feed-overlay
+          ref: master
 
       - name: Setup .NET 10
         uses: actions/setup-dotnet@v4
@@ -46,7 +46,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: feed-overlay
+          ref: master
           # FORK: full history so version.txt can carry the commit
           # count as a monotonic build number for the updater.
           fetch-depth: 0
