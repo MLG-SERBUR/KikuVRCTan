@@ -1,4 +1,5 @@
-﻿using BuildSoft.VRChat.Osc;
+﻿using System.Globalization;
+using BuildSoft.VRChat.Osc;
 using BuildSoft.VRChat.Osc.Chatbox;
 using KikitanTranslator.Utility;
 using Serilog;
@@ -8,6 +9,40 @@ namespace KikitanTranslator.Base.Outputs;
 public class Chatbox : IOutput
 {
     private readonly Action? _onManualSendCompleted;
+    private readonly object _rollingLock = new();
+    private readonly List<RollingSegment> _committed = [];
+    private readonly List<FinalReservation> _pendingFinals = [];
+    private readonly Queue<PendingPage> _pendingPages = new();
+    private readonly Timer _pageTimer;
+    private Preview? _preview;
+    private string _lastSentText = "";
+    private bool _lastSentWithNotification;
+    private DateTime _pageHoldUntilUtc = DateTime.MinValue;
+    private int _previewVersion;
+
+    private const int RollingWindowTextElements = 140;
+    private const int MaxChatboxLength = 144;
+    private const int MaxChatboxLines = 9;
+    private const int RetainedSegmentLimit = 32;
+    private static readonly TimeSpan PageInterval = TimeSpan.FromMilliseconds(1500);
+
+    private sealed class RollingSegment(string primary, string? original)
+    {
+        public string Primary { get; } = primary;
+        public string? Original { get; set; } = original;
+    }
+
+    private sealed record Preview(string Recognized, string Translated);
+    private sealed record PendingPage(string Primary, string? Original, bool Notification, bool HoldAfterSend);
+
+    private sealed class FinalReservation(string recognized, int previewVersion)
+    {
+        public string Recognized { get; } = recognized;
+        public int PreviewVersion { get; } = previewVersion;
+        public bool Completed { get; set; }
+        public string? Translated { get; set; }
+        public bool Manual { get; set; }
+    }
 
     // FORK: VRChat listens on UDP 9000, hardcoded on their end and not
     // configurable. The old configurable port only served to silently break
@@ -16,16 +51,15 @@ public class Chatbox : IOutput
     {
         OscConnectionSettings.SendPort = 9000;
         _onManualSendCompleted = onManualSendCompleted;
+        _pageTimer = new Timer(_ => OnPageTimer(), null, Timeout.Infinite, Timeout.Infinite);
     }
     
     public void Send(string recognized, string translated, bool final)
     {
         try
         {
-            // Regular speech sends do not change typing. Manual sends use
-            // SendManual so their False is emitted immediately before the
-            // translated message.
-            SendCore(recognized, translated, final);
+            if (final) AddFinal(recognized, translated);
+            else UpdatePreview(recognized, translated);
         } catch (Exception e)
         {
             Log.Error($"[OSC]  Error sending OSC message! Reason: {e}");
@@ -39,7 +73,13 @@ public class Chatbox : IOutput
         try
         {
             SetTyping(false);
-            SendCore(recognized, translated, true);
+            lock (_rollingLock)
+            {
+                EnqueueFinalLocked(recognized, translated);
+                if (_preview != null && PreviewMatchesFinal(_preview.Recognized, recognized))
+                    _preview = null;
+                AdvancePagesLocked();
+            }
         }
         catch (Exception e)
         {
@@ -57,17 +97,330 @@ public class Chatbox : IOutput
         finally { _onManualSendCompleted?.Invoke(); }
     }
 
-    private static void SendCore(string recognized, string translated, bool final)
-    {
-        if (!final && !AppConfig.ConfigObject.SendWithoutWaitingForFinish) return;
+    public bool BuffersInterimsWhileFinalPending => true;
 
-        // FORK: notification SFX only on the final message. Interim
-        // sends (Send Text Automatically) update silently instead of
-        // dinging on every partial.
-        if (AppConfig.ConfigObject.SpeechToTextOnly) OscChatbox.SendMessage(PrepareArabic(recognized), true, final);
-        else if (AppConfig.ConfigObject.TranslationOnly) OscChatbox.SendMessage(PrepareArabic(translated), true, final);
-        else OscChatbox.SendMessage(FormatMessage(recognized, translated), true, final);
-        Log.Debug($"[OSC]  Chatbox send completed: final={final}, sourceChars={recognized.Length}, translationChars={translated.Length}");
+    public object ReserveFinal(string recognized, bool manual)
+    {
+        lock (_rollingLock)
+        {
+            var reservation = new FinalReservation(recognized, _previewVersion)
+            {
+                Manual = manual
+            };
+            _pendingFinals.Add(reservation);
+            return reservation;
+        }
+    }
+
+    public void CompleteFinal(object? reservation, string recognized, string? translated, bool manual)
+    {
+        if (reservation is not FinalReservation pending) return;
+        if (manual) SetTyping(false);
+
+        int manualCompletions = 0;
+        lock (_rollingLock)
+        {
+            pending.Translated = translated;
+            pending.Manual = manual;
+            pending.Completed = true;
+
+            while (_pendingFinals.Count > 0 && _pendingFinals[0].Completed)
+            {
+                var ready = _pendingFinals[0];
+                _pendingFinals.RemoveAt(0);
+                if (ready.Translated == null) continue;
+
+                var hasNewerPreview = _previewVersion > ready.PreviewVersion;
+                EnqueueFinalLocked(ready.Recognized, ready.Translated, keepOriginal: !hasNewerPreview);
+                if (!ready.Manual && !hasNewerPreview)
+                    _preview = null;
+                if (ready.Manual) manualCompletions++;
+            }
+
+            AdvancePagesLocked();
+        }
+
+        if (manualCompletions > 0 && _onManualSendCompleted != null)
+            for (var i = 0; i < manualCompletions; i++) _onManualSendCompleted();
+    }
+
+    private void AddFinal(string recognized, string translated)
+    {
+        lock (_rollingLock)
+        {
+            EnqueueFinalLocked(recognized, translated);
+            if (_preview != null && PreviewMatchesFinal(_preview.Recognized, recognized))
+                _preview = null;
+            AdvancePagesLocked();
+        }
+    }
+
+    private void UpdatePreview(string recognized, string translated)
+    {
+        if (!AppConfig.ConfigObject.SendWithoutWaitingForFinish) return;
+
+        lock (_rollingLock)
+        {
+            if (!AppConfig.ConfigObject.SpeechToTextOnly)
+                foreach (var segment in _committed) segment.Original = null;
+
+            _previewVersion++;
+            _preview = new Preview(recognized, translated);
+            var now = DateTime.UtcNow;
+            if (_pendingFinals.Count == 0 && _pendingPages.Count == 0 && now >= _pageHoldUntilUtc)
+                SendRollingLocked(false, includePreview: true);
+            else
+                SchedulePageTimerLocked(now);
+        }
+    }
+
+    private void EnqueueFinalLocked(string recognized, string translated, bool keepOriginal = true)
+    {
+        var config = AppConfig.ConfigObject;
+        string primary;
+        string? original = null;
+        if (config.SpeechToTextOnly)
+        {
+            primary = recognized;
+        }
+        else if (config.TranslationOnly)
+        {
+            primary = translated;
+        }
+        else if (translated.Length == 0 || recognized.Length == 0)
+        {
+            primary = translated.Length == 0 ? recognized : translated;
+        }
+        else
+        {
+            primary = translated;
+            original = keepOriginal ? recognized : null;
+        }
+
+        var pages = SplitPages(primary);
+        if (pages.Count == 0) return;
+
+        if (pages.Count == 1)
+        {
+            _pendingPages.Enqueue(new PendingPage(pages[0], original, Notification: true, HoldAfterSend: false));
+            return;
+        }
+
+        for (var i = 0; i < pages.Count; i++)
+            _pendingPages.Enqueue(new PendingPage(pages[i], null, Notification: i == 0, HoldAfterSend: true));
+    }
+
+    private void AppendSegmentLocked(string primary, string? original)
+    {
+        foreach (var segment in _committed) segment.Original = null;
+        _committed.Add(new RollingSegment(primary, original));
+        if (_committed.Count > RetainedSegmentLimit)
+            _committed.RemoveRange(0, _committed.Count - RetainedSegmentLimit);
+    }
+
+    private void AdvancePagesLocked()
+    {
+        var now = DateTime.UtcNow;
+        var batchedNotification = false;
+        var batchedAny = false;
+
+        while (_pendingPages.Count > 0 && now >= _pageHoldUntilUtc)
+        {
+            var page = _pendingPages.Dequeue();
+            AppendSegmentLocked(page.Primary, page.Original);
+            batchedAny = true;
+            batchedNotification |= page.Notification;
+
+            if (page.HoldAfterSend)
+            {
+                SendRollingLocked(batchedNotification, includePreview: false);
+                batchedAny = false;
+                batchedNotification = false;
+                _pageHoldUntilUtc = now + PageInterval;
+                break;
+            }
+        }
+
+        var canShowPreview = _pendingPages.Count == 0 && _pendingFinals.Count == 0 && now >= _pageHoldUntilUtc;
+        if (batchedAny)
+            SendRollingLocked(batchedNotification, includePreview: canShowPreview);
+        else if (canShowPreview && _preview != null)
+            SendRollingLocked(false, includePreview: true);
+
+        SchedulePageTimerLocked(now);
+    }
+
+    private void SchedulePageTimerLocked(DateTime now)
+    {
+        var needsFlush = _pendingPages.Count > 0 ||
+                         (_pendingFinals.Count == 0 && _preview != null);
+        var remaining = _pageHoldUntilUtc - now;
+        if (!needsFlush || remaining <= TimeSpan.Zero)
+        {
+            _pageTimer.Change(Timeout.Infinite, Timeout.Infinite);
+            return;
+        }
+
+        var delayMs = Math.Max(1, (int)Math.Ceiling(remaining.TotalMilliseconds));
+        _pageTimer.Change(delayMs, Timeout.Infinite);
+    }
+
+    private void OnPageTimer()
+    {
+        try
+        {
+            lock (_rollingLock)
+                AdvancePagesLocked();
+        }
+        catch (Exception e)
+        {
+            Log.Error($"[OSC]  Error advancing paged chatbox message! Reason: {e}");
+        }
+    }
+
+    private void SendRollingLocked(bool notification, bool includePreview)
+    {
+        var text = BuildRollingTextLocked(includePreview);
+        if (text.Length == 0) return;
+        if (text == _lastSentText && (!notification || _lastSentWithNotification)) return;
+
+        try
+        {
+            OscChatbox.SendMessage(text, true, notification);
+            _lastSentText = text;
+            _lastSentWithNotification = notification;
+            Log.Debug($"[OSC]  Rolling chatbox update sent: notification={notification}, chars={text.Length}, finals={_committed.Count}, pendingPages={_pendingPages.Count}");
+        }
+        catch (Exception e)
+        {
+            Log.Error($"[OSC]  Error sending OSC message! Reason: {e}");
+        }
+    }
+
+    private string BuildRollingTextLocked(bool includePreview)
+    {
+        var config = AppConfig.ConfigObject;
+        string? previewPart = null;
+        if (includePreview && _preview != null)
+        {
+            previewPart = config.SpeechToTextOnly
+                ? PrepareArabic(_preview.Recognized)
+                : config.TranslationOnly
+                    ? PrepareArabic(_preview.Translated)
+                    : FormatMessage(_preview.Recognized, _preview.Translated);
+            if (previewPart.Length == 0)
+            {
+                previewPart = null;
+            }
+            else if (!FitsWindow(previewPart))
+            {
+                if (!config.SpeechToTextOnly && !config.TranslationOnly &&
+                    _preview.Translated.Length > 0 && _preview.Recognized.Length > 0)
+                    previewPart = PrepareArabic(_preview.Translated);
+                if (!FitsWindow(previewPart))
+                    return KeepLastWithinLimits(previewPart);
+            }
+        }
+
+        var parts = new List<string>(_committed.Count + 1);
+        for (var i = 0; i < _committed.Count; i++)
+        {
+            var segment = _committed[i];
+            var formatted = segment.Original == null
+                ? PrepareArabic(segment.Primary)
+                : FormatMessage(segment.Original, segment.Primary);
+            if (segment.Original != null && i == _committed.Count - 1 && previewPart == null && !FitsWindow(formatted))
+                formatted = PrepareArabic(segment.Primary);
+            if (formatted.Length > 0) parts.Add(formatted);
+        }
+
+        if (previewPart != null) parts.Add(previewPart);
+
+        var text = string.Join(" ", parts);
+        return KeepLastWithinLimits(text);
+    }
+
+    private static List<string> SplitPages(string text)
+    {
+        var pages = new List<string>();
+        var remaining = text.Trim();
+        while (remaining.Length > 0)
+        {
+            if (FitsWindow(PrepareArabic(remaining)))
+            {
+                pages.Add(remaining);
+                break;
+            }
+
+            var starts = StringInfo.ParseCombiningCharacters(remaining);
+            var end = 0;
+            for (var i = 0; i < starts.Length; i++)
+            {
+                var nextEnd = i + 1 < starts.Length ? starts[i + 1] : remaining.Length;
+                var candidate = remaining[..nextEnd];
+                if (i > 0 && (!FitsWindow(candidate) || !FitsWindow(PrepareArabic(candidate))))
+                    break;
+                end = nextEnd;
+            }
+
+            if (end <= 0) end = starts.Length > 1 ? starts[1] : remaining.Length;
+
+            var split = end;
+            var minBreak = end / 3;
+            for (var i = end - 1; i >= minBreak && i > 0; i--)
+            {
+                if (char.IsWhiteSpace(remaining[i]))
+                {
+                    split = i;
+                    break;
+                }
+            }
+
+            var page = remaining[..split].Trim();
+            if (page.Length > 0) pages.Add(page);
+            remaining = remaining[split..].TrimStart();
+        }
+
+        return pages;
+    }
+
+    private static bool FitsWindow(string text)
+    {
+        if (text.Length > MaxChatboxLength) return false;
+        if (CountLines(text) > MaxChatboxLines) return false;
+        return StringInfo.ParseCombiningCharacters(text).Length <= RollingWindowTextElements;
+    }
+
+    private static int CountLines(string text)
+    {
+        var lines = 1;
+        foreach (var ch in text)
+            if (ch == '\n') lines++;
+        return lines;
+    }
+
+    private static string KeepLastWithinLimits(string text)
+    {
+        var starts = StringInfo.ParseCombiningCharacters(text);
+        var startIndex = starts.Length > RollingWindowTextElements
+            ? starts.Length - RollingWindowTextElements
+            : 0;
+        while (startIndex < starts.Length && text.Length - starts[startIndex] > MaxChatboxLength)
+            startIndex++;
+
+        if (startIndex > 0) text = startIndex < starts.Length ? text[starts[startIndex]..] : "";
+        var lines = text.Split('\n');
+        if (lines.Length > MaxChatboxLines) text = string.Join('\n', lines[^MaxChatboxLines..]);
+        return startIndex > 0 ? text.TrimStart() : text;
+    }
+
+    private static bool PreviewMatchesFinal(string preview, string final)
+    {
+        preview = string.Join(' ', preview.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        final = string.Join(' ', final.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        return preview.Length > 0 && final.Length > 0 &&
+               (preview.StartsWith(final, StringComparison.Ordinal) ||
+                final.StartsWith(preview, StringComparison.Ordinal));
     }
 
     // FORK: typing indicator on its own, with no message attached. Used

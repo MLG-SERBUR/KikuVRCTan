@@ -445,7 +445,9 @@ public sealed class AppEngine : IDisposable
                     (r, t, f) => chatbox.Send(r, t, f),
                     true,
                     (r, t) => chatbox.SendManual(r, t),
-                    chatbox.ManualSendFailed));
+                    chatbox.ManualSendFailed,
+                    onReserveFinal: chatbox.ReserveFinal,
+                    onCompleteFinal: chatbox.CompleteFinal));
             }
 
             if (cfg.SendUserData) _microphoneKikitan.AddOutput(new OSC("/microphone"));
