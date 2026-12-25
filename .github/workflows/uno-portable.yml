@@ -101,7 +101,12 @@ jobs:
           $exe = (Resolve-Path KikitanTranslator.Uno\publish\app\KikuVRCTan.exe).Path
           $main = Start-Process $exe -PassThru
           Start-Sleep -Seconds 20
-          if ($main.HasExited) { throw "main exe exited early: $($main.ExitCode)" }
+          if ($main.HasExited) {
+            Get-ChildItem KikitanTranslator.Uno\publish\app -Recurse -File | Select-Object -ExpandProperty FullName
+            Get-ChildItem KikitanTranslator.Uno\publish\app\logs -File -ErrorAction SilentlyContinue | ForEach-Object { Get-Content $_.FullName -Tail 40 }
+            Get-WinEvent -LogName Application -MaxEvents 5 -ErrorAction SilentlyContinue | ForEach-Object { $_.Message }
+            throw "main exe exited early: $($main.ExitCode)"
+          }
           Write-Host "main alive pid $($main.Id)"
           $overlay = Start-Process $exe -ArgumentList '--overlay' -PassThru
           Start-Sleep -Seconds 10
