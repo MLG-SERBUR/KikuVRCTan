@@ -230,7 +230,15 @@ public sealed class Updater
             $"rmdir /s /q \"{stageDir}\"\r\n" +
             "del \"%~f0\"\r\n");
 
-        Process.Start(new ProcessStartInfo(bat) { UseShellExecute = true, CreateNoWindow = true });
+        // Launch cmd directly hidden: starting the .bat through the
+        // shell association flashes a console window, which looks
+        // suspicious for an updater.
+        Process.Start(new ProcessStartInfo("cmd.exe", $"/c \"{bat}\"")
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            WindowStyle = ProcessWindowStyle.Hidden,
+        });
         Environment.Exit(0);
     }
 
