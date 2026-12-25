@@ -96,6 +96,19 @@ jobs:
             Sort-Object |
             Set-Content KikitanTranslator.Uno\publish\app\manifest.txt
 
+      - name: Smoke run single exe
+        run: |
+          $exe = (Resolve-Path KikitanTranslator.Uno\publish\app\KikuVRCTan.exe).Path
+          $main = Start-Process $exe -PassThru
+          Start-Sleep -Seconds 20
+          if ($main.HasExited) { throw "main exe exited early: $($main.ExitCode)" }
+          Write-Host "main alive pid $($main.Id)"
+          $overlay = Start-Process $exe -ArgumentList '--overlay' -PassThru
+          Start-Sleep -Seconds 10
+          if ($overlay.HasExited) { throw "overlay mode exited early: $($overlay.ExitCode)" }
+          Write-Host "overlay alive pid $($overlay.Id)"
+          Stop-Process -Id $overlay.Id, $main.Id -Force
+
       - name: Create portable zip
         run: |
           Compress-Archive -Path KikitanTranslator.Uno\publish\app\* -DestinationPath KikuVRCTan-portable.zip -Force
