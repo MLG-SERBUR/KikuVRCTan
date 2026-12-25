@@ -91,6 +91,23 @@ jobs:
           dotnet publish KikitanTranslator.Overlay/KikitanTranslator.Overlay.csproj -c Release -r win-x64 -p:InformationalVersion="$build+$env:GITHUB_SHA" -o KikitanTranslator.Uno/publish/app/overlay
           if ($LASTEXITCODE -ne 0) { throw "Overlay publish failed" }
           "$build $env:GITHUB_SHA" | Out-File -FilePath KikitanTranslator.Uno/publish/app/version.txt -NoNewline
+          # Runtime stamp: every non-project library version from
+          # deps.json (runtime packs, WinAppSDK, Uno, packages) plus
+          # hashes of the loose native payloads deps.json does not
+          # version. The updater downloads the small update zip only
+          # when local and remote stamps match; any dependency or
+          # runtime change bumps the stamp and forces the full zip.
+          $deps = Get-Content KikitanTranslator.Uno/publish/app/KikuVRCTan.deps.json -Raw | ConvertFrom-Json
+          $stamp = @($deps.libraries.PSObject.Properties |
+            Where-Object { $_.Value.type -ne 'project' } |
+            ForEach-Object { $_.Name } | Sort-Object)
+          foreach ($payload in 'libcurl.dll','libcurl.so','cacert.pem','silero_vad.onnx') {
+            $path = "KikitanTranslator.Uno/publish/app/$payload"
+            if (Test-Path $path) {
+              $stamp += "$payload=$((Get-FileHash $path -Algorithm SHA256).Hash)"
+            }
+          }
+          ($stamp -join "`n") | Out-File -FilePath KikitanTranslator.Uno/publish/app/runtime.txt -NoNewline
           # FORK: manifest of shipped files, so the updater can delete files a
           # release stops shipping (stale files otherwise linger forever).
           # Relative paths, forward slashes, sorted for a stable diff.
@@ -103,6 +120,25 @@ jobs:
         run: |
           Compress-Archive -Path KikitanTranslator.Uno\publish\app\* -DestinationPath KikuVRCTan-portable.zip -Force
           Copy-Item KikitanTranslator.Uno\publish\app\version.txt -Destination version.txt
+          Copy-Item KikitanTranslator.Uno\publish\app\runtime.txt -Destination runtime.txt
+          # Update zip: only our own files. Everything else is
+          # runtime/framework, covered by the runtime stamp; the
+          # updater uses this only when stamps match, so skipped
+          # releases are covered (own files are always latest).
+          $app = 'KikitanTranslator.Uno\publish\app'
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = [System.IO.Compression.ZipFile]::Open('KikuVRCTan-update.zip', 'Create')
+          foreach ($file in Get-ChildItem $app -File |
+              Where-Object { $_.Name -like 'KikuVRCTan.*' -or $_.Name -like 'KikitanTranslator.*' -or
+                $_.Name -in 'version.txt','runtime.txt','manifest.txt' }) {
+            [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $file.FullName, $file.Name)
+          }
+          foreach ($file in Get-ChildItem "$app\overlay" -File) {
+            [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $file.FullName, "overlay/$($file.Name)")
+          }
+          $zip.Dispose()
+          Get-Item KikuVRCTan-portable.zip, KikuVRCTan-update.zip |
+            ForEach-Object { "$($_.Name) $([math]::Round($_.Length / 1MB, 2)) MB" }
 
       - name: Upload portable zip
         uses: actions/upload-artifact@v4
@@ -144,4 +180,4 @@ jobs:
             if ($attempt -lt 4) { Start-Sleep -Seconds (10 * $attempt) }
           }
           if (-not $uploaded) { throw "Portable zip upload failed after 4 attempts" }
-          gh release upload $tag version.txt --clobber
+          gh release upload $tag version.txt runtime.txt KikuVRCTan-update.zip --clobber

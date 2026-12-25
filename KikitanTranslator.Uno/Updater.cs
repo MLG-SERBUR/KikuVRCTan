@@ -15,6 +15,7 @@ public sealed class Updater
 {
     private const string ReleaseBase = "https://github.com/MLG-SERBUR/KikuVRCTan/releases/download/feed-overlay-latest";
     private const string ZipName = "KikuVRCTan-portable.zip";
+    private const string UpdateZipName = "KikuVRCTan-update.zip";
     private const string AppExe = "KikuVRCTan.exe";
 
     public event Action<string>? StatusChanged;
@@ -122,8 +123,28 @@ public sealed class Updater
                 return UpdateCheckResult.UpdateAvailable;
             }
 
+            // Small update zip carries only our own files; it is
+            // safe exactly when the runtime stamp (dependency and
+            // runtime versions from deps.json, written by the
+            // workflow) matches the local one. Any mismatch or
+            // missing stamp falls back to the full zip.
+            var zipName = ZipName;
+            try
+            {
+                var remoteRuntime = (await http.GetStringAsync(
+                    $"{ReleaseBase}/runtime.txt?cb={DateTimeOffset.UtcNow.ToUnixTimeSeconds()}")).Trim();
+                var localRuntimePath = Path.Combine(AppContext.BaseDirectory, "runtime.txt");
+                if (remoteRuntime.Length > 0 && File.Exists(localRuntimePath)
+                    && File.ReadAllText(localRuntimePath).Trim() == remoteRuntime)
+                    zipName = UpdateZipName;
+            }
+            catch (Exception e)
+            {
+                Log.Debug(e, "Runtime stamp check failed; using full zip");
+            }
+
             StatusChanged?.Invoke("Downloading update...");
-            using (var resp = await http.GetAsync($"{ReleaseBase}/{ZipName}", HttpCompletionOption.ResponseHeadersRead))
+            using (var resp = await http.GetAsync($"{ReleaseBase}/{zipName}", HttpCompletionOption.ResponseHeadersRead))
             {
                 resp.EnsureSuccessStatusCode();
                 // FORK: stream with progress — the zip is ~200 MB and a
