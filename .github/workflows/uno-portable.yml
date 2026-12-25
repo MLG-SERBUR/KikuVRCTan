@@ -107,7 +107,10 @@ jobs:
               $stamp += "$payload=$((Get-FileHash $path -Algorithm SHA256).Hash)"
             }
           }
-          ($stamp -join "`n") | Out-File -FilePath runtime.txt -NoNewline
+          # Release version.txt asset: first line build+SHA, rest
+          # is the runtime stamp. Zip copy stays first line only.
+          @("$build $env:GITHUB_SHA") + $stamp |
+            Out-File -FilePath version-asset.txt -NoNewline
           # FORK: manifest of shipped files, so the updater can delete files a
           # release stops shipping (stale files otherwise linger forever).
           # Relative paths, forward slashes, sorted for a stable diff.
@@ -119,7 +122,7 @@ jobs:
       - name: Create portable zip
         run: |
           Compress-Archive -Path KikitanTranslator.Uno\publish\app\* -DestinationPath KikuVRCTan-portable.zip -Force
-          Copy-Item KikitanTranslator.Uno\publish\app\version.txt -Destination version.txt
+          Copy-Item version-asset.txt -Destination version.txt
           # Update zip: only our own files. Everything else is
           # runtime/framework, covered by the runtime stamp; the
           # updater uses this only when stamps match, so skipped
@@ -179,4 +182,4 @@ jobs:
             if ($attempt -lt 4) { Start-Sleep -Seconds (10 * $attempt) }
           }
           if (-not $uploaded) { throw "Portable zip upload failed after 4 attempts" }
-          gh release upload $tag version.txt runtime.txt KikuVRCTan-update.zip --clobber
+          gh release upload $tag version.txt KikuVRCTan-update.zip --clobber

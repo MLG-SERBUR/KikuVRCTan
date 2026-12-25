@@ -94,8 +94,13 @@ public sealed class Updater
             // the previous version.txt briefly after a clobber upload,
             // which reads as a phantom update right after restarting
             // into the new build.
-            var remote = (await http.GetStringAsync(
+            var remoteRaw = (await http.GetStringAsync(
                 $"{ReleaseBase}/version.txt?cb={DateTimeOffset.UtcNow.ToUnixTimeSeconds()}")).Trim();
+            // Release version.txt: first line "<build> <sha>", the
+            // remaining lines are the runtime stamp.
+            var remoteLines = remoteRaw.Split('\n', 2);
+            var remote = remoteLines[0].Trim();
+            var remoteRuntime = remoteLines.Length > 1 ? remoteLines[1].Trim() : "";
             if (string.IsNullOrEmpty(remote) || !IsNewer(remote, local))
             {
                 // Running the latest; any pending zip is stale (already
@@ -131,8 +136,6 @@ public sealed class Updater
             var zipName = ZipName;
             try
             {
-                var remoteRuntime = (await http.GetStringAsync(
-                    $"{ReleaseBase}/runtime.txt?cb={DateTimeOffset.UtcNow.ToUnixTimeSeconds()}")).Trim();
                 if (remoteRuntime.Length > 0 && LocalRuntimeStamp() == remoteRuntime)
                     zipName = UpdateZipName;
             }
@@ -337,7 +340,7 @@ public sealed class Updater
     // Runtime stamp computed from files already beside the exe:
     // non-project library versions from deps.json plus hashes of
     // the loose native payloads deps.json does not version. Must
-    // match the workflow's runtime.txt generation exactly.
+    // match the workflow's stamp generation exactly.
     private static string? LocalRuntimeStamp()
     {
         try
