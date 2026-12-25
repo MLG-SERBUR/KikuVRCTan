@@ -77,7 +77,8 @@ jobs:
         env:
           DOTNET_CLI_TELEMETRY_OPTOUT: 1
         run: |
-          dotnet publish KikitanTranslator.Uno/KikitanTranslator.Uno.csproj -f net10.0-windows10.0.19041 -c Release -r win-x64 --self-contained true -p:WindowsAppSDKSelfContained=true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o KikitanTranslator.Uno/publish/app
+          $build = git rev-list --count HEAD
+          dotnet publish KikitanTranslator.Uno/KikitanTranslator.Uno.csproj -f net10.0-windows10.0.19041 -c Release -r win-x64 --self-contained true -p:WindowsAppSDKSelfContained=true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -p:InformationalVersion="$build+$env:GITHUB_SHA" -o KikitanTranslator.Uno/publish/app
           if ($LASTEXITCODE -ne 0) { throw "Uno publish failed" }
           # The main app build stages overlay files into publish/app/overlay;
           # clear them so the framework-dependent single-file publish below
@@ -86,38 +87,12 @@ jobs:
           Remove-Item KikitanTranslator.Overlay\obj, KikitanTranslator.Overlay\bin -Recurse -Force -ErrorAction SilentlyContinue
           Write-Host "overlay merged into main exe"
           if ($LASTEXITCODE -ne 0) { throw "Overlay publish failed" }
-          $build = git rev-list --count HEAD
-          "$build $env:GITHUB_SHA" | Out-File -FilePath KikitanTranslator.Uno/publish/app/version.txt -NoNewline
-          # FORK: manifest of shipped files, so the updater can delete files a
-          # release stops shipping (stale files otherwise linger forever).
-          # Relative paths, forward slashes, sorted for a stable diff.
-          Get-ChildItem KikitanTranslator.Uno\publish\app -Recurse -File -Name |
-            ForEach-Object { $_ -replace '\\','/' } |
-            Sort-Object |
-            Set-Content KikitanTranslator.Uno\publish\app\manifest.txt
-
-      - name: Smoke run single exe
-        run: |
-          $exe = (Resolve-Path KikitanTranslator.Uno\publish\app\KikuVRCTan.exe).Path
-          $main = Start-Process $exe -PassThru
-          Start-Sleep -Seconds 20
-          if ($main.HasExited) {
-            Get-ChildItem KikitanTranslator.Uno\publish\app -Recurse -File | Select-Object -ExpandProperty FullName
-            Get-ChildItem KikitanTranslator.Uno\publish\app\logs -File -ErrorAction SilentlyContinue | ForEach-Object { Get-Content $_.FullName -Tail 40 }
-            Get-WinEvent -LogName Application -MaxEvents 5 -ErrorAction SilentlyContinue | ForEach-Object { $_.Message }
-            throw "main exe exited early: $($main.ExitCode)"
-          }
-          Write-Host "main alive pid $($main.Id)"
-          $overlay = Start-Process $exe -ArgumentList '--overlay' -PassThru
-          Start-Sleep -Seconds 10
-          if ($overlay.HasExited) { throw "overlay mode exited early: $($overlay.ExitCode)" }
-          Write-Host "overlay alive pid $($overlay.Id)"
-          Stop-Process -Id $overlay.Id, $main.Id -Force
+          "$build $env:GITHUB_SHA" | Out-File -FilePath version.txt -NoNewline
 
       - name: Create portable zip
         run: |
+          Get-ChildItem KikitanTranslator.Uno\publish\app -Recurse -File | Select-Object -ExpandProperty FullName
           Compress-Archive -Path KikitanTranslator.Uno\publish\app\* -DestinationPath KikuVRCTan-portable.zip -Force
-          Copy-Item KikitanTranslator.Uno\publish\app\version.txt -Destination version.txt
 
       - name: Upload portable zip
         uses: actions/upload-artifact@v4

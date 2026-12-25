@@ -6,6 +6,7 @@
 
 using System.Diagnostics;
 using System.IO.Compression;
+using System.Linq;
 using Serilog;
 
 namespace KikitanTranslator.Uno;
@@ -303,7 +304,13 @@ public sealed class Updater
     private static string LocalVersionRaw()
     {
         var path = Path.Combine(AppContext.BaseDirectory, "version.txt");
-        return File.Exists(path) ? File.ReadAllText(path).Trim() : "unknown";
+        if (File.Exists(path)) return File.ReadAllText(path).Trim();
+        // Single-file builds embed "<build>+<sha>" as informational version.
+        var info = System.Reflection.Assembly.GetExecutingAssembly()
+            .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+            .OfType<System.Reflection.AssemblyInformationalVersionAttribute>()
+            .FirstOrDefault()?.InformationalVersion;
+        return info?.Replace('+', ' ') ?? "unknown";
     }
 
     // FORK: local version SHA (or "unknown"); title bar shows short form.
