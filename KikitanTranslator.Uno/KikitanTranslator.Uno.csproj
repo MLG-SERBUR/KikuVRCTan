@@ -9,6 +9,8 @@
          keep. Exe name is KikuVRCTan.exe (renamed from
          KikitanTranslator.exe; the updater restarts by that name). -->
     <OutputType>WinExe</OutputType>
+    <!-- Ship the Windows App Runtime in the folder; users install nothing. -->
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
     <AssemblyName>KikuVRCTan</AssemblyName>
     <RootNamespace>KikitanTranslator.Uno</RootNamespace>
     <Version>2.1.0</Version>

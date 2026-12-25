@@ -6,6 +6,7 @@
 
 using System.Diagnostics;
 using System.IO.Compression;
+using System.Linq;
 using Serilog;
 
 namespace KikitanTranslator.Uno;
@@ -302,6 +303,14 @@ public sealed class Updater
 
     private static string LocalVersionRaw()
     {
+        // Version lives in the exe (informational version "<build>+<sha>",
+        // set by the workflow), like plugin.yml inside a jar. version.txt
+        // beside the exe is the pre-embedding fallback.
+        var info = System.Reflection.Assembly.GetExecutingAssembly()
+            .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+            .OfType<System.Reflection.AssemblyInformationalVersionAttribute>()
+            .FirstOrDefault()?.InformationalVersion;
+        if (info != null && info.Contains('+')) return info.Replace('+', ' ');
         var path = Path.Combine(AppContext.BaseDirectory, "version.txt");
         return File.Exists(path) ? File.ReadAllText(path).Trim() : "unknown";
     }

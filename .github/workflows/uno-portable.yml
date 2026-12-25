@@ -80,16 +80,16 @@ jobs:
         env:
           DOTNET_CLI_TELEMETRY_OPTOUT: 1
         run: |
-          dotnet publish KikitanTranslator.Uno/KikitanTranslator.Uno.csproj -f net10.0-windows10.0.19041 -c Release -r win-x64 --self-contained true -p:WindowsAppSDKSelfContained=true -o KikitanTranslator.Uno/publish/app
+          $build = git rev-list --count HEAD
+          dotnet publish KikitanTranslator.Uno/KikitanTranslator.Uno.csproj -f net10.0-windows10.0.19041 -c Release -r win-x64 --self-contained true -p:InformationalVersion="$build+$env:GITHUB_SHA" -o KikitanTranslator.Uno/publish/app
           if ($LASTEXITCODE -ne 0) { throw "Uno publish failed" }
           # The main app build stages overlay files into publish/app/overlay;
           # clear them so the framework-dependent single-file publish below
           # does not bundle the staged runtime copies.
           Remove-Item KikitanTranslator.Uno\publish\app\overlay -Recurse -Force -ErrorAction SilentlyContinue
           Remove-Item KikitanTranslator.Overlay\obj, KikitanTranslator.Overlay\bin -Recurse -Force -ErrorAction SilentlyContinue
-          dotnet publish KikitanTranslator.Overlay/KikitanTranslator.Overlay.csproj -c Release -r win-x64 --self-contained false -p:PublishSelfContained=false -p:PublishSingleFile=true -o KikitanTranslator.Uno/publish/app/overlay
+          dotnet publish KikitanTranslator.Overlay/KikitanTranslator.Overlay.csproj -c Release -r win-x64 -p:InformationalVersion="$build+$env:GITHUB_SHA" -o KikitanTranslator.Uno/publish/app/overlay
           if ($LASTEXITCODE -ne 0) { throw "Overlay publish failed" }
-          $build = git rev-list --count HEAD
           "$build $env:GITHUB_SHA" | Out-File -FilePath KikitanTranslator.Uno/publish/app/version.txt -NoNewline
           # FORK: manifest of shipped files, so the updater can delete files a
           # release stops shipping (stale files otherwise linger forever).

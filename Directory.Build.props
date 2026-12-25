@@ -1,0 +1,7 @@
+<Project>
+  <!-- Release builds ship to users; no debug symbols in the download.
+       Debug builds keep pdbs for local debugging. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+</Project>

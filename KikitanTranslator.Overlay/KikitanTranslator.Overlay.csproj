@@ -7,6 +7,12 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <UseWindowsForms>true</UseWindowsForms>
+        <!-- Framework-dependent single file: borrows the main app's
+             runtime via DOTNET_ROOT at launch. PublishSelfContained
+             must stay false or PublishSingleFile bundles a runtime. -->
+        <PublishSingleFile>true</PublishSingleFile>
+        <PublishSelfContained>false</PublishSelfContained>
+        <SelfContained>false</SelfContained>
         <ImplicitUsings>enable</ImplicitUsings>
     </PropertyGroup>
 
