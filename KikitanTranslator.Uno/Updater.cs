@@ -133,9 +133,7 @@ public sealed class Updater
             {
                 var remoteRuntime = (await http.GetStringAsync(
                     $"{ReleaseBase}/runtime.txt?cb={DateTimeOffset.UtcNow.ToUnixTimeSeconds()}")).Trim();
-                var localRuntimePath = Path.Combine(AppContext.BaseDirectory, "runtime.txt");
-                if (remoteRuntime.Length > 0 && File.Exists(localRuntimePath)
-                    && File.ReadAllText(localRuntimePath).Trim() == remoteRuntime)
+                if (remoteRuntime.Length > 0 && LocalRuntimeStamp() == remoteRuntime)
                     zipName = UpdateZipName;
             }
             catch (Exception e)
@@ -334,6 +332,41 @@ public sealed class Updater
         if (info != null && info.Contains('+')) return info.Replace('+', ' ');
         var path = Path.Combine(AppContext.BaseDirectory, "version.txt");
         return File.Exists(path) ? File.ReadAllText(path).Trim() : "unknown";
+    }
+
+    // Runtime stamp computed from files already beside the exe:
+    // non-project library versions from deps.json plus hashes of
+    // the loose native payloads deps.json does not version. Must
+    // match the workflow's runtime.txt generation exactly.
+    private static string? LocalRuntimeStamp()
+    {
+        try
+        {
+            var depsPath = Path.Combine(AppContext.BaseDirectory, "KikuVRCTan.deps.json");
+            using var deps = System.Text.Json.JsonDocument.Parse(File.ReadAllText(depsPath));
+            var stamp = new List<string>();
+            foreach (var library in deps.RootElement.GetProperty("libraries").EnumerateObject())
+            {
+                if (library.Value.TryGetProperty("type", out var type)
+                    && type.GetString() != "project")
+                    stamp.Add(library.Name);
+            }
+            stamp.Sort(StringComparer.Ordinal);
+            foreach (var payload in new[] { "libcurl.dll", "libcurl.so", "cacert.pem", "silero_vad.onnx" })
+            {
+                var path = Path.Combine(AppContext.BaseDirectory, payload);
+                if (!File.Exists(path)) continue;
+                using var stream = File.OpenRead(path);
+                var hash = System.Security.Cryptography.SHA256.HashData(stream);
+                stamp.Add($"{payload}={Convert.ToHexString(hash)}");
+            }
+            return string.Join("\n", stamp);
+        }
+        catch (Exception e)
+        {
+            Log.Debug(e, "Local runtime stamp failed; using full zip");
+            return null;
+        }
     }
 
     // FORK: local version SHA (or "unknown"); title bar shows short form.

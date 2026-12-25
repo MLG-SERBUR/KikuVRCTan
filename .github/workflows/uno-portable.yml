@@ -107,7 +107,7 @@ jobs:
               $stamp += "$payload=$((Get-FileHash $path -Algorithm SHA256).Hash)"
             }
           }
-          ($stamp -join "`n") | Out-File -FilePath KikitanTranslator.Uno/publish/app/runtime.txt -NoNewline
+          ($stamp -join "`n") | Out-File -FilePath runtime.txt -NoNewline
           # FORK: manifest of shipped files, so the updater can delete files a
           # release stops shipping (stale files otherwise linger forever).
           # Relative paths, forward slashes, sorted for a stable diff.
@@ -120,7 +120,6 @@ jobs:
         run: |
           Compress-Archive -Path KikitanTranslator.Uno\publish\app\* -DestinationPath KikuVRCTan-portable.zip -Force
           Copy-Item KikitanTranslator.Uno\publish\app\version.txt -Destination version.txt
-          Copy-Item KikitanTranslator.Uno\publish\app\runtime.txt -Destination runtime.txt
           # Update zip: only our own files. Everything else is
           # runtime/framework, covered by the runtime stamp; the
           # updater uses this only when stamps match, so skipped
@@ -130,7 +129,7 @@ jobs:
           $zip = [System.IO.Compression.ZipFile]::Open('KikuVRCTan-update.zip', 'Create')
           foreach ($file in Get-ChildItem $app -File |
               Where-Object { $_.Name -like 'KikuVRCTan.*' -or $_.Name -like 'KikitanTranslator.*' -or
-                $_.Name -in 'version.txt','runtime.txt','manifest.txt' }) {
+                $_.Name -in 'version.txt','manifest.txt' }) {
             [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $file.FullName, $file.Name)
           }
           foreach ($file in Get-ChildItem "$app\overlay" -File) {
