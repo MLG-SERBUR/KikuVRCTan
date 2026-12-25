@@ -162,7 +162,7 @@ public sealed class AppEngine : IDisposable
         // collide with anything the main app ships. It is published
         // framework-dependent and borrows the main app's .NET 10
         // runtime via DOTNET_ROOT.
-        var overlayExe = Path.Combine(AppContext.BaseDirectory, "overlay", "KikuVRCTan.Overlay.exe");
+        var overlayExe = Environment.ProcessPath!;
         if (!File.Exists(overlayExe))
         {
             Log.Warning("[FORK] KikuVRCTan.Overlay.exe not found in overlay/ next to the app; overlay disabled");
@@ -171,8 +171,7 @@ public sealed class AppEngine : IDisposable
 
         try
         {
-            var startInfo = new ProcessStartInfo(overlayExe) { CreateNoWindow = true, UseShellExecute = false };
-            startInfo.Environment["DOTNET_ROOT"] = AppContext.BaseDirectory;
+            var startInfo = new ProcessStartInfo(overlayExe, "--overlay") { CreateNoWindow = true, UseShellExecute = false };
             _overlayProcess = Process.Start(startInfo);
             Log.Information("[FORK] Overlay process launched");
         }

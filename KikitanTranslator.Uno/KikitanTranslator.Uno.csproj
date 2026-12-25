@@ -108,7 +108,7 @@
   <!-- FORK: copy libcurl native libs to publish output (same as upstream's
        Photino CopyLibcurl target). Without these, the Google Translate curl
        fallback throws DllNotFoundException. -->
-  <Target Name="CopyLibcurl" AfterTargets="Publish">
+  <Target Name="CopyLibcurl" AfterTargets="Publish" Condition="false">
     <ItemGroup>
       <LibcurlFiles Include="$(MSBuildProjectDirectory)/../KikitanTranslator.Base/libcurl/**/*" />
     </ItemGroup>
