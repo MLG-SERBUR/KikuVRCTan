@@ -1409,9 +1409,11 @@ public sealed partial class MainPage : Page
         });
         _updater.UpdateAvailable += () => DispatcherQueue.TryEnqueue(() =>
         {
+            // Notify only: status line only, no main-pane button.
+            // Status text links to Maintenance in Settings.
             _updateDownloaded = false;
-            UpdateButton.Content = T("Download update");
-            UpdateButton.Visibility = Visibility.Visible;
+            UpdateButton.Visibility = Visibility.Collapsed;
+            ShowUpdateStatus("Update available");
         });
         // FORK: startup behavior per Auto-update setting; the manual
         // button always checks and downloads. Startup + Shutdown also
@@ -1672,7 +1674,19 @@ public sealed partial class MainPage : Page
     {
         _lastUpdateStatus = msg;
         UpdateStatusText.Text = TranslateStatus(msg);
+        UpdateStatusText.TextDecorations = msg == "Update available"
+            ? Windows.UI.Text.TextDecorations.Underline
+            : Windows.UI.Text.TextDecorations.None;
         UpdateStatusText.Visibility = Visibility.Visible;
+    }
+
+    private void UpdateStatusText_Tapped(object sender, Microsoft.UI.Xaml.Input.TappedRoutedEventArgs e)
+    {
+        if (_lastUpdateStatus != "Update available") return;
+        ViewPivot.SelectedItem = SettingsPivotItem;
+        MaintenanceExpander.IsExpanded = true;
+        CheckUpdatesButton.StartBringIntoView();
+        CheckUpdatesButton.Focus(FocusState.Programmatic);
     }
 
     private async void CheckUpdatesButton_Click(object sender, RoutedEventArgs e)
