@@ -14,7 +14,13 @@ internal static class Program
     {
         var host = UnoPlatformHostBuilder.Create()
             .App(() => new App())
-            .UseX11()
+            .UseX11(x11 =>
+            {
+                // NVIDIA's Linux driver can abort during Uno's Vulkan/GL
+                // teardown. The separate OpenXR overlay still uses Vulkan.
+                if (File.Exists("/proc/driver/nvidia/version"))
+                    x11.ForceRenderingBackend(X11RenderingBackend.Software);
+            })
             .Build();
 
         await host.RunAsync();
