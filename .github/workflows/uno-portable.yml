@@ -98,9 +98,10 @@ jobs:
           # when local and remote stamps match; any dependency or
           # runtime change bumps the stamp and forces the full zip.
           $deps = Get-Content KikitanTranslator.Uno/publish/app/KikuVRCTan.deps.json -Raw | ConvertFrom-Json
-          $stamp = @($deps.libraries.PSObject.Properties |
+          [string[]]$stamp = @($deps.libraries.PSObject.Properties |
             Where-Object { $_.Value.type -ne 'project' } |
-            ForEach-Object { $_.Name } | Sort-Object)
+            ForEach-Object { $_.Name })
+          [Array]::Sort($stamp, [StringComparer]::Ordinal)
           foreach ($payload in 'libcurl.dll','libcurl.so','cacert.pem','silero_vad.onnx') {
             $path = "KikitanTranslator.Uno/publish/app/$payload"
             if (Test-Path $path) {
@@ -109,8 +110,10 @@ jobs:
           }
           # Release version.txt asset: first line build+SHA, rest
           # is the runtime stamp. Zip copy stays first line only.
-          @("$build $env:GITHUB_SHA") + $stamp |
-            Out-File -FilePath version-asset.txt -NoNewline
+          # Match LocalRuntimeStamp's LF separators even on Windows;
+          # Out-File -NoNewline concatenated every record into one line.
+          (@("$build $env:GITHUB_SHA") + $stamp) -join "`n" |
+            Set-Content -Path version-asset.txt -NoNewline -Encoding utf8NoBOM
           # FORK: manifest of shipped files, so the updater can delete files a
           # release stops shipping (stale files otherwise linger forever).
           # Relative paths, forward slashes, sorted for a stable diff.
