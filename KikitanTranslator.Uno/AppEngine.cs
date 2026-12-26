@@ -62,6 +62,7 @@ public sealed class AppEngine : IDisposable
     private OscWatcher? _oscWatcher;
     private Process? _overlayProcess;
     private Chatbox? _manualChatbox;
+    private Chatbox? _micChatbox;
 
     private bool _running;
     private bool _isMuted;
@@ -440,7 +441,8 @@ public sealed class AppEngine : IDisposable
 
             // FORK: speech typing indicator — mic interims drive it via this
             // callback; desktop (incoming) speech and typed text never do.
-            var chatbox = cfg.SendToChatbox ? new Chatbox(() => ManualSendCompleted?.Invoke()) : null;
+            _micChatbox = cfg.SendToChatbox ? new Chatbox(() => ManualSendCompleted?.Invoke()) : null;
+            var chatbox = _micChatbox;
             _microphoneKikitan = new Kikitan(rMic, _translator, errorHandler, false,
                 // FORK: when "disable when muted" is on, drop mic input at recognition
                 // time (no transcription/translation). In-flight items already queued
@@ -642,7 +644,7 @@ public sealed class AppEngine : IDisposable
     public void SetTyping(bool typing)
     {
         if (!AppConfig.ConfigObject.SendToChatbox) return;
-        ManualChatbox.SetTyping(typing);
+        (_micChatbox ?? ManualChatbox).SetTyping(typing);
     }
 
     // FORK: interim typed text to the chatbox while composing, under
@@ -652,7 +654,7 @@ public sealed class AppEngine : IDisposable
     {
         var cfg = AppConfig.ConfigObject;
         if (!cfg.SendToChatbox || !cfg.SendWithoutWaitingForFinish) return;
-        ManualChatbox.SendTypingPreview(text);
+        (_micChatbox ?? ManualChatbox).SendTypingPreview(text);
     }
 
     // FORK: killOverlay is false only for RestartIfRunning — a settings
@@ -663,6 +665,8 @@ public sealed class AppEngine : IDisposable
     {
         _microphoneKikitan?.Dispose();
         _microphoneKikitan = null;
+        _micChatbox?.Dispose();
+        _micChatbox = null;
         _desktopKikitan?.Dispose();
         _desktopKikitan = null;
         _running = false;
@@ -729,6 +733,8 @@ public sealed class AppEngine : IDisposable
             _memoryTimer?.Dispose();
             _restartDebounce?.Dispose();
             Stop();
+            _manualChatbox?.Dispose();
+            _manualChatbox = null;
             Interlocked.Exchange(ref _feedWriter, null)?.Dispose();
             _oscWatcher?.Dispose();
         }

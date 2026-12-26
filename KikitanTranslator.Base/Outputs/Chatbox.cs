@@ -6,7 +6,7 @@ using Serilog;
 
 namespace KikitanTranslator.Base.Outputs;
 
-public class Chatbox : IOutput
+public class Chatbox : IOutput, IDisposable
 {
     private readonly Action? _onManualSendCompleted;
     private readonly object _rollingLock = new();
@@ -20,8 +20,8 @@ public class Chatbox : IOutput
     private DateTime _pageHoldUntilUtc = DateTime.MinValue;
     private DateTime _lastActivityUtc = DateTime.MinValue;
     private int _previewVersion;
+    private bool _disposed;
 
-    private const int RollingWindowTextElements = 144;
     private const int MaxChatboxLength = 144;
     private const int MaxChatboxLines = 9;
     private const int RetainedSegmentLimit = 32;
@@ -153,10 +153,15 @@ public class Chatbox : IOutput
     private void ExpireHistoryLocked()
     {
         var now = DateTime.UtcNow;
-        if (_committed.Count > 0 && now - _lastActivityUtc > HistoryExpiry)
+        if (now - _lastActivityUtc > HistoryExpiry &&
+            (_committed.Count > 0 || _preview != null || _pendingPages.Count > 0 || _lastSentText.Length > 0))
         {
             _committed.Clear();
             _preview = null;
+            _pendingPages.Clear();
+            _pageHoldUntilUtc = DateTime.MinValue;
+            _lastSentText = "";
+            _lastSentWithNotification = false;
         }
         _lastActivityUtc = now;
     }
@@ -269,8 +274,20 @@ public class Chatbox : IOutput
         SchedulePageTimerLocked(now);
     }
 
+    public void Dispose()
+    {
+        lock (_rollingLock)
+        {
+            _disposed = true;
+            _pendingPages.Clear();
+            _preview = null;
+            _pageTimer.Dispose();
+        }
+    }
+
     private void SchedulePageTimerLocked(DateTime now)
     {
+        if (_disposed) return;
         var needsFlush = _pendingPages.Count > 0 ||
                          (_pendingFinals.Count == 0 && _preview != null);
         var remaining = _pageHoldUntilUtc - now;
@@ -289,7 +306,9 @@ public class Chatbox : IOutput
         try
         {
             lock (_rollingLock)
-                AdvancePagesLocked();
+            {
+                if (!_disposed) AdvancePagesLocked();
+            }
         }
         catch (Exception e)
         {
@@ -299,6 +318,7 @@ public class Chatbox : IOutput
 
     private void SendRollingLocked(bool notification, bool includePreview)
     {
+        if (_disposed) return;
         var text = BuildRollingTextLocked(includePreview);
         if (text.Length == 0) return;
         if (text == _lastSentText && (!notification || _lastSentWithNotification)) return;
@@ -406,8 +426,7 @@ public class Chatbox : IOutput
     private static bool FitsWindow(string text)
     {
         if (text.Length > MaxChatboxLength) return false;
-        if (CountLines(text) > MaxChatboxLines) return false;
-        return StringInfo.ParseCombiningCharacters(text).Length <= RollingWindowTextElements;
+        return CountLines(text) <= MaxChatboxLines;
     }
 
     private static int CountLines(string text)
@@ -421,9 +440,7 @@ public class Chatbox : IOutput
     private static string KeepLastWithinLimits(string text)
     {
         var starts = StringInfo.ParseCombiningCharacters(text);
-        var startIndex = starts.Length > RollingWindowTextElements
-            ? starts.Length - RollingWindowTextElements
-            : 0;
+        var startIndex = 0;
         while (startIndex < starts.Length && text.Length - starts[startIndex] > MaxChatboxLength)
             startIndex++;
 
@@ -457,17 +474,24 @@ public class Chatbox : IOutput
         }
     }
 
-    // FORK: interim typed text while composing in the Send box. No
-    // notification SFX (third arg), truncated to the chatbox's
-    // 144-character limit. OSC sends are auto-sent messages, which
-    // VRChat's rate limiter does not count (2026.2.1: 5 manual
-    // messages per 5s); the caller throttles anyway.
+    // Interim typed text while composing in the Send box. No
+    // notification SFX. OSC rate-limit exemption is undocumented;
+    // caller throttles. Deferred while a final/page hold is active
+    // so drafts never clobber rolling speech pages.
     public void SendTypingPreview(string text)
     {
         try
         {
-            if (text.Length > 144) text = text[..144];
-            OscChatbox.SendMessage(PrepareArabic(text), true, false);
+            lock (_rollingLock)
+            {
+                if (_disposed || _pendingFinals.Count > 0 || _pendingPages.Count > 0
+                    || DateTime.UtcNow < _pageHoldUntilUtc)
+                    return;
+                var formatted = KeepLastWithinLimits(PrepareArabic(text));
+                OscChatbox.SendMessage(formatted, true, false);
+                _lastSentText = formatted;
+                _lastSentWithNotification = false;
+            }
         }
         catch (Exception e)
         {

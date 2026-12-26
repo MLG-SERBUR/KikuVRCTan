@@ -188,14 +188,22 @@ public class Bing : IRecognizer
                         // Task.Run calls can overtake each other, so a final
                         // may reach Kikitan after a later interim or final.
                         // Kikitan now queues final translation off this callback.
-                        if (data?.Text != null) OnRecognitionReceived?.Invoke(data.Text, false);
+                        if (data?.Text != null)
+                        {
+                            try { OnRecognitionReceived?.Invoke(data.Text, false); }
+                            catch (Exception e) { Log.Error(e, "[BING] Recognition callback failed"); }
+                        }
                     }
                     
                     break;
                 case "speech.phrase":
                     using (SpeechData? data = JsonConvert.DeserializeObject<SpeechData>(json))
                     {
-                        if (data?.DisplayText != null) OnRecognitionReceived?.Invoke(data.DisplayText, true);
+                        if (data?.DisplayText != null)
+                        {
+                            try { OnRecognitionReceived?.Invoke(data.DisplayText, true); }
+                            catch (Exception e) { Log.Error(e, "[BING] Recognition callback failed"); }
+                        }
                     }
                     
                     break;
