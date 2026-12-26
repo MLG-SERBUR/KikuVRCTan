@@ -397,7 +397,14 @@ public sealed class Updater
             .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
             .OfType<System.Reflection.AssemblyInformationalVersionAttribute>()
             .FirstOrDefault()?.InformationalVersion;
-        if (info != null && info.Contains('+')) return info.Replace('+', ' ');
+        // SDK defaults such as "2.1.0+sha" have no commit count;
+        // parsing one as build 0 makes the installed release look
+        // newer than itself (update loop). Fall back to version.txt.
+        if (info != null && info.Contains('+'))
+        {
+            var embedded = info.Replace('+', ' ');
+            if (ParseVersion(embedded).Build > 0) return embedded;
+        }
         var path = Path.Combine(AppContext.BaseDirectory, "version.txt");
         return File.Exists(path) ? File.ReadAllText(path).Trim() : "unknown";
     }

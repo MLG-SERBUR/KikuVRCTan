@@ -183,6 +183,8 @@ jobs:
             if ($attempt -lt 4) { Start-Sleep -Seconds (10 * $attempt) }
           }
           if (-not $uploaded) { throw "Portable zip upload failed after 4 attempts" }
+          gh release upload $tag KikuVRCTan-update.zip --clobber
+          if ($LASTEXITCODE -ne 0) { throw "Update zip upload failed" }
           gh release upload $tag version.txt --clobber
 
   # FORK (linux branch): Uno Skia Desktop head (net10.0-desktop, X11)
@@ -214,12 +216,12 @@ jobs:
         env:
           DOTNET_CLI_TELEMETRY_OPTOUT: 1
         run: |
-          dotnet publish KikitanTranslator.Uno/KikitanTranslator.Uno.csproj -f net10.0-desktop -c Release -r linux-x64 --self-contained true -o KikitanTranslator.Uno/publish/linux
+          build=$(git rev-list --count HEAD)
+          dotnet publish KikitanTranslator.Uno/KikitanTranslator.Uno.csproj -f net10.0-desktop -c Release -r linux-x64 --self-contained true -p:InformationalVersion="$build+$GITHUB_SHA" -o KikitanTranslator.Uno/publish/linux
           # FORK (linux): overlay process in its own subfolder, same
           # layout as Windows (desktop X11 window + OpenXR session).
           dotnet publish KikitanTranslator.Overlay.Linux/KikitanTranslator.Overlay.Linux.csproj -c Release -r linux-x64 --self-contained true -o KikitanTranslator.Uno/publish/linux/overlay
           chmod +x KikitanTranslator.Uno/publish/linux/overlay/KikuVRCTan.Overlay
-          build=$(git rev-list --count HEAD)
           printf '%s %s' "$build" "$GITHUB_SHA" > KikitanTranslator.Uno/publish/linux/version.txt
           cp KikitanTranslator.Uno/publish/linux/version.txt version.txt
           # Manifest for the updater's stale-file cleanup, same as Windows.
