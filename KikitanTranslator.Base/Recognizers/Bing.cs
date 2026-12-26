@@ -203,16 +203,15 @@ public class Bing : IRecognizer
         });
         _client.DisconnectionHappened.Subscribe(async info =>
         {
-            Log.Error($"[BING] Websocket connection has closed. Reason: {info.Type}");
-            ChangeRecognizerStatus(RecognizerStatus.NotStarted);
-
             // FORK: only this client's own disconnect restarts it — a
             // stale (already replaced) client's event is ignored, so one
             // drop can never spawn a second restart.
             if (!ReferenceEquals(_client, thisClient)) return;
+            ChangeRecognizerStatus(RecognizerStatus.NotStarted);
             // FORK: a deliberate stop never restarts.
             if (info.Type is DisconnectionType.ByUser or DisconnectionType.Exit) return;
             if (_stopRequested) return;
+            Log.Error("[BING] Websocket connection closed unexpectedly: {Reason}", info.Type);
             lock (_restartLock)
             {
                 if (_restarting) return;

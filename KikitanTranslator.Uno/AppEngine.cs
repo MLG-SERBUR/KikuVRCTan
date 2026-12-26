@@ -65,7 +65,8 @@ public sealed class AppEngine : IDisposable
 
     private bool _running;
     private bool _isMuted;
-    private bool _disposed;
+    private readonly object _lifecycleLock = new();
+    private volatile bool _disposed;
     // FORK: snapshot of the engine-relevant config at last Start, so a
     // config change can tell whether it needs an engine restart or is
     // overlay/UI-only (see OnConfigUpdated).
@@ -78,9 +79,20 @@ public sealed class AppEngine : IDisposable
 
     public DeviceInfo[] GetMicrophones()
     {
-        var engine = new MiniAudioEngine(backendPriority: [MiniAudioBackend.Wasapi, MiniAudioBackend.Oss]);
-        engine.UpdateAudioDevicesInfo();
-        return engine.CaptureDevices;
+        // FORK: no audio backend at all makes MiniAudioEngine throw;
+        // the dropdown gets an empty list instead of the app dying in
+        // MainPage's ctor.
+        try
+        {
+            using var engine = new MiniAudioEngine(backendPriority: Microphone.BackendPriority);
+            engine.UpdateAudioDevicesInfo();
+            return engine.CaptureDevices;
+        }
+        catch (Exception e)
+        {
+            Log.Warning(e, "[FORK] No audio backend; microphone list empty");
+            return [];
+        }
     }
 
     // FORK: render (playback) devices for the incoming loopback source
@@ -100,7 +112,11 @@ public sealed class AppEngine : IDisposable
     {
         try
         {
-            InitializeCore();
+            lock (_lifecycleLock)
+            {
+                if (_disposed) return;
+                InitializeCore();
+            }
             IsInitialized = true;
             Initialized?.Invoke();
         }
@@ -196,7 +212,7 @@ public sealed class AppEngine : IDisposable
                     var configured = AppConfig.ConfigObject.Microphone;
                     if (configured.Length == 0) continue;
 
-                    var engine = new MiniAudioEngine(backendPriority: [MiniAudioBackend.Wasapi, MiniAudioBackend.Oss]);
+                    using var engine = new MiniAudioEngine(backendPriority: Microphone.BackendPriority);
                     engine.UpdateAudioDevicesInfo();
                     if (engine.CaptureDevices.Any(d => d.Name == configured)) continue;
 
@@ -225,11 +241,21 @@ public sealed class AppEngine : IDisposable
 
     private void OnConfigUpdated()
     {
-        SyncLogCap();
-        // Debounce: a trackbar drag fires many updates; restart once it settles.
-        _restartDebounce?.Dispose();
-        _restartDebounce = new System.Threading.Timer(_ =>
+        lock (_lifecycleLock)
         {
+            if (_disposed) return;
+            SyncLogCap();
+            // Debounce: a trackbar drag fires many updates; restart once it settles.
+            _restartDebounce?.Dispose();
+            _restartDebounce = new System.Threading.Timer(_ => ApplyConfigChanges(), null, 600, Timeout.Infinite);
+        }
+    }
+
+    private void ApplyConfigChanges()
+    {
+        lock (_lifecycleLock)
+        {
+            if (_disposed) return;
             PushFeedToOverlay(); // overlay settings apply from the push alone
             // FORK: restart only when an engine-relevant setting changed.
             // Overlay/UI/log tweaks used to restart the whole engine too:
@@ -239,7 +265,7 @@ public sealed class AppEngine : IDisposable
             // same lines with nothing new arriving.
             if (_running && EngineConfigSnapshot() != _engineConfigSnapshot)
                 RestartIfRunning();
-        }, null, 600, Timeout.Infinite);
+        }
     }
 
     // FORK: every config value except the overlay/UI/log/copy ones the
@@ -347,6 +373,7 @@ public sealed class AppEngine : IDisposable
 
     public void Start()
     {
+        if (_disposed) return;
         if (_running) { RestartIfRunning(); return; }
         if (_mic == null || _loopback == null) return;
 
@@ -693,13 +720,18 @@ public sealed class AppEngine : IDisposable
 
     public void Dispose()
     {
-        _disposed = true;
-        _memoryTimer?.Dispose();
-        _memoryTimer = null;
-        Stop();
-        _restartDebounce?.Dispose();
-        _feedWriter?.Dispose();
-        _oscWatcher?.Dispose();
+        // Closing (shutdown update check) and Closed can both run.
+        lock (_lifecycleLock)
+        {
+            if (_disposed) return;
+            _disposed = true;
+            AppConfig.OnUpdate -= OnConfigUpdated;
+            _memoryTimer?.Dispose();
+            _restartDebounce?.Dispose();
+            Stop();
+            Interlocked.Exchange(ref _feedWriter, null)?.Dispose();
+            _oscWatcher?.Dispose();
+        }
     }
 
     private static void LogMemorySnapshot()
