@@ -26,8 +26,9 @@ public class Kikitan : IDisposable
     private readonly Queue<DelayedOutputItem> _queue = new();
     private readonly object _queueLock = new();
     private readonly SemaphoreSlim _queueSignal = new(0);
-    // AppEngine shares one translator across the mic and desktop pipelines.
-    private static readonly SemaphoreSlim FinalTranslationLock = new(1, 1);
+    // AppEngine shares one translator across mic/desktop/manual.
+    // No lock: Google stateless, Cloudflare/Groq HttpClient
+    // thread-safe, Bergamot serializes internally.
 
     private bool DelayedOutputBusy()
     {
@@ -567,18 +568,10 @@ public class Kikitan : IDisposable
                     }
                     else
                     {
-                        await FinalTranslationLock.WaitAsync().ConfigureAwait(false);
-                        try
-                        {
-                            Log.Debug($"[KKTN] Translation started: desktop={_isLoopback}, translator={_translator.GetType().Name}, chars={item.Text.Length}");
-                            translated = _isLoopback
-                                ? _translator.Translate(item.Text, AppConfig.ConfigObject.TargetLanguage, AppConfig.ConfigObject.SourceLanguage)
-                                : _translator.Translate(item.Text, AppConfig.ConfigObject.SourceLanguage, AppConfig.ConfigObject.TargetLanguage);
-                        }
-                        finally
-                        {
-                            FinalTranslationLock.Release();
-                        }
+                        Log.Debug($"[KKTN] Translation started: desktop={_isLoopback}, translator={_translator.GetType().Name}, chars={item.Text.Length}");
+                        translated = _isLoopback
+                            ? _translator.Translate(item.Text, AppConfig.ConfigObject.TargetLanguage, AppConfig.ConfigObject.SourceLanguage)
+                            : _translator.Translate(item.Text, AppConfig.ConfigObject.SourceLanguage, AppConfig.ConfigObject.TargetLanguage);
                     }
                 }
                 catch (Exception e)
