@@ -69,6 +69,9 @@ public class SenseVoiceRecognizer : IRecognizer
     private long _lastInterimAtMs;
     private int _lastInterimLength;
     private int _decodeRunning;
+    private int _utteranceId;
+    private readonly Queue<float[]> _finalQueue = new();
+    private bool _finalWorkerRunning;
 
     private readonly Queue<(float[] samples, bool speech)> _frameQueue = new();
     private readonly SemaphoreSlim _processingSemaphore = new(1, 1);
@@ -203,6 +206,7 @@ public class SenseVoiceRecognizer : IRecognizer
             if (!_isCollectingSpeech)
             {
                 _isCollectingSpeech = true;
+                _utteranceId++;
                 _speechBuffer.Clear();
                 _lastInterimText = "";
                 _lastInterimLength = 0;
@@ -230,6 +234,7 @@ public class SenseVoiceRecognizer : IRecognizer
             var audio = _speechBuffer.ToArray();
             _speechBuffer.Clear();
             _isCollectingSpeech = false;
+            _utteranceId++;
             OnRecognitionReceived?.Invoke("", true);
 
             if (audio.Length < MinSamples)
@@ -253,13 +258,14 @@ public class SenseVoiceRecognizer : IRecognizer
         _lastInterimLength = _speechBuffer.Count;
         var snapshot = _speechBuffer.ToArray();
         var generation = _lastInterimText;
+        var utteranceId = _utteranceId;
 
         _ = Task.Run(() =>
         {
             try
             {
                 var text = Decode(snapshot);
-                if (!string.IsNullOrWhiteSpace(text) && text != generation && _isCollectingSpeech)
+                if (!string.IsNullOrWhiteSpace(text) && text != generation && _isCollectingSpeech && utteranceId == _utteranceId)
                 {
                     _lastInterimText = text;
                     OnRecognitionReceived?.Invoke(text, false);
@@ -278,8 +284,30 @@ public class SenseVoiceRecognizer : IRecognizer
 
     private void DecodeFinal(float[] audio)
     {
-        _ = Task.Run(() =>
+        lock (_finalQueue)
         {
+            _finalQueue.Enqueue(audio);
+            if (_finalWorkerRunning) return;
+            _finalWorkerRunning = true;
+        }
+        _ = Task.Run(DrainFinals);
+    }
+
+    // Sequential: final 2 cannot overtake final 1.
+    private void DrainFinals()
+    {
+        while (true)
+        {
+            float[] audio;
+            lock (_finalQueue)
+            {
+                if (_finalQueue.Count == 0)
+                {
+                    _finalWorkerRunning = false;
+                    return;
+                }
+                audio = _finalQueue.Dequeue();
+            }
             var timer = System.Diagnostics.Stopwatch.StartNew();
             try
             {
@@ -293,7 +321,7 @@ public class SenseVoiceRecognizer : IRecognizer
             {
                 Log.Error(ex, "[SENSEVOICE] Final decode failed");
             }
-        });
+        }
     }
 
     private string? Decode(float[] samples)

@@ -26,6 +26,8 @@ public class GroqRecognizer : IRecognizer
 
     private readonly Queue<(float[] samples, bool speech)> _frameQueue = new();
     private readonly SemaphoreSlim _processingSemaphore = new(1, 1);
+    private readonly Queue<Task<string?>> _finalQueue = new();
+    private bool _finalWorkerRunning;
 
     private string _language;
 
@@ -159,11 +161,41 @@ public class GroqRecognizer : IRecognizer
                 Log.Debug($"[GROQ] Speech discarded: samples={audio.Length}, minimumSamples=3840, capture={_capture.GetType().Name}");
                 return;
             }
-            TranscribeAsync(audio, _capture.GetSampleRate());
+            // Requests run concurrent; emission drains FIFO so a
+            // short later utterance cannot overtake a long earlier one.
+            lock (_finalQueue)
+            {
+                _finalQueue.Enqueue(TranscribeAsync(audio, _capture.GetSampleRate()));
+                if (!_finalWorkerRunning)
+                {
+                    _finalWorkerRunning = true;
+                    _ = DrainFinalsAsync();
+                }
+            }
         }
     }
 
-    private async Task TranscribeAsync(float[] samples, uint sampleRate)
+    private async Task DrainFinalsAsync()
+    {
+        while (true)
+        {
+            Task<string?> next;
+            lock (_finalQueue)
+            {
+                if (_finalQueue.Count == 0)
+                {
+                    _finalWorkerRunning = false;
+                    return;
+                }
+                next = _finalQueue.Dequeue();
+            }
+            var transcript = await next;
+            if (!string.IsNullOrWhiteSpace(transcript))
+                OnRecognitionReceived?.Invoke(transcript, true);
+        }
+    }
+
+    private async Task<string?> TranscribeAsync(float[] samples, uint sampleRate)
     {
         var requestId = Guid.NewGuid().ToString("N");
         var requestTimer = System.Diagnostics.Stopwatch.StartNew();
@@ -172,7 +204,7 @@ public class GroqRecognizer : IRecognizer
         if (string.IsNullOrWhiteSpace(apiKey))
         {
             Log.Error("[GROQ] No API key configured");
-            return;
+            return null;
         }
 
         try
@@ -199,20 +231,19 @@ public class GroqRecognizer : IRecognizer
             if (!response.IsSuccessStatusCode)
             {
                 Log.Error($"[GROQ] Whisper API error {(int)response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
-                
-                return;
+                return null;
             }
 
             using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
             var transcript = doc.RootElement.TryGetProperty("text", out var textProp) ? textProp.GetString()?.Trim() : null;
 
             Log.Debug($"[GROQ] Transcription parsed: request={requestId}, chars={transcript?.Length}, elapsedMs={requestTimer.ElapsedMilliseconds}");
-            if (string.IsNullOrWhiteSpace(transcript)) return;
-            OnRecognitionReceived?.Invoke(transcript, true);
+            return transcript;
         }
         catch (Exception ex)
         {
             Log.Error(ex, $"[GROQ] Transcription failed: request={requestId}, elapsedMs={requestTimer.ElapsedMilliseconds}");
+            return null;
         }
     }
 
