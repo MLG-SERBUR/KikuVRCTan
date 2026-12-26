@@ -189,9 +189,19 @@ public class GroqRecognizer : IRecognizer
                 }
                 next = _finalQueue.Dequeue();
             }
-            var transcript = await next;
-            if (!string.IsNullOrWhiteSpace(transcript))
-                OnRecognitionReceived?.Invoke(transcript, true);
+            // FORK: a throwing subscriber (or faulted transcription)
+            // must not kill the drain task with _finalWorkerRunning
+            // still true; later finals would queue forever.
+            try
+            {
+                var transcript = await next;
+                if (!string.IsNullOrWhiteSpace(transcript))
+                    OnRecognitionReceived?.Invoke(transcript, true);
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "[GROQ] Failed to process final transcript");
+            }
         }
     }
 
