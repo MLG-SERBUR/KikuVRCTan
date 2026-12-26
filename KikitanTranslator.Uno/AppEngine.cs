@@ -650,6 +650,12 @@ public sealed class AppEngine : IDisposable
     // FORK: interim typed text to the chatbox while composing, under
     // the same Send Text Automatically option as speech interims.
     // Plain OSC like the typing indicator; works without Start.
+    public void ClearChatbox()
+    {
+        if (!AppConfig.ConfigObject.SendToChatbox) return;
+        (_micChatbox ?? ManualChatbox).Clear();
+    }
+
     public void SendTypingPreview(string text)
     {
         var cfg = AppConfig.ConfigObject;

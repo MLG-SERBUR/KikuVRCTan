@@ -1881,7 +1881,21 @@ public sealed partial class MainPage : Page
     private void SendManualText()
     {
         var text = ManualBox.Text.Trim();
-        if (text.Length == 0) return;
+        if (text.Length == 0)
+        {
+            StopTypingIndicator();
+            _pendingTypingPreview = "";
+            _sentTypingPreview = "";
+            if (ManualBox.Text.Length > 0)
+            {
+                _clearingManualBoxForSend = true;
+                ManualBox.Text = "";
+                _clearingManualBoxForSend = false;
+            }
+            _engine.ClearChatbox();
+            ManualBox.Focus(FocusState.Programmatic);
+            return;
+        }
         // Keep typing enabled while translation is in flight. The manual
         // chatbox path sends False immediately before its message.
         _manualSendPending = _cfg.SendToChatbox;

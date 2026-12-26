@@ -274,6 +274,34 @@ public class Chatbox : IOutput, IDisposable
         SchedulePageTimerLocked(now);
     }
 
+    // Blank send clears VRChat chatbox, matching native behavior.
+    // In-flight finals still complete after.
+    public void Clear()
+    {
+        try
+        {
+            lock (_rollingLock)
+            {
+                if (_disposed) return;
+                _committed.Clear();
+                _preview = null;
+                _previewVersion++;
+                _pendingPages.Clear();
+                _pageHoldUntilUtc = DateTime.MinValue;
+                _lastSentText = "";
+                _lastSentWithNotification = false;
+                _lastActivityUtc = DateTime.UtcNow;
+                _pageTimer.Change(Timeout.Infinite, Timeout.Infinite);
+                OscChatbox.SendMessage("", true, false);
+            }
+            SetTyping(false);
+        }
+        catch (Exception e)
+        {
+            Log.Error($"[OSC]  Error clearing chatbox! Reason: {e}");
+        }
+    }
+
     public void Dispose()
     {
         lock (_rollingLock)
