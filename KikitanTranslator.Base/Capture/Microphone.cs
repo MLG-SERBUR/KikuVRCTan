@@ -27,9 +27,21 @@ public class Microphone : ICapture
     // Linux goes through PulseAudio (PipeWire's compat layer on
     // Arch/KDE), then ALSA/JACK/OSS. [Wasapi, Oss] on Linux finds no
     // backend and MiniAudioEngine throws NoBackend at startup.
-    public static MiniAudioBackend[] BackendPriority => OperatingSystem.IsWindows()
-        ? [MiniAudioBackend.Wasapi, MiniAudioBackend.Oss]
-        : [MiniAudioBackend.PulseAudio, MiniAudioBackend.Alsa, MiniAudioBackend.Jack, MiniAudioBackend.Oss];
+    public static MiniAudioBackend[] BackendPriority
+    {
+        get
+        {
+            if (OperatingSystem.IsWindows()) return [MiniAudioBackend.Wasapi, MiniAudioBackend.Oss];
+            MiniAudioBackend[] backends = [MiniAudioBackend.PulseAudio, MiniAudioBackend.Alsa,
+                MiniAudioBackend.Jack, MiniAudioBackend.Oss];
+            // SoundFlow 1.4.0 passes these IDs directly to libminiaudio.
+            // Its managed enum puts Null first, but the Linux library puts
+            // Null last (PulseAudio=7, ALSA=8, JACK=9, OSS=6).
+            if (OperatingSystem.IsLinux() && (int)MiniAudioBackend.PulseAudio == 8)
+                for (int i = 0; i < backends.Length; i++) backends[i]--;
+            return backends;
+        }
+    }
 
     public Microphone(string sileroModelPath, IErrorHandler errorHandler)
     {

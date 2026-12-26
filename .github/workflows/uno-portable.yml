@@ -5,7 +5,7 @@ name: Build KikuVRCTan portable (fork)
 
 on:
   push:
-    branches: [feed-overlay, linux]
+    branches: [master, linux]
   workflow_dispatch:
 
 permissions:
@@ -80,17 +80,37 @@ jobs:
         env:
           DOTNET_CLI_TELEMETRY_OPTOUT: 1
         run: |
-          dotnet publish KikitanTranslator.Uno/KikitanTranslator.Uno.csproj -f net10.0-windows10.0.19041 -c Release -r win-x64 --self-contained true -p:WindowsAppSDKSelfContained=true -o KikitanTranslator.Uno/publish/app
-          if ($LASTEXITCODE -ne 0) { throw "Uno publish failed" }
-          # FORK: the overlay publishes into its own subfolder, NOT beside the
-          # host exe. (Originally SkiaSharp native isolation — a shared folder
-          # once made the overlay load the Skia host's libSkiaSharp and die at
-          # startup, 2026-11-26. Skia is gone; the isolation stays so the
-          # overlay's files never collide with anything the host ships.)
-          dotnet publish KikitanTranslator.Overlay/KikitanTranslator.Overlay.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o KikitanTranslator.Uno/publish/app/overlay
-          if ($LASTEXITCODE -ne 0) { throw "Overlay publish failed" }
           $build = git rev-list --count HEAD
+          dotnet publish KikitanTranslator.Uno/KikitanTranslator.Uno.csproj -f net10.0-windows10.0.19041 -c Release -r win-x64 --self-contained true -p:InformationalVersion="$build+$env:GITHUB_SHA" -o KikitanTranslator.Uno/publish/app
+          if ($LASTEXITCODE -ne 0) { throw "Uno publish failed" }
+          # The main app build stages overlay files into publish/app/overlay;
+          # clear them so the framework-dependent single-file publish below
+          # does not bundle the staged runtime copies.
+          Remove-Item KikitanTranslator.Uno\publish\app\overlay -Recurse -Force -ErrorAction SilentlyContinue
+          Remove-Item KikitanTranslator.Overlay\obj, KikitanTranslator.Overlay\bin -Recurse -Force -ErrorAction SilentlyContinue
+          dotnet publish KikitanTranslator.Overlay/KikitanTranslator.Overlay.csproj -c Release -r win-x64 -p:InformationalVersion="$build+$env:GITHUB_SHA" -o KikitanTranslator.Uno/publish/app/overlay
+          if ($LASTEXITCODE -ne 0) { throw "Overlay publish failed" }
           "$build $env:GITHUB_SHA" | Out-File -FilePath KikitanTranslator.Uno/publish/app/version.txt -NoNewline
+          # Runtime stamp: every non-project library version from
+          # deps.json (runtime packs, WinAppSDK, Uno, packages) plus
+          # hashes of the loose native payloads deps.json does not
+          # version. The updater downloads the small update zip only
+          # when local and remote stamps match; any dependency or
+          # runtime change bumps the stamp and forces the full zip.
+          $deps = Get-Content KikitanTranslator.Uno/publish/app/KikuVRCTan.deps.json -Raw | ConvertFrom-Json
+          $stamp = @($deps.libraries.PSObject.Properties |
+            Where-Object { $_.Value.type -ne 'project' } |
+            ForEach-Object { $_.Name } | Sort-Object)
+          foreach ($payload in 'libcurl.dll','libcurl.so','cacert.pem','silero_vad.onnx') {
+            $path = "KikitanTranslator.Uno/publish/app/$payload"
+            if (Test-Path $path) {
+              $stamp += "$payload=$((Get-FileHash $path -Algorithm SHA256).Hash)"
+            }
+          }
+          # Release version.txt asset: first line build+SHA, rest
+          # is the runtime stamp. Zip copy stays first line only.
+          @("$build $env:GITHUB_SHA") + $stamp |
+            Out-File -FilePath version-asset.txt -NoNewline
           # FORK: manifest of shipped files, so the updater can delete files a
           # release stops shipping (stale files otherwise linger forever).
           # Relative paths, forward slashes, sorted for a stable diff.
@@ -102,7 +122,25 @@ jobs:
       - name: Create portable zip
         run: |
           Compress-Archive -Path KikitanTranslator.Uno\publish\app\* -DestinationPath KikuVRCTan-portable.zip -Force
-          Copy-Item KikitanTranslator.Uno\publish\app\version.txt -Destination version.txt
+          Copy-Item version-asset.txt -Destination version.txt
+          # Update zip: only our own files. Everything else is
+          # runtime/framework, covered by the runtime stamp; the
+          # updater uses this only when stamps match, so skipped
+          # releases are covered (own files are always latest).
+          $app = 'KikitanTranslator.Uno\publish\app'
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = [System.IO.Compression.ZipFile]::Open('KikuVRCTan-update.zip', 'Create')
+          foreach ($file in Get-ChildItem $app -File |
+              Where-Object { $_.Name -like 'KikuVRCTan.*' -or $_.Name -like 'KikitanTranslator.*' -or
+                $_.Name -in 'version.txt','manifest.txt' }) {
+            [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $file.FullName, $file.Name)
+          }
+          foreach ($file in Get-ChildItem "$app\overlay" -File) {
+            [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $file.FullName, "overlay/$($file.Name)")
+          }
+          $zip.Dispose()
+          Get-Item KikuVRCTan-portable.zip, KikuVRCTan-update.zip |
+            ForEach-Object { "$($_.Name) $([math]::Round($_.Length / 1MB, 2)) MB" }
 
       - name: Upload portable zip
         uses: actions/upload-artifact@v4
@@ -112,7 +150,7 @@ jobs:
           if-no-files-found: error
 
       - name: Publish to GitHub Release
-        if: github.ref == 'refs/heads/feed-overlay'
+        if: github.ref == 'refs/heads/master'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -148,10 +186,9 @@ jobs:
           gh release upload $tag version.txt --clobber
 
   # FORK (linux branch): Uno Skia Desktop head (net10.0-desktop, X11)
-  # published self-contained for linux-x64. Same UI/feed as Windows;
-  # no overlay, no incoming loopback, no self-updater (issue #15
-  # tracks the differences). Tracks feed-overlay by merging it into
-  # the linux branch; every linux push republishes linux-latest.
+  # published self-contained for linux-x64, overlay included. Tracks
+  # master by merging it into the linux branch; every linux push
+  # republishes linux-latest (issue #15 tracks the differences).
   build-linux:
     name: Build Linux tarball
     if: github.ref == 'refs/heads/linux'

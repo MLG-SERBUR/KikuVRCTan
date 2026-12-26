@@ -62,10 +62,12 @@ public sealed class AppEngine : IDisposable
     private OscWatcher? _oscWatcher;
     private Process? _overlayProcess;
     private Chatbox? _manualChatbox;
+    private Chatbox? _micChatbox;
 
     private bool _running;
     private bool _isMuted;
-    private bool _disposed;
+    private readonly object _lifecycleLock = new();
+    private volatile bool _disposed;
     // FORK: snapshot of the engine-relevant config at last Start, so a
     // config change can tell whether it needs an engine restart or is
     // overlay/UI-only (see OnConfigUpdated).
@@ -111,7 +113,11 @@ public sealed class AppEngine : IDisposable
     {
         try
         {
-            InitializeCore();
+            lock (_lifecycleLock)
+            {
+                if (_disposed) return;
+                InitializeCore();
+            }
             IsInitialized = true;
             Initialized?.Invoke();
         }
@@ -184,7 +190,9 @@ public sealed class AppEngine : IDisposable
 
         try
         {
-            _overlayProcess = Process.Start(new ProcessStartInfo(overlayExe) { CreateNoWindow = true, UseShellExecute = false });
+            var startInfo = new ProcessStartInfo(overlayExe) { CreateNoWindow = true, UseShellExecute = false };
+            startInfo.Environment["DOTNET_ROOT"] = AppContext.BaseDirectory;
+            _overlayProcess = Process.Start(startInfo);
             Log.Information("[FORK] Overlay process launched");
         }
         catch (Exception e)
@@ -207,7 +215,7 @@ public sealed class AppEngine : IDisposable
                     var configured = AppConfig.ConfigObject.Microphone;
                     if (configured.Length == 0) continue;
 
-                    var engine = new MiniAudioEngine(backendPriority: Microphone.BackendPriority);
+                    using var engine = new MiniAudioEngine(backendPriority: Microphone.BackendPriority);
                     engine.UpdateAudioDevicesInfo();
                     if (engine.CaptureDevices.Any(d => d.Name == configured)) continue;
 
@@ -236,11 +244,21 @@ public sealed class AppEngine : IDisposable
 
     private void OnConfigUpdated()
     {
-        SyncLogCap();
-        // Debounce: a trackbar drag fires many updates; restart once it settles.
-        _restartDebounce?.Dispose();
-        _restartDebounce = new System.Threading.Timer(_ =>
+        lock (_lifecycleLock)
         {
+            if (_disposed) return;
+            SyncLogCap();
+            // Debounce: a trackbar drag fires many updates; restart once it settles.
+            _restartDebounce?.Dispose();
+            _restartDebounce = new System.Threading.Timer(_ => ApplyConfigChanges(), null, 600, Timeout.Infinite);
+        }
+    }
+
+    private void ApplyConfigChanges()
+    {
+        lock (_lifecycleLock)
+        {
+            if (_disposed) return;
             PushFeedToOverlay(); // overlay settings apply from the push alone
             // FORK: restart only when an engine-relevant setting changed.
             // Overlay/UI/log tweaks used to restart the whole engine too:
@@ -250,7 +268,7 @@ public sealed class AppEngine : IDisposable
             // same lines with nothing new arriving.
             if (_running && EngineConfigSnapshot() != _engineConfigSnapshot)
                 RestartIfRunning();
-        }, null, 600, Timeout.Infinite);
+        }
     }
 
     // FORK: every config value except the overlay/UI/log/copy ones the
@@ -358,6 +376,7 @@ public sealed class AppEngine : IDisposable
 
     public void Start()
     {
+        if (_disposed) return;
         if (_running) { RestartIfRunning(); return; }
         if (_mic == null || _loopback == null) return;
 
@@ -424,7 +443,8 @@ public sealed class AppEngine : IDisposable
 
             // FORK: speech typing indicator — mic interims drive it via this
             // callback; desktop (incoming) speech and typed text never do.
-            var chatbox = cfg.SendToChatbox ? new Chatbox(() => ManualSendCompleted?.Invoke()) : null;
+            _micChatbox = cfg.SendToChatbox ? new Chatbox(() => ManualSendCompleted?.Invoke()) : null;
+            var chatbox = _micChatbox;
             _microphoneKikitan = new Kikitan(rMic, _translator, errorHandler, false,
                 // FORK: when "disable when muted" is on, drop mic input at recognition
                 // time (no transcription/translation). In-flight items already queued
@@ -626,17 +646,23 @@ public sealed class AppEngine : IDisposable
     public void SetTyping(bool typing)
     {
         if (!AppConfig.ConfigObject.SendToChatbox) return;
-        ManualChatbox.SetTyping(typing);
+        (_micChatbox ?? ManualChatbox).SetTyping(typing);
     }
 
     // FORK: interim typed text to the chatbox while composing, under
     // the same Send Text Automatically option as speech interims.
     // Plain OSC like the typing indicator; works without Start.
+    public void ClearChatbox()
+    {
+        if (!AppConfig.ConfigObject.SendToChatbox) return;
+        (_micChatbox ?? ManualChatbox).Clear();
+    }
+
     public void SendTypingPreview(string text)
     {
         var cfg = AppConfig.ConfigObject;
         if (!cfg.SendToChatbox || !cfg.SendWithoutWaitingForFinish) return;
-        ManualChatbox.SendTypingPreview(text);
+        (_micChatbox ?? ManualChatbox).SendTypingPreview(text);
     }
 
     // FORK: killOverlay is false only for RestartIfRunning — a settings
@@ -647,6 +673,8 @@ public sealed class AppEngine : IDisposable
     {
         _microphoneKikitan?.Dispose();
         _microphoneKikitan = null;
+        _micChatbox?.Dispose();
+        _micChatbox = null;
         _desktopKikitan?.Dispose();
         _desktopKikitan = null;
         _running = false;
@@ -704,13 +732,20 @@ public sealed class AppEngine : IDisposable
 
     public void Dispose()
     {
-        _disposed = true;
-        _memoryTimer?.Dispose();
-        _memoryTimer = null;
-        Stop();
-        _restartDebounce?.Dispose();
-        _feedWriter?.Dispose();
-        _oscWatcher?.Dispose();
+        // Closing (shutdown update check) and Closed can both run.
+        lock (_lifecycleLock)
+        {
+            if (_disposed) return;
+            _disposed = true;
+            AppConfig.OnUpdate -= OnConfigUpdated;
+            _memoryTimer?.Dispose();
+            _restartDebounce?.Dispose();
+            Stop();
+            _manualChatbox?.Dispose();
+            _manualChatbox = null;
+            Interlocked.Exchange(ref _feedWriter, null)?.Dispose();
+            _oscWatcher?.Dispose();
+        }
     }
 
     private static void LogMemorySnapshot()

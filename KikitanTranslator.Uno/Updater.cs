@@ -10,6 +10,7 @@
 using System.Diagnostics;
 using System.Formats.Tar;
 using System.IO.Compression;
+using System.Linq;
 using Serilog;
 
 namespace KikitanTranslator.Uno;
@@ -21,6 +22,11 @@ public sealed class Updater
         : "https://github.com/MLG-SERBUR/KikuVRCTan/releases/download/linux-latest";
     private static string ZipName => OperatingSystem.IsWindows()
         ? "KikuVRCTan-portable.zip"
+        : "KikuVRCTan-linux-x64.tar.gz";
+    // FORK (linux): no small update tarball is published; naming the
+    // full tarball here makes the runtime-stamp shortcut a no-op.
+    private static string UpdateZipName => OperatingSystem.IsWindows()
+        ? "KikuVRCTan-update.zip"
         : "KikuVRCTan-linux-x64.tar.gz";
     private static string AppExe => OperatingSystem.IsWindows() ? "KikuVRCTan.exe" : "KikuVRCTan";
 
@@ -100,8 +106,13 @@ public sealed class Updater
             // the previous version.txt briefly after a clobber upload,
             // which reads as a phantom update right after restarting
             // into the new build.
-            var remote = (await http.GetStringAsync(
+            var remoteRaw = (await http.GetStringAsync(
                 $"{ReleaseBase}/version.txt?cb={DateTimeOffset.UtcNow.ToUnixTimeSeconds()}")).Trim();
+            // Release version.txt: first line "<build> <sha>", the
+            // remaining lines are the runtime stamp.
+            var remoteLines = remoteRaw.Split('\n', 2);
+            var remote = remoteLines[0].Trim();
+            var remoteRuntime = remoteLines.Length > 1 ? remoteLines[1].Trim() : "";
             if (string.IsNullOrEmpty(remote) || !IsNewer(remote, local))
             {
                 // Running the latest; any pending zip is stale (already
@@ -129,8 +140,24 @@ public sealed class Updater
                 return UpdateCheckResult.UpdateAvailable;
             }
 
+            // Small update zip carries only our own files; it is
+            // safe exactly when the runtime stamp (dependency and
+            // runtime versions from deps.json, written by the
+            // workflow) matches the local one. Any mismatch or
+            // missing stamp falls back to the full zip.
+            var zipName = ZipName;
+            try
+            {
+                if (remoteRuntime.Length > 0 && LocalRuntimeStamp() == remoteRuntime)
+                    zipName = UpdateZipName;
+            }
+            catch (Exception e)
+            {
+                Log.Debug(e, "Runtime stamp check failed; using full zip");
+            }
+
             StatusChanged?.Invoke("Downloading update...");
-            using (var resp = await http.GetAsync($"{ReleaseBase}/{ZipName}", HttpCompletionOption.ResponseHeadersRead))
+            using (var resp = await http.GetAsync($"{ReleaseBase}/{zipName}", HttpCompletionOption.ResponseHeadersRead))
             {
                 resp.EnsureSuccessStatusCode();
                 // FORK: stream with progress — the zip is ~200 MB and a
@@ -246,7 +273,15 @@ public sealed class Updater
             $"rmdir /s /q \"{stageDir}\"\r\n" +
             "del \"%~f0\"\r\n");
 
-        Process.Start(new ProcessStartInfo(bat) { UseShellExecute = true, CreateNoWindow = true });
+        // Launch cmd directly hidden: starting the .bat through the
+        // shell association flashes a console window, which looks
+        // suspicious for an updater.
+        Process.Start(new ProcessStartInfo("cmd.exe", $"/c \"{bat}\"")
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            WindowStyle = ProcessWindowStyle.Hidden,
+        });
         Environment.Exit(0);
     }
 
@@ -355,8 +390,51 @@ public sealed class Updater
 
     private static string LocalVersionRaw()
     {
+        // Version lives in the exe (informational version "<build>+<sha>",
+        // set by the workflow), like plugin.yml inside a jar. version.txt
+        // beside the exe is the pre-embedding fallback.
+        var info = System.Reflection.Assembly.GetExecutingAssembly()
+            .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+            .OfType<System.Reflection.AssemblyInformationalVersionAttribute>()
+            .FirstOrDefault()?.InformationalVersion;
+        if (info != null && info.Contains('+')) return info.Replace('+', ' ');
         var path = Path.Combine(AppContext.BaseDirectory, "version.txt");
         return File.Exists(path) ? File.ReadAllText(path).Trim() : "unknown";
+    }
+
+    // Runtime stamp computed from files already beside the exe:
+    // non-project library versions from deps.json plus hashes of
+    // the loose native payloads deps.json does not version. Must
+    // match the workflow's stamp generation exactly.
+    private static string? LocalRuntimeStamp()
+    {
+        try
+        {
+            var depsPath = Path.Combine(AppContext.BaseDirectory, "KikuVRCTan.deps.json");
+            using var deps = System.Text.Json.JsonDocument.Parse(File.ReadAllText(depsPath));
+            var stamp = new List<string>();
+            foreach (var library in deps.RootElement.GetProperty("libraries").EnumerateObject())
+            {
+                if (library.Value.TryGetProperty("type", out var type)
+                    && type.GetString() != "project")
+                    stamp.Add(library.Name);
+            }
+            stamp.Sort(StringComparer.Ordinal);
+            foreach (var payload in new[] { "libcurl.dll", "libcurl.so", "cacert.pem", "silero_vad.onnx" })
+            {
+                var path = Path.Combine(AppContext.BaseDirectory, payload);
+                if (!File.Exists(path)) continue;
+                using var stream = File.OpenRead(path);
+                var hash = System.Security.Cryptography.SHA256.HashData(stream);
+                stamp.Add($"{payload}={Convert.ToHexString(hash)}");
+            }
+            return string.Join("\n", stamp);
+        }
+        catch (Exception e)
+        {
+            Log.Debug(e, "Local runtime stamp failed; using full zip");
+            return null;
+        }
     }
 
     // FORK: local version SHA (or "unknown"); title bar shows short form.

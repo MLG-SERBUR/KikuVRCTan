@@ -19,7 +19,6 @@ public class CurlImpersonate
 {
     private const string ImpersonateTarget = "chrome136";
     
-    private CurlNative.Easy.DataHandler? _writeCallback;
     private static readonly string CaBundlePath = Path.Combine(AppContext.BaseDirectory, "cacert.pem");
     
     public string? DoGet(string url)
@@ -49,7 +48,7 @@ public class CurlImpersonate
 
         CurlNative.Easy.SetOpt(easy, CURLoption.ACCEPT_ENCODING, "");
 
-        _writeCallback = (data, size, nmemb, _) =>
+        CurlNative.Easy.DataHandler writeCallback = (data, size, nmemb, _) =>
         {
             var length = (int)size * (int)nmemb;
             var chunk = new byte[length];
@@ -57,11 +56,11 @@ public class CurlImpersonate
             responseBody.AddRange(chunk);
             return (UIntPtr)length;
         };
-        CurlNative.Easy.SetOpt(easy, CURLoption.WRITEFUNCTION, _writeCallback);
+        CurlNative.Easy.SetOpt(easy, CURLoption.WRITEFUNCTION, writeCallback);
 
 
         var result = CurlNative.Easy.Perform(easy);
-        GC.KeepAlive(_writeCallback);
+        GC.KeepAlive(writeCallback);
 
         if (result != CURLcode.OK)
         {

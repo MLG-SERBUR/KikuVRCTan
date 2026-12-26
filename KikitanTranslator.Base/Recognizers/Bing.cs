@@ -188,14 +188,22 @@ public class Bing : IRecognizer
                         // Task.Run calls can overtake each other, so a final
                         // may reach Kikitan after a later interim or final.
                         // Kikitan now queues final translation off this callback.
-                        if (data?.Text != null) OnRecognitionReceived?.Invoke(data.Text, false);
+                        if (data?.Text != null)
+                        {
+                            try { OnRecognitionReceived?.Invoke(data.Text, false); }
+                            catch (Exception e) { Log.Error(e, "[BING] Recognition callback failed"); }
+                        }
                     }
                     
                     break;
                 case "speech.phrase":
                     using (SpeechData? data = JsonConvert.DeserializeObject<SpeechData>(json))
                     {
-                        if (data?.DisplayText != null) OnRecognitionReceived?.Invoke(data.DisplayText, true);
+                        if (data?.DisplayText != null)
+                        {
+                            try { OnRecognitionReceived?.Invoke(data.DisplayText, true); }
+                            catch (Exception e) { Log.Error(e, "[BING] Recognition callback failed"); }
+                        }
                     }
                     
                     break;
@@ -203,16 +211,15 @@ public class Bing : IRecognizer
         });
         _client.DisconnectionHappened.Subscribe(async info =>
         {
-            Log.Error($"[BING] Websocket connection has closed. Reason: {info.Type}");
-            ChangeRecognizerStatus(RecognizerStatus.NotStarted);
-
             // FORK: only this client's own disconnect restarts it — a
             // stale (already replaced) client's event is ignored, so one
             // drop can never spawn a second restart.
             if (!ReferenceEquals(_client, thisClient)) return;
+            ChangeRecognizerStatus(RecognizerStatus.NotStarted);
             // FORK: a deliberate stop never restarts.
             if (info.Type is DisconnectionType.ByUser or DisconnectionType.Exit) return;
             if (_stopRequested) return;
+            Log.Error("[BING] Websocket connection closed unexpectedly: {Reason}", info.Type);
             lock (_restartLock)
             {
                 if (_restarting) return;

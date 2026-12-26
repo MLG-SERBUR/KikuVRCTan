@@ -1,7 +1,7 @@
-name: Merge feed-overlay into linux
+name: Merge master into linux
 
-# linux is a permanent branch tracking feed-overlay. After the Windows
-# portable build succeeds on feed-overlay, that commit auto-merges into
+# linux is a permanent branch tracking master. After the Windows
+# portable build succeeds on master, that commit auto-merges into
 # linux when it merges cleanly, then the portable build is dispatched on
 # linux (pushes made with GITHUB_TOKEN do not trigger workflows on their
 # own; workflow_dispatch does). A failed Windows build merges nothing.
@@ -11,7 +11,7 @@ on:
   workflow_run:
     workflows: ["Build KikuVRCTan portable (fork)"]
     types: [completed]
-    branches: [feed-overlay]
+    branches: [master]
 
 permissions:
   contents: write
@@ -32,7 +32,7 @@ jobs:
           ref: linux
           fetch-depth: 0
 
-      - name: Merge feed-overlay into linux
+      - name: Merge master into linux
         id: merge
         env:
           GH_TOKEN: ${{ github.token }}
@@ -52,7 +52,7 @@ jobs:
             files=$(git diff --name-only --diff-filter=U)
             git merge --abort
             {
-              echo "Auto-merge of \`feed-overlay\` (\`${MERGE_SHA::7}\`) into \`linux\` conflicted; nothing was pushed. Merge manually."
+              echo "Auto-merge of \`master\` (\`${MERGE_SHA::7}\`) into \`linux\` conflicted; nothing was pushed. Merge manually."
               echo
               echo "Conflicted files:"
               echo "$files" | sed 's/^/- `/; s/$/`/'

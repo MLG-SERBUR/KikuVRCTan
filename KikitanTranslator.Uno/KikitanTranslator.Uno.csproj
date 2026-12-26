@@ -2,14 +2,15 @@
   <PropertyGroup>
     <TargetFrameworks>net10.0-windows10.0.19041;net10.0-desktop</TargetFrameworks>
 
-    <!-- FORK (feed-overlay): Uno Platform 7 host. Windows head is WinAppSDK
+    <!-- FORK: Uno Platform 7 host. Windows head is WinAppSDK
          (native WinUI 3); the Skia Desktop head (net10.0-desktop, X11) is
-         the Linux build — same UI/feed, no overlay, no incoming loopback
-         (both Windows-only; the code paths guard off). Exe name is
-         KikuVRCTan.exe on Windows (renamed from KikitanTranslator.exe;
-         the updater restarts by that name), KikuVRCTan on Linux. -->
+         the Linux build — same UI/feed. Exe name is KikuVRCTan.exe on
+         Windows (renamed from KikitanTranslator.exe; the updater
+         restarts by that name), KikuVRCTan on Linux. -->
     <OutputType Condition="'$(TargetFramework)' == 'net10.0-desktop'">Exe</OutputType>
     <OutputType Condition="'$(TargetFramework)' != 'net10.0-desktop'">WinExe</OutputType>
+    <!-- Ship the Windows App Runtime in the folder; users install nothing. -->
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
     <AssemblyName>KikuVRCTan</AssemblyName>
     <RootNamespace>KikitanTranslator.Uno</RootNamespace>
     <Version>2.1.0</Version>
@@ -72,30 +73,33 @@
     </Content>
   </ItemGroup>
 
-  <!-- FORK (feed-overlay): build the overlay and stage it next to this exe,
-       since AppEngine launches KikuVRCTan.Overlay.exe from the app dir.
-       The overlay targets net9.0-windows, so its output path is hardcoded
-       (this project's TFM is net10.0-windows10.0.19041 and would glob the wrong dir). -->
+  <!-- Build the overlay and stage it in the overlay/ subfolder,
+       where AppEngine launches it from. Staging into the output root
+       leaked the overlay's WinForms/WPF libraries into the publish
+       zip (~20 MB the main app never loads). Linux head skips this:
+       the overlay targets net9.0-windows; CI publishes the Linux
+       overlay separately. -->
   <Target Name="BuildAndStageOverlay" AfterTargets="Build"
           Condition="'$(TargetFramework)' != 'net10.0-desktop'">
     <!-- Restore first: the overlay is built via a raw MSBuild task (not a
          ProjectReference), so a plain `dotnet build` on a fresh checkout
          would otherwise fail with NETSDK1004. TargetFramework(s) are
-         removed from the child build: this project is net10.0-windows10.0.19041 and
-         the overlay is net9.0-windows — inheriting ours fails with NETSDK1139. -->
+         removed from the child build: this project is
+         net10.0-windows10.0.19041 and the overlay is net10.0-windows —
+         inheriting ours fails with NETSDK1139. -->
     <MSBuild Projects="..\KikitanTranslator.Overlay\KikitanTranslator.Overlay.csproj"
              Properties="Configuration=$(Configuration);EnableWindowsTargeting=true"
-             RemoveProperties="RuntimeIdentifier;TargetFramework;TargetFrameworks"
+             RemoveProperties="RuntimeIdentifier;TargetFramework;TargetFrameworks;SelfContained;PublishSingleFile"
              Targets="Restore" />
     <MSBuild Projects="..\KikitanTranslator.Overlay\KikitanTranslator.Overlay.csproj"
              Properties="Configuration=$(Configuration);EnableWindowsTargeting=true"
-             RemoveProperties="RuntimeIdentifier;TargetFramework;TargetFrameworks"
+             RemoveProperties="RuntimeIdentifier;TargetFramework;TargetFrameworks;SelfContained;PublishSingleFile"
              Targets="Build" />
     <ItemGroup>
-      <OverlayFiles Include="..\KikitanTranslator.Overlay\bin\$(Configuration)\net9.0-windows\**\*" />
+      <OverlayFiles Include="..\KikitanTranslator.Overlay\bin\$(Configuration)\net10.0-windows\**\*" />
     </ItemGroup>
     <Copy SourceFiles="@(OverlayFiles)"
-          DestinationFiles="@(OverlayFiles->'$(OutputPath)%(RecursiveDir)%(Filename)%(Extension)')"
+          DestinationFiles="@(OverlayFiles->'$(OutputPath)overlay\%(RecursiveDir)%(Filename)%(Extension)')"
           SkipUnchangedFiles="true" />
   </Target>
 

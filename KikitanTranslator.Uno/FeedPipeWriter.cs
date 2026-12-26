@@ -98,6 +98,7 @@ public sealed class FeedPipeWriter : IDisposable
     // here, and publish under a sequence lock (odd = writing, even =
     // stable) the reader validates — header is [seq][len][bytes].
     private readonly object _writeLock = new();
+    private bool _disposed;
     private int _seq;
 
     // FORK (linux): shared with the reader in FeedPipe.cs — keep in sync.
@@ -164,6 +165,7 @@ public sealed class FeedPipeWriter : IDisposable
 
         lock (_writeLock)
         {
+            if (_disposed) return; // a final recognition callback raced shutdown
             _accessor.Write(0, ++_seq); // odd: write in progress
             Thread.MemoryBarrier();
             _accessor.Write(4, bytes.Length);
@@ -175,7 +177,12 @@ public sealed class FeedPipeWriter : IDisposable
 
     public void Dispose()
     {
-        _accessor.Dispose();
-        _mmf.Dispose();
+        lock (_writeLock)
+        {
+            if (_disposed) return;
+            _disposed = true;
+            _accessor.Dispose();
+            _mmf.Dispose();
+        }
     }
 }

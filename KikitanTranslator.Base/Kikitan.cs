@@ -26,8 +26,9 @@ public class Kikitan : IDisposable
     private readonly Queue<DelayedOutputItem> _queue = new();
     private readonly object _queueLock = new();
     private readonly SemaphoreSlim _queueSignal = new(0);
-    // AppEngine shares one translator across the mic and desktop pipelines.
-    private static readonly SemaphoreSlim FinalTranslationLock = new(1, 1);
+    // AppEngine shares one translator across mic/desktop/manual.
+    // No lock: Google stateless, Cloudflare/Groq HttpClient
+    // thread-safe, Bergamot serializes internally.
 
     private bool DelayedOutputBusy()
     {
@@ -68,10 +69,6 @@ public class Kikitan : IDisposable
     // final, and that empty final must not clear it.
     private bool _utteranceMuted;
     private readonly object _gateLock = new object();
-    // FORK: set by ManualTranslate. Typed text is an explicit user action,
-    // not mic input, so it bypasses the mute gate and leaves mic utterance
-    // state untouched.
-    private bool _manualBypass;
     // FORK: speech typing indicator callback (mic pipeline only, wired by
     // AppEngine to the Chatbox). True on mic interims, false the moment a
     // mic final arrives — before translation, so a slow translator can't
@@ -118,7 +115,7 @@ public class Kikitan : IDisposable
         _shouldProcess = shouldProcess;
         _onTyping = onTyping;
 
-        recognizer.OnRecognitionReceived += OnRecognition;
+        recognizer.OnRecognitionReceived += (text, final) => OnRecognition(text, final);
         recognizer.OnRecognizerStatusChanged += OnRecognizerStatus;
         
         _isLoopback = loopback;
@@ -158,7 +155,7 @@ public class Kikitan : IDisposable
         Log.Information("[KKTN] Kikitan has stopped");
     }
 
-    private void OnRecognition(string text, bool final)
+    private void OnRecognition(string text, bool final, bool manual = false)
     {
         if (final) Log.Debug($"[KKTN] Final recognition received: desktop={_isLoopback}, chars={text.Length}, running={_running}");
         // The recognizers receive silence while muted, so let an utterance
@@ -186,8 +183,7 @@ public class Kikitan : IDisposable
             }
             else
             {
-                isManual = _manualBypass;
-                _manualBypass = false;
+                isManual = manual;
                 if (!isManual)
                 {
                     if (_utteranceMuted)
@@ -294,6 +290,7 @@ public class Kikitan : IDisposable
     private void SendInterim(string text)
     {
         bool startWorker = false;
+        string translated;
         lock (_interimLock)
         {
             if (_interimFinalized)
@@ -341,8 +338,9 @@ public class Kikitan : IDisposable
             if (startWorker)
                 _ = Task.Run(ProcessInterimTranslationQueueAsync);
 
-            SendInterimToOutputs(text, _lastInterimTranslation);
+            translated = _lastInterimTranslation;
         }
+        SendInterimToOutputs(text, translated);
     }
 
     private async Task ProcessInterimTranslationQueueAsync()
@@ -388,6 +386,7 @@ public class Kikitan : IDisposable
                     continue;
                 }
 
+                string currentText;
                 lock (_interimLock)
                 {
                     if (_interimFinalized ||
@@ -400,8 +399,9 @@ public class Kikitan : IDisposable
                     _interimFailureCount = 0;
                     Log.Debug("[KKTN] Interim translation completed: desktop={Desktop}, elapsedMs={ElapsedMs}, sourceChars={SourceChars}, translationChars={TranslationChars}",
                         _isLoopback, timer.ElapsedMilliseconds, request.StableSource.Length, translated.Length);
-                    SendInterimToOutputs(_currentInterimText, translated, translationUpdate: true);
+                    currentText = _currentInterimText;
                 }
+                SendInterimToOutputs(currentText, translated, translationUpdate: true);
             }
         }
         catch (Exception e)
@@ -568,18 +568,10 @@ public class Kikitan : IDisposable
                     }
                     else
                     {
-                        await FinalTranslationLock.WaitAsync().ConfigureAwait(false);
-                        try
-                        {
-                            Log.Debug($"[KKTN] Translation started: desktop={_isLoopback}, translator={_translator.GetType().Name}, chars={item.Text.Length}");
-                            translated = _isLoopback
-                                ? _translator.Translate(item.Text, AppConfig.ConfigObject.TargetLanguage, AppConfig.ConfigObject.SourceLanguage)
-                                : _translator.Translate(item.Text, AppConfig.ConfigObject.SourceLanguage, AppConfig.ConfigObject.TargetLanguage);
-                        }
-                        finally
-                        {
-                            FinalTranslationLock.Release();
-                        }
+                        Log.Debug($"[KKTN] Translation started: desktop={_isLoopback}, translator={_translator.GetType().Name}, chars={item.Text.Length}");
+                        translated = _isLoopback
+                            ? _translator.Translate(item.Text, AppConfig.ConfigObject.TargetLanguage, AppConfig.ConfigObject.SourceLanguage)
+                            : _translator.Translate(item.Text, AppConfig.ConfigObject.SourceLanguage, AppConfig.ConfigObject.TargetLanguage);
                     }
                 }
                 catch (Exception e)
@@ -659,8 +651,7 @@ public class Kikitan : IDisposable
 
     public void ManualTranslate(string text)
     {
-        _manualBypass = true;
-        OnRecognition(text, true);
+        OnRecognition(text, true, manual: true);
     }
 
     public void Dispose()

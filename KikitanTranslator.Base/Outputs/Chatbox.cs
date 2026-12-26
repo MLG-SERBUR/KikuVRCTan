@@ -6,7 +6,7 @@ using Serilog;
 
 namespace KikitanTranslator.Base.Outputs;
 
-public class Chatbox : IOutput
+public class Chatbox : IOutput, IDisposable
 {
     private readonly Action? _onManualSendCompleted;
     private readonly object _rollingLock = new();
@@ -18,13 +18,15 @@ public class Chatbox : IOutput
     private string _lastSentText = "";
     private bool _lastSentWithNotification;
     private DateTime _pageHoldUntilUtc = DateTime.MinValue;
+    private DateTime _lastActivityUtc = DateTime.MinValue;
     private int _previewVersion;
+    private bool _disposed;
 
-    private const int RollingWindowTextElements = 140;
     private const int MaxChatboxLength = 144;
     private const int MaxChatboxLines = 9;
     private const int RetainedSegmentLimit = 32;
     private static readonly TimeSpan PageInterval = TimeSpan.FromMilliseconds(1500);
+    private static readonly TimeSpan HistoryExpiry = TimeSpan.FromSeconds(30);
 
     private sealed class RollingSegment(string primary, string? original)
     {
@@ -75,6 +77,7 @@ public class Chatbox : IOutput
             SetTyping(false);
             lock (_rollingLock)
             {
+                ExpireHistoryLocked();
                 EnqueueFinalLocked(recognized, translated);
                 if (_preview != null && PreviewMatchesFinal(_preview.Recognized, recognized))
                     _preview = null;
@@ -120,6 +123,7 @@ public class Chatbox : IOutput
         int manualCompletions = 0;
         lock (_rollingLock)
         {
+            ExpireHistoryLocked();
             pending.Translated = translated;
             pending.Manual = manual;
             pending.Completed = true;
@@ -144,10 +148,29 @@ public class Chatbox : IOutput
             for (var i = 0; i < manualCompletions; i++) _onManualSendCompleted();
     }
 
+    // Rolling history expires after a silence gap: without this,
+    // speech after a pause appends to stale finals and resends them.
+    private void ExpireHistoryLocked()
+    {
+        var now = DateTime.UtcNow;
+        if (now - _lastActivityUtc > HistoryExpiry &&
+            (_committed.Count > 0 || _preview != null || _pendingPages.Count > 0 || _lastSentText.Length > 0))
+        {
+            _committed.Clear();
+            _preview = null;
+            _pendingPages.Clear();
+            _pageHoldUntilUtc = DateTime.MinValue;
+            _lastSentText = "";
+            _lastSentWithNotification = false;
+        }
+        _lastActivityUtc = now;
+    }
+
     private void AddFinal(string recognized, string translated)
     {
         lock (_rollingLock)
         {
+            ExpireHistoryLocked();
             EnqueueFinalLocked(recognized, translated);
             if (_preview != null && PreviewMatchesFinal(_preview.Recognized, recognized))
                 _preview = null;
@@ -161,6 +184,7 @@ public class Chatbox : IOutput
 
         lock (_rollingLock)
         {
+            ExpireHistoryLocked();
             if (!AppConfig.ConfigObject.SpeechToTextOnly)
                 foreach (var segment in _committed) segment.Original = null;
 
@@ -250,8 +274,48 @@ public class Chatbox : IOutput
         SchedulePageTimerLocked(now);
     }
 
+    // Blank send clears VRChat chatbox, matching native behavior.
+    // In-flight finals still complete after.
+    public void Clear()
+    {
+        try
+        {
+            lock (_rollingLock)
+            {
+                if (_disposed) return;
+                _committed.Clear();
+                _preview = null;
+                _previewVersion++;
+                _pendingPages.Clear();
+                _pageHoldUntilUtc = DateTime.MinValue;
+                _lastSentText = "";
+                _lastSentWithNotification = false;
+                _lastActivityUtc = DateTime.UtcNow;
+                _pageTimer.Change(Timeout.Infinite, Timeout.Infinite);
+                OscChatbox.SendMessage("", true, false);
+            }
+            SetTyping(false);
+        }
+        catch (Exception e)
+        {
+            Log.Error($"[OSC]  Error clearing chatbox! Reason: {e}");
+        }
+    }
+
+    public void Dispose()
+    {
+        lock (_rollingLock)
+        {
+            _disposed = true;
+            _pendingPages.Clear();
+            _preview = null;
+            _pageTimer.Dispose();
+        }
+    }
+
     private void SchedulePageTimerLocked(DateTime now)
     {
+        if (_disposed) return;
         var needsFlush = _pendingPages.Count > 0 ||
                          (_pendingFinals.Count == 0 && _preview != null);
         var remaining = _pageHoldUntilUtc - now;
@@ -270,7 +334,9 @@ public class Chatbox : IOutput
         try
         {
             lock (_rollingLock)
-                AdvancePagesLocked();
+            {
+                if (!_disposed) AdvancePagesLocked();
+            }
         }
         catch (Exception e)
         {
@@ -280,6 +346,7 @@ public class Chatbox : IOutput
 
     private void SendRollingLocked(bool notification, bool includePreview)
     {
+        if (_disposed) return;
         var text = BuildRollingTextLocked(includePreview);
         if (text.Length == 0) return;
         if (text == _lastSentText && (!notification || _lastSentWithNotification)) return;
@@ -387,8 +454,7 @@ public class Chatbox : IOutput
     private static bool FitsWindow(string text)
     {
         if (text.Length > MaxChatboxLength) return false;
-        if (CountLines(text) > MaxChatboxLines) return false;
-        return StringInfo.ParseCombiningCharacters(text).Length <= RollingWindowTextElements;
+        return CountLines(text) <= MaxChatboxLines;
     }
 
     private static int CountLines(string text)
@@ -402,9 +468,7 @@ public class Chatbox : IOutput
     private static string KeepLastWithinLimits(string text)
     {
         var starts = StringInfo.ParseCombiningCharacters(text);
-        var startIndex = starts.Length > RollingWindowTextElements
-            ? starts.Length - RollingWindowTextElements
-            : 0;
+        var startIndex = 0;
         while (startIndex < starts.Length && text.Length - starts[startIndex] > MaxChatboxLength)
             startIndex++;
 
@@ -438,17 +502,24 @@ public class Chatbox : IOutput
         }
     }
 
-    // FORK: interim typed text while composing in the Send box. No
-    // notification SFX (third arg), truncated to the chatbox's
-    // 144-character limit. OSC sends are auto-sent messages, which
-    // VRChat's rate limiter does not count (2026.2.1: 5 manual
-    // messages per 5s); the caller throttles anyway.
+    // Interim typed text while composing in the Send box. No
+    // notification SFX. OSC rate-limit exemption is undocumented;
+    // caller throttles. Deferred while a final/page hold is active
+    // so drafts never clobber rolling speech pages.
     public void SendTypingPreview(string text)
     {
         try
         {
-            if (text.Length > 144) text = text[..144];
-            OscChatbox.SendMessage(PrepareArabic(text), true, false);
+            lock (_rollingLock)
+            {
+                if (_disposed || _pendingFinals.Count > 0 || _pendingPages.Count > 0
+                    || DateTime.UtcNow < _pageHoldUntilUtc)
+                    return;
+                var formatted = KeepLastWithinLimits(PrepareArabic(text));
+                OscChatbox.SendMessage(formatted, true, false);
+                _lastSentText = formatted;
+                _lastSentWithNotification = false;
+            }
         }
         catch (Exception e)
         {
