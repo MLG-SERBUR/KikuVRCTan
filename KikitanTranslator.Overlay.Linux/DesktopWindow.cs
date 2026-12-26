@@ -126,12 +126,15 @@ internal sealed class DesktopWindow : IDisposable
 
     // FORK: drawn size, same scale as Form1: half the screen per
     // default 2000px canvas, constant on-screen text size.
+    private const int ButtonSize = 26, ButtonGap = 6, ButtonMargin = 8;
+    private const int ControlWidth = ButtonMargin * 2 + ButtonSize * 2 + ButtonGap;
+
     private (int W, int H) DrawnSize()
     {
         if (_frame == null) return (0, 0);
         double scale = Math.Min((double)_screenWidth / 2 / FeedRenderer.MaxCanvasWidth,
-            (double)_screenWidth / _frame.Width);
-        return (Math.Max(1, (int)Math.Round(_frame.Width * scale)),
+            (double)(_screenWidth - ControlWidth) / _frame.Width);
+        return (ControlWidth + Math.Max(1, (int)Math.Round(_frame.Width * scale)),
                 Math.Max(1, (int)Math.Round(_frame.Height * scale)));
     }
 
@@ -202,6 +205,8 @@ internal sealed class DesktopWindow : IDisposable
     {
         if (!Available || !_visible || _frame == null) return;
         int w = _width, h = _height;
+        // Keep the window controls outside the caption, even on a full line.
+        int contentWidth = w - ControlWidth;
         var pixels = new byte[w * h * 4];
         var src = _frame.Pixels;
         int sw = _frame.Width, sh = _frame.Height;
@@ -211,9 +216,9 @@ internal sealed class DesktopWindow : IDisposable
             int y0 = Math.Clamp((int)Math.Floor(sy), 0, sh - 1);
             int y1 = Math.Min(y0 + 1, sh - 1);
             float fy = Math.Clamp(sy - y0, 0, 1);
-            for (int x = 0; x < w; x++)
+            for (int x = 0; x < contentWidth; x++)
             {
-                float sx = (x + 0.5f) * sw / w - 0.5f;
+                float sx = (x + 0.5f) * sw / contentWidth - 0.5f;
                 int x0 = Math.Clamp((int)Math.Floor(sx), 0, sw - 1);
                 int x1 = Math.Min(x0 + 1, sw - 1);
                 float fx = Math.Clamp(sx - x0, 0, 1);
@@ -257,9 +262,8 @@ internal sealed class DesktopWindow : IDisposable
 
     private void DrawButtons(byte[] pixels, int w, int h)
     {
-        const int btnSize = 26, btnGap = 6, btnMargin = 8;
-        _closeButton = (w - btnMargin - btnSize, btnMargin, btnSize);
-        _minButton = (_closeButton.X - btnGap - btnSize, btnMargin, btnSize);
+        _closeButton = (w - ButtonMargin - ButtonSize, ButtonMargin, ButtonSize);
+        _minButton = (_closeButton.X - ButtonGap - ButtonSize, ButtonMargin, ButtonSize);
         DrawButton(pixels, w, h, _minButton, minimize: true);
         DrawButton(pixels, w, h, _closeButton, minimize: false);
     }

@@ -14,6 +14,7 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <InternalsVisibleTo Include="FeedTests" />
         <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
         <!-- FORK (linux): SkiaSharp + HarfBuzz text rendering, the stack
              the Windows renderer used before DirectWrite replaced it.

@@ -64,6 +64,7 @@ internal sealed unsafe class OpenXrOverlay : IDisposable
     private Session _session;
     private bool _sessionRunning;
     private bool _sessionBegun;
+    private bool _submittedOverlay;
     private Space _viewSpace;
     private ActionSet _actionSet;
     private Silk.NET.OpenXR.Action _gripAction;
@@ -265,7 +266,9 @@ internal sealed unsafe class OpenXrOverlay : IDisposable
     {
         var requirements = new GraphicsRequirementsVulkan2KHR
         {
-            Type = XrStructureType.GraphicsRequirementsVulkan2Khr,
+            // Vulkan2 aliases the original Vulkan tags in OpenXR. Silk.NET
+            // 2.23 assigns different values to the aliases, which WiVRn rejects.
+            Type = XrStructureType.GraphicsRequirementsVulkanKhr,
         };
         Check(_getRequirements(_instance, _systemId, &requirements),
             "xrGetVulkanGraphicsRequirements2KHR");
@@ -287,7 +290,7 @@ internal sealed unsafe class OpenXrOverlay : IDisposable
             };
             var createInfo = new VulkanInstanceCreateInfoKHR
             {
-                Type = (XrStructureType)1000090004, // XR_TYPE_VULKAN_INSTANCE_CREATE_INFO_KHR
+                Type = XrStructureType.VulkanInstanceCreateInfoKhr,
                 SystemId = _systemId,
                 PfnGetInstanceProcAddr = new PfnVoidFunction((delegate* unmanaged[Cdecl]<void>)VulkanProcAddr),
                 VulkanCreateInfo = &vkCreateInfo,
@@ -347,7 +350,7 @@ internal sealed unsafe class OpenXrOverlay : IDisposable
         };
         var xrDeviceInfo = new VulkanDeviceCreateInfoKHR
         {
-            Type = (XrStructureType)1000090005, // XR_TYPE_VULKAN_DEVICE_CREATE_INFO_KHR
+            Type = XrStructureType.VulkanDeviceCreateInfoKhr,
             SystemId = _systemId,
             PfnGetInstanceProcAddr = new PfnVoidFunction((delegate* unmanaged[Cdecl]<void>)VulkanProcAddr),
             VulkanPhysicalDevice = new VkHandle(_physicalDevice.Handle),
@@ -412,7 +415,7 @@ internal sealed unsafe class OpenXrOverlay : IDisposable
     {
         var binding = new GraphicsBindingVulkan2KHR
         {
-            Type = XrStructureType.GraphicsBindingVulkan2Khr,
+            Type = XrStructureType.GraphicsBindingVulkanKhr,
             Instance = new VkHandle(_vkInstance.Handle),
             PhysicalDevice = new VkHandle(_physicalDevice.Handle),
             Device = new VkHandle(_device.Handle),
@@ -423,7 +426,9 @@ internal sealed unsafe class OpenXrOverlay : IDisposable
         {
             Type = XrStructureType.SessionCreateInfoOverlayExtx,
             Next = &binding,
-            SessionLayersPlacement = 1,
+            // Monado composites sessions in ascending order. WayVR uses 5
+            // for its entire session, including the opaque lobby skybox.
+            SessionLayersPlacement = 10,
         };
         var sessionInfo = new SessionCreateInfo
         {
@@ -656,6 +661,11 @@ internal sealed unsafe class OpenXrOverlay : IDisposable
                     Layers = pinned.Length > 0 ? ptrArray : null,
                 };
                 Check(_xr.EndFrame(_session, &endInfo), "xrEndFrame");
+                if (!_submittedOverlay && pinned.Length > 0)
+                {
+                    _submittedOverlay = true;
+                    OverlayLog.Write($"First OpenXR overlay frame submitted; layers: {pinned.Length}.");
+                }
             }
         }
     }
@@ -665,7 +675,7 @@ internal sealed unsafe class OpenXrOverlay : IDisposable
         var active = new ActiveActionSet { ActionSet = _actionSet };
         var sync = new ActionsSyncInfo
         {
-            Type = (XrStructureType)61, // XR_TYPE_ACTIONS_SYNC_INFO
+            Type = XrStructureType.ActionsSyncInfo,
             CountActiveActionSets = 1,
             ActiveActionSets = &active,
         };
@@ -811,7 +821,7 @@ internal sealed unsafe class OpenXrOverlay : IDisposable
         _xr.EnumerateSwapchainImages(handle, 0, &count, null);
         var images = new SwapchainImageVulkan2KHR[count];
         for (int i = 0; i < count; i++)
-            images[i].Type = XrStructureType.SwapchainImageVulkan2Khr;
+            images[i].Type = XrStructureType.SwapchainImageVulkanKhr;
         fixed (SwapchainImageVulkan2KHR* p = images)
             Check(_xr.EnumerateSwapchainImages(handle, count, &count,
                 (SwapchainImageBaseHeader*)p), "xrEnumerateSwapchainImages");
@@ -1009,6 +1019,7 @@ internal sealed unsafe class OpenXrOverlay : IDisposable
         _fence = default;
         _sessionBegun = false;
         _sessionRunning = false;
+        _submittedOverlay = false;
         _swapchainFormat = 0;
     }
 

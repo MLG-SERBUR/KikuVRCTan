@@ -6,20 +6,20 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <RootNamespace>KikitanTranslator.Tests</RootNamespace>
-        <!-- FORK (feed-overlay): verification for the feed pipe and the
-             DirectWrite feed renderer. Windows-only at runtime since the
-             SkiaSharp removal (DirectWrite is a Windows system DLL); CI
-             runs this on windows-latest. -->
+        <DefineConstants Condition="$([MSBuild]::IsOSPlatform('Linux'))">$(DefineConstants);LINUX</DefineConstants>
     </PropertyGroup>
 
     <ItemGroup>
       <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
-      <PackageReference Include="Vortice.Direct2D1" Version="3.8.3" />
+      <ProjectReference Condition="$([MSBuild]::IsOSPlatform('Linux'))" Include="../../KikitanTranslator.Overlay.Linux/KikitanTranslator.Overlay.Linux.csproj" />
     </ItemGroup>
 
-    <ItemGroup>
+    <ItemGroup Condition="!$([MSBuild]::IsOSPlatform('Linux'))">
+      <PackageReference Include="Vortice.Direct2D1" Version="3.8.3" />
       <Compile Include="..\..\KikitanTranslator.Overlay\FeedPipe.cs" />
       <Compile Include="..\..\KikitanTranslator.Overlay\FeedRenderer.cs" />
+    </ItemGroup>
+    <ItemGroup>
       <Compile Include="..\..\KikitanTranslator.Uno\FeedPipeWriter.cs" />
       <Compile Include="..\..\KikitanTranslator.Uno\TranslationFeed.cs" />
     </ItemGroup>

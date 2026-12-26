@@ -1,7 +1,6 @@
 // FORK (feed-overlay): exercises the real FeedPipeWriter ->
 // FeedPipeReader round-trip and renders real feed frames with
-// FeedRenderer.DrawFeedToFrame for visual inspection. Windows-only at
-// runtime since the renderer moved to DirectWrite.
+// FeedRenderer.DrawFeedToFrame for visual inspection.
 
 using KikitanTranslator.Overlay;
 using KikitanTranslator.Uno;
@@ -13,7 +12,12 @@ void Check(bool cond, string name)
     if (!cond) failures.Add(name);
 }
 
-// ---------- 1. MMF pipe round-trip (Windows-only; named maps unsupported on Linux) ----------
+// Keep the test feed separate from a running Linux overlay.
+var originalRuntime = Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR");
+var runtime = OperatingSystem.IsLinux() ? Directory.CreateTempSubdirectory("feed-tests-") : null;
+if (runtime != null) Environment.SetEnvironmentVariable("XDG_RUNTIME_DIR", runtime.FullName);
+
+// ---------- 1. MMF pipe round-trip ----------
 try
 {
     using var writer = new FeedPipeWriter();
@@ -43,9 +47,10 @@ try
     var s3 = reader.Read();
     Check(s3 != null && s3.Config.Hmd.Opacity == 50 && s3.Counter > s1!.Counter, "pipe: update detected via counter");
 }
-catch (PlatformNotSupportedException)
+finally
 {
-    Console.WriteLine("SKIP pipe tests: named memory maps are Windows-only");
+    if (runtime != null) Environment.SetEnvironmentVariable("XDG_RUNTIME_DIR", originalRuntime);
+    runtime?.Delete(recursive: true);
 }
 
 // ---------- 1b. JSON wire-format contract (no MMF needed) ----------
@@ -80,7 +85,7 @@ Directory.CreateDirectory("test-output");
 FeedFrame Render(string name, FeedPipeState state, int minBytes = 1000)
 {
     var frame = FeedRenderer.DrawFeedToFrame(state, state.Config.Desktop);
-    var png = FeedRenderer.EncodePng(frame);
+    var png = EncodePng(frame);
     File.WriteAllBytes(Path.Combine("test-output", name + ".png"), png);
     Console.WriteLine($"RENDER {name}: {frame.Width}x{frame.Height} ({png.Length} bytes)");
     Check(png.Length > minBytes, $"render {name}: non-trivial output");
@@ -173,7 +178,7 @@ Render("live", new FeedPipeState
             new() { Timestamp = new DateTime(2026, 10, 10, 12, 8, 5), FromDesktop = true, Original = "live interim transcription", Translation = "", IsLive = true },
         ],
     }, sttConfig.Desktop);
-    File.WriteAllBytes(Path.Combine("test-output", "live-stt-only.png"), FeedRenderer.EncodePng(frame));
+    File.WriteAllBytes(Path.Combine("test-output", "live-stt-only.png"), EncodePng(frame));
     // Two single-line entries render taller than the 240px minimum for
     // one. If the live entry were hidden (show-original off), only the
     // finalized entry would show (240px).
@@ -215,7 +220,7 @@ Render("live", new FeedPipeState
             new() { Timestamp = new DateTime(2026, 10, 10, 12, 7, 10), FromDesktop = true, Original = "live interim", Translation = "", IsLive = true },
         ],
     }, oneConfig.Desktop);
-    File.WriteAllBytes(Path.Combine("test-output", "live-maxentries.png"), FeedRenderer.EncodePng(frame));
+    File.WriteAllBytes(Path.Combine("test-output", "live-maxentries.png"), EncodePng(frame));
     // One single-line entry renders at the 240px minimum; two entries
     // are 278px. If the live entry counted, only it would show (240px).
     Check(frame.Height > 240, $"render live max-entries: height {frame.Height} (live extra, newest finalized kept)");
@@ -238,7 +243,7 @@ Render("no-timestamps", new FeedPipeState
     FeedFrame ShrinkFrame(string name, FeedPipeState state)
     {
         var frame = FeedRenderer.DrawFeedToFrame(state, state.Config.Desktop, shrinkToContent: true);
-        File.WriteAllBytes(Path.Combine("test-output", name + ".png"), FeedRenderer.EncodePng(frame));
+        File.WriteAllBytes(Path.Combine("test-output", name + ".png"), EncodePng(frame));
         return frame;
     }
     var bmp = ShrinkFrame("shrink-short", new FeedPipeState
@@ -261,3 +266,16 @@ Render("no-timestamps", new FeedPipeState
 
 Console.WriteLine(failures.Count == 0 ? "ALL PASS" : $"{failures.Count} FAILURES");
 return failures.Count;
+
+static byte[] EncodePng(FeedFrame frame)
+{
+#if LINUX
+    using var bitmap = new SkiaSharp.SKBitmap(frame.Width, frame.Height,
+        SkiaSharp.SKColorType.Rgba8888, SkiaSharp.SKAlphaType.Unpremul);
+    System.Runtime.InteropServices.Marshal.Copy(frame.Pixels, 0, bitmap.GetPixels(), frame.Pixels.Length);
+    using var data = bitmap.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
+    return data.ToArray();
+#else
+    return FeedRenderer.EncodePng(frame);
+#endif
+}
