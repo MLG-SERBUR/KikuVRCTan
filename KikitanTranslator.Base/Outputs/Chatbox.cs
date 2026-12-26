@@ -18,13 +18,15 @@ public class Chatbox : IOutput
     private string _lastSentText = "";
     private bool _lastSentWithNotification;
     private DateTime _pageHoldUntilUtc = DateTime.MinValue;
+    private DateTime _lastActivityUtc = DateTime.MinValue;
     private int _previewVersion;
 
-    private const int RollingWindowTextElements = 140;
+    private const int RollingWindowTextElements = 144;
     private const int MaxChatboxLength = 144;
     private const int MaxChatboxLines = 9;
     private const int RetainedSegmentLimit = 32;
     private static readonly TimeSpan PageInterval = TimeSpan.FromMilliseconds(1500);
+    private static readonly TimeSpan HistoryExpiry = TimeSpan.FromSeconds(30);
 
     private sealed class RollingSegment(string primary, string? original)
     {
@@ -75,6 +77,7 @@ public class Chatbox : IOutput
             SetTyping(false);
             lock (_rollingLock)
             {
+                ExpireHistoryLocked();
                 EnqueueFinalLocked(recognized, translated);
                 if (_preview != null && PreviewMatchesFinal(_preview.Recognized, recognized))
                     _preview = null;
@@ -120,6 +123,7 @@ public class Chatbox : IOutput
         int manualCompletions = 0;
         lock (_rollingLock)
         {
+            ExpireHistoryLocked();
             pending.Translated = translated;
             pending.Manual = manual;
             pending.Completed = true;
@@ -144,10 +148,24 @@ public class Chatbox : IOutput
             for (var i = 0; i < manualCompletions; i++) _onManualSendCompleted();
     }
 
+    // Rolling history expires after a silence gap: without this,
+    // speech after a pause appends to stale finals and resends them.
+    private void ExpireHistoryLocked()
+    {
+        var now = DateTime.UtcNow;
+        if (_committed.Count > 0 && now - _lastActivityUtc > HistoryExpiry)
+        {
+            _committed.Clear();
+            _preview = null;
+        }
+        _lastActivityUtc = now;
+    }
+
     private void AddFinal(string recognized, string translated)
     {
         lock (_rollingLock)
         {
+            ExpireHistoryLocked();
             EnqueueFinalLocked(recognized, translated);
             if (_preview != null && PreviewMatchesFinal(_preview.Recognized, recognized))
                 _preview = null;
@@ -161,6 +179,7 @@ public class Chatbox : IOutput
 
         lock (_rollingLock)
         {
+            ExpireHistoryLocked();
             if (!AppConfig.ConfigObject.SpeechToTextOnly)
                 foreach (var segment in _committed) segment.Original = null;
 
