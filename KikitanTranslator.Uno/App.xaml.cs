@@ -108,7 +108,7 @@ public partial class App : Application
 
         // Desktop overlay hosted in-process (trial): poll once a second
         // for running/enabled/SteamVR state; feed events refresh sooner.
-        _desktopOverlay = new DesktopOverlayWindow();
+        CreateDesktopOverlay(2);
         var timer = MainWindow.DispatcherQueue.CreateTimer();
         timer.Interval = TimeSpan.FromSeconds(1);
         timer.Tick += (_, _) => { if (Engine != null) _desktopOverlay.Refresh(Engine); };
@@ -119,6 +119,15 @@ public partial class App : Application
     }
 
     private DesktopOverlayWindow? _desktopOverlay;
+
+    private void CreateDesktopOverlay(int mode)
+    {
+        var old = _desktopOverlay;
+        _desktopOverlay = new DesktopOverlayWindow(mode);
+        _desktopOverlay.ModeChangeRequested += CreateDesktopOverlay;
+        old?.Destroy();
+        if (Engine != null) _desktopOverlay.Refresh(Engine);
+    }
 
     // FORK: window position/size persistence, beside the exe like
     // config.json (no AppData).
