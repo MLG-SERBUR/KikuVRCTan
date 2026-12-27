@@ -5,7 +5,7 @@ name: Build KikuVRCTan portable (fork)
 
 on:
   push:
-    branches: [master]
+    branches: [master, dev]
   workflow_dispatch:
 
 permissions:
@@ -21,7 +21,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: master
+          ref: ${{ github.ref_name }}
 
       - name: Setup .NET 10
         uses: actions/setup-dotnet@v4
@@ -46,7 +46,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: master
+          ref: ${{ github.ref_name }}
           # FORK: full history so version.txt can carry the commit
           # count as a monotonic build number for the updater.
           fetch-depth: 0
@@ -91,6 +91,7 @@ jobs:
           dotnet publish KikitanTranslator.Overlay/KikitanTranslator.Overlay.csproj -c Release -r win-x64 -p:InformationalVersion="$build+$env:GITHUB_SHA" -o KikitanTranslator.Uno/publish/app/overlay
           if ($LASTEXITCODE -ne 0) { throw "Overlay publish failed" }
           "$build $env:GITHUB_SHA" | Out-File -FilePath KikitanTranslator.Uno/publish/app/version.txt -NoNewline
+          $env:GITHUB_REF_NAME | Out-File -FilePath KikitanTranslator.Uno/publish/app/channel.txt -NoNewline
           # Runtime stamp: every non-project library version from
           # deps.json (runtime packs, WinAppSDK, Uno, packages) plus
           # hashes of the loose native payloads deps.json does not
@@ -135,7 +136,7 @@ jobs:
           $zip = [System.IO.Compression.ZipFile]::Open('KikuVRCTan-update.zip', 'Create')
           foreach ($file in Get-ChildItem $app -File |
               Where-Object { $_.Name -like 'KikuVRCTan.*' -or $_.Name -like 'KikitanTranslator.*' -or
-                $_.Name -in 'version.txt','manifest.txt' }) {
+                $_.Name -in 'version.txt','manifest.txt','channel.txt' }) {
             [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $file.FullName, $file.Name)
           }
           foreach ($file in Get-ChildItem "$app\overlay" -File) {
@@ -156,7 +157,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          $tag = "feed-overlay-latest"
+          $tag = if ($env:GITHUB_REF_NAME -eq "dev") { "feed-overlay-dev" } else { "feed-overlay-latest" }
           gh release view $tag 2>$null
           if ($LASTEXITCODE -ne 0) {
             gh release create $tag --prerelease `

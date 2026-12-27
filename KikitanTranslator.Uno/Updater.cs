@@ -7,13 +7,24 @@
 using System.Diagnostics;
 using System.IO.Compression;
 using System.Linq;
+using KikitanTranslator.Utility;
 using Serilog;
 
 namespace KikitanTranslator.Uno;
 
 public sealed class Updater
 {
-    private const string ReleaseBase = "https://github.com/MLG-SERBUR/KikuVRCTan/releases/download/feed-overlay-latest";
+    private static string ReleaseBase =>
+        "https://github.com/MLG-SERBUR/KikuVRCTan/releases/download/"
+        + (AppConfig.ConfigObject.UseDevBuilds ? "feed-overlay-dev" : "feed-overlay-latest");
+
+    // channel.txt ships in the zip ("master"/"dev"); dev builds
+    // auto-start, auto-restart on update, and seed the overlay.
+    internal static bool IsDevBuild =>
+        File.Exists(Path.Combine(AppContext.BaseDirectory, "channel.txt"))
+        && File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "channel.txt")).Trim() == "dev";
+    private static bool ChannelSwitch =>
+        IsDevBuild != AppConfig.ConfigObject.UseDevBuilds;
     private const string ZipName = "KikuVRCTan-portable.zip";
     private const string UpdateZipName = "KikuVRCTan-update.zip";
     private const string AppExe = "KikuVRCTan.exe";
@@ -325,6 +336,7 @@ public sealed class Updater
     {
         var (candidateBuild, candidateSha) = ParseVersion(candidate);
         var (currentBuild, currentSha) = ParseVersion(current);
+        if (ChannelSwitch && candidateSha != currentSha) return true;
         if (candidateBuild != currentBuild) return candidateBuild > currentBuild;
         // Same build number: only a different SHA with no build
         // number on either side (pre-build-number builds) counts.

@@ -212,6 +212,15 @@ public class ConfigObject : INotifyPropertyChanged
         }
     }
 
+    [JsonProperty("use_dev_builds")] private bool _useDevBuilds;
+
+    [JsonIgnore]
+    public bool UseDevBuilds
+    {
+        get => _useDevBuilds;
+        set { if (_useDevBuilds != value) { _useDevBuilds = value; OnPropertyChanged(); } }
+    }
+
     [JsonProperty("chatbox_wait_per_char_ms")] private int _chatboxWaitPerCharMs = 30;
 
     [JsonIgnore]

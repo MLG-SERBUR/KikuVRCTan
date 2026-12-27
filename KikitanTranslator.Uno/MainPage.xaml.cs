@@ -943,6 +943,7 @@ public sealed partial class MainPage : Page
                 _cfg.AutoUpdateMode = int.Parse(o.Code);
         };
         WireCheck(SendUserDataBox, v => _cfg.SendUserData = v);
+        WireCheck(UseDevBuildsBox, v => _cfg.UseDevBuilds = v);
         WireCheck(DesktopOverlayBox, v => _cfg.DesktopOverlayEnabled = v);
         WireCheck(DesktopOverlayHideWhenSteamVrBox, v => _cfg.DesktopOverlayHideWhenSteamVr = v);
         WireCheck(HmdEnabledBox, v => _cfg.OverlayHmdEnabled = v);
@@ -1093,6 +1094,7 @@ public sealed partial class MainPage : Page
             DisableWhenMutedBox.IsChecked = _cfg.DisableWhenMuted;
             SelectByCode(AutoUpdateCombo, _cfg.AutoUpdateMode.ToString());
             SendUserDataBox.IsChecked = _cfg.SendUserData;
+            UseDevBuildsBox.IsOn = _cfg.UseDevBuilds;
             DesktopOverlayBox.IsOn = _cfg.DesktopOverlayEnabled;
             DesktopOverlayHideWhenSteamVrBox.IsOn = _cfg.DesktopOverlayHideWhenSteamVr;
             HmdEnabledBox.IsOn = _cfg.OverlayHmdEnabled;
@@ -1406,6 +1408,7 @@ public sealed partial class MainPage : Page
             _updateDownloaded = true;
             UpdateButton.Content = T("Restart to update");
             UpdateButton.Visibility = Visibility.Visible;
+            if (Updater.IsDevBuild) _updater.ApplyAndRestart();
         });
         _updater.UpdateAvailable += () => DispatcherQueue.TryEnqueue(() =>
         {
@@ -1423,6 +1426,11 @@ public sealed partial class MainPage : Page
         App.ShouldShutdownUpdateCheck = () =>
             _cfg.AutoUpdateMode == 3 && !_updateDownloaded;
         App.ShutdownUpdateCheck = async () => await _updater.CheckAsync();
+        if (Updater.IsDevBuild)
+        {
+            _engine.Feed.Add(true, "Dev build overlay test seed.", "Dev build overlay test seed.");
+            _ = Task.Run(() => { try { _engine.Start(); } catch { } });
+        }
     }
 
     // FORK: Start/Stop block (recognizer connect, capture activation,
