@@ -16,7 +16,7 @@ public sealed class Updater
 {
     private static string ReleaseBase =>
         "https://github.com/MLG-SERBUR/KikuVRCTan/releases/download/"
-        + (AppConfig.ConfigObject.UseDevBuilds ? "feed-overlay-dev" : "feed-overlay-latest");
+        + (AppConfig.ConfigObject.UseDevBuilds ? "dev" : "feed-overlay-latest");
 
     // channel.txt ships in the zip ("master"/"dev"); dev builds
     // auto-start, auto-restart on update, and seed the overlay.
