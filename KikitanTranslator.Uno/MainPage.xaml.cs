@@ -249,6 +249,14 @@ public sealed partial class MainPage : Page
             _stickFeedBottom = FeedScroll.VerticalOffset >= FeedScroll.ScrollableHeight - 48;
         };
         FeedList.LayoutUpdated += (_, _) => PinFeedToBottom();
+        // User wheel up unsticks immediately — ViewChanged alone can't:
+        // frequent entries keep re-pinning, so its ignore-window never
+        // lapses and scroll-up fights the pin.
+        FeedScroll.PointerWheelChanged += (_, e) =>
+        {
+            if (e.GetCurrentPoint(FeedScroll).Properties.MouseWheelDelta > 0)
+                _stickFeedBottom = false;
+        };
         SettingsPane.SizeChanged += (_, _) => UpdateSettingsContentWidth();
         ViewportGrid.SizeChanged += (_, _) =>
         {
