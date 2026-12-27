@@ -1444,7 +1444,8 @@ public sealed partial class MainPage : Page
             _devFeedTimer.Tick += (_, _) =>
             {
                 n++;
-                _engine.Feed.Add(true, $"Dev feed test entry {n}.", $"Dev feed test entry {n}.");
+                var text = $"[{n}] " + DevTestText();
+                _engine.Feed.Add(true, text, text);
             };
             _devFeedTimer.Start();
             if (_engine.IsInitialized)
@@ -1452,6 +1453,30 @@ public sealed partial class MainPage : Page
             else
                 _engine.Initialized += () => _ = Task.Run(() => { try { _engine.Start(); } catch { } });
         }
+    }
+
+    // Dev-only: cohesive sentences, random count, so overlay width
+    // shrink/wrap and feed scroll get varied lengths to chew on.
+    private static string DevTestText()
+    {
+        string[] pool =
+        [
+            "Okay.",
+            "Wait, really?",
+            "That actually worked this time.",
+            "I was not expecting the overlay to resize like that.",
+            "The quick brown fox jumps over the lazy dog near the riverbank.",
+            "If the text wraps onto a second line, the panel should grow taller instead of clipping anything.",
+            "Sometimes a short reply says everything, and sometimes you need a whole paragraph to explain why the first attempt failed and what changed afterward.",
+            "She sells seashells by the seashore, but the shells she sells are surely seashells.",
+            "Honestly the hardest part was figuring out which setting controlled the dimming.",
+            "No way.",
+            "Let me think about that for a second before I answer.",
+            "The meeting moved to Thursday, so we have two extra days to finish the prototype and test it properly.",
+        ];
+        var count = Random.Shared.Next(1, 5);
+        return string.Join(" ", Enumerable.Range(0, count)
+            .Select(_ => pool[Random.Shared.Next(pool.Length)]));
     }
 
     // FORK: Start/Stop block (recognizer connect, capture activation,
