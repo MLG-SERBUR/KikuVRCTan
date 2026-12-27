@@ -730,6 +730,7 @@ public sealed partial class MainPage : Page
         WidthCmLeftLabel.Text = T("Width (cm):");
         WidthCmRightLabel.Text = T("Width (cm):");
         OpacityDesktopLabel.Text = T("Opacity %:");
+        LiveDimDesktopLabel.Text = T("Live text %:");
         OpacityHmdLabel.Text = T("Opacity %:");
         OpacityLeftLabel.Text = T("Opacity %:");
         OpacityRightLabel.Text = T("Opacity %:");
@@ -1009,6 +1010,7 @@ public sealed partial class MainPage : Page
         WireKeyLink(CloudflareTokenLink, "https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=%5B%7B%22key%22%3A%22ai%22%2C%22type%22%3A%22read%22%7D%5D&accountId=%2A&zoneId=all&name=KikuVRCTan");
 
         WireOpacity(OpacityDesktopSlider, OpacityDesktopValueLabel, v => _cfg.OverlayOpacityDesktop = v);
+        WireOpacity(LiveDimDesktopSlider, LiveDimDesktopValueLabel, v => _cfg.OverlayLiveDimPercentDesktop = v);
         WireOpacity(OpacityHmdSlider, OpacityHmdValueLabel, v => _cfg.OverlayOpacityHmd = v);
         WireOpacity(OpacityLeftSlider, OpacityLeftValueLabel, v => _cfg.OverlayOpacityLeft = v);
         WireOpacity(OpacityRightSlider, OpacityRightValueLabel, v => _cfg.OverlayOpacityRight = v);
@@ -1145,6 +1147,8 @@ public sealed partial class MainPage : Page
             CloudflareTokenBox.Text = _cfg.CloudflareApiToken;
             OpacityDesktopSlider.Value = Math.Clamp(_cfg.OverlayOpacityDesktop, 0, 100);
             OpacityDesktopValueLabel.Text = ((int)OpacityDesktopSlider.Value) + "%";
+            LiveDimDesktopSlider.Value = Math.Clamp(_cfg.OverlayLiveDimPercentDesktop, 0, 100);
+            LiveDimDesktopValueLabel.Text = ((int)LiveDimDesktopSlider.Value) + "%";
             OpacityHmdSlider.Value = Math.Clamp(_cfg.OverlayOpacityHmd, 10, 100);
             OpacityHmdValueLabel.Text = ((int)OpacityHmdSlider.Value) + "%";
             OpacityLeftSlider.Value = Math.Clamp(_cfg.OverlayOpacityLeft, 10, 100);
