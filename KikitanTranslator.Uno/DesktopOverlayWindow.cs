@@ -12,13 +12,15 @@ public sealed class DesktopOverlayWindow
 {
     private const uint WM_RENDER = 0x8001;
     private IntPtr _hwnd;
-    private string _text = "";
+    private string[] _entries = [];
     private float _fontSize = 32;
     private byte _panelAlpha = 160;
     private bool _visible;
     private bool _hiddenByUser;
     private bool _wasEnabled;
     private int _x = 100, _y = 100, _w = 720, _h = 360;
+    private bool _resizing;
+    private int _resizeStartX, _resizeStartW;
     private readonly WndProcDelegate _wndProc;
 
     public DesktopOverlayWindow()
@@ -44,7 +46,7 @@ public sealed class DesktopOverlayWindow
         if (entries.Count == 0 || _hiddenByUser) { SetVisible(false); return; }
         _fontSize = Math.Max(12, cfg.OverlayFontSizeDesktop / 2f);
         _panelAlpha = (byte)(Math.Clamp(cfg.OverlayOpacityDesktop, 0, 100) * 255 / 100);
-        _text = string.Join("\n", entries.Select(e => e.DisplayText(false, cfg.OverlayShowOriginalDesktop)));
+        _entries = entries.Select(e => e.DisplayText(false, cfg.OverlayShowOriginalDesktop)).ToArray();
         SetVisible(true);
         if (_hwnd != IntPtr.Zero) PostMessage(_hwnd, WM_RENDER, IntPtr.Zero, IntPtr.Zero);
     }
@@ -82,8 +84,9 @@ public sealed class DesktopOverlayWindow
     {
         switch (msg)
         {
-            case 0x0020: // WM_SETCURSOR
-                SetCursor(LoadCursor(IntPtr.Zero, (IntPtr)32512));
+            case 0x0020: // WM_SETCURSOR: size cursor on right edge
+                GetCursorPos(out var cp);
+                SetCursor(LoadCursor(IntPtr.Zero, (IntPtr)(cp.x - _x >= _w - 8 ? 32644 : 32512))); // IDC_SIZEWE / IDC_ARROW
                 return (IntPtr)1;
             case WM_RENDER:
                 Render();
@@ -92,7 +95,23 @@ public sealed class DesktopOverlayWindow
                 var mx = (short)(lParam.ToInt64() & 0xFFFF);
                 var my = (short)((lParam.ToInt64() >> 16) & 0xFFFF);
                 if (mx > _w - 40 && my < 36) { _hiddenByUser = true; SetVisible(false); Render(); }
+                else if (mx >= _w - 8)
+                {
+                    _resizing = true; _resizeStartX = mx; _resizeStartW = _w;
+                    SetCapture(hwnd);
+                }
                 else { ReleaseCapture(); SendMessage(hwnd, 0x00A1, (IntPtr)2, IntPtr.Zero); } // drag by caption
+                return IntPtr.Zero;
+            case 0x0200: // WM_MOUSEMOVE
+                if (_resizing)
+                {
+                    var mx2 = (short)(lParam.ToInt64() & 0xFFFF);
+                    _w = Math.Clamp(_resizeStartW + mx2 - _resizeStartX, 240, 4000);
+                    Render();
+                }
+                return IntPtr.Zero;
+            case 0x0202: // WM_LBUTTONUP
+                if (_resizing) { _resizing = false; ReleaseCapture(); SavePosition(); }
                 return IntPtr.Zero;
             case 0x0003: // WM_MOVE
                 _x = (short)(lParam.ToInt64() & 0xFFFF);
@@ -108,6 +127,7 @@ public sealed class DesktopOverlayWindow
         if (_hwnd == IntPtr.Zero) return;
         ShowWindow(_hwnd, _visible ? 4 : 0); // SW_SHOWNOACTIVATE / SW_HIDE
         if (!_visible) return;
+        FitHeight();
         var screenDc = GetDC(IntPtr.Zero);
         var memDc = CreateCompatibleDC(screenDc);
         var bmi = new BITMAPINFO
@@ -132,8 +152,40 @@ public sealed class DesktopOverlayWindow
         ReleaseDC(IntPtr.Zero, screenDc);
     }
 
-    // GDI+ into the DIB: transparent clear, semi-transparent panel,
-    // white caption text, close glyph.
+    // Old overlay (FeedRenderer): Arial, line height 1.42x font,
+    // entry gap 0.5x, separator lines, incoming #9ECBFF, panel hugs
+    // content. GDI+ AntiAliasGridFit is the closest to its DirectWrite
+    // grayscale AA (plain AntiAlias looked rough).
+    private float LineHeight => _fontSize * 1.42f;
+    private float EntryGap => _fontSize * 0.5f;
+    private const int Pad = 16;
+
+    private void FitHeight()
+    {
+        var dc = GetDC(IntPtr.Zero);
+        var startup = new GdiplusStartupInput { GdiplusVersion = 1 };
+        GdiplusStartup(out var token, ref startup, IntPtr.Zero);
+        try
+        {
+            GdipCreateFromHDC(dc, out var g);
+            GdipCreateFontFamilyFromName("Arial", IntPtr.Zero, out var family);
+            GdipCreateFont(family, _fontSize, 0, 2, out var font);
+            float h = Pad * 2;
+            foreach (var e in _entries)
+            {
+                var layout = new RectF { X = 0, Y = 0, Width = _w - Pad * 2, Height = 10000 };
+                GdipMeasureString(g, e, -1, font, ref layout, IntPtr.Zero, out var m, out _, out var lines);
+                h += Math.Max(lines, 1) * LineHeight + EntryGap;
+            }
+            if (_entries.Length > 0) h -= EntryGap;
+            GdipDeleteFont(font); GdipDeleteFontFamily(family); GdipDeleteGraphics(g);
+            var newH = Math.Max(48, (int)Math.Ceiling(h));
+            _y += _h - newH; // bottom edge stays put, grows upward
+            _h = newH;
+        }
+        finally { GdiplusShutdown(token); ReleaseDC(IntPtr.Zero, dc); }
+    }
+
     private void DrawText(IntPtr hdc)
     {
         var startup = new GdiplusStartupInput { GdiplusVersion = 1 };
@@ -141,26 +193,40 @@ public sealed class DesktopOverlayWindow
         try
         {
             GdipCreateFromHDC(hdc, out var g);
-            GdipSetTextRenderingHint(g, 4); // AntiAlias
+            GdipSetTextRenderingHint(g, 3); // AntiAliasGridFit
             GdipGraphicsClear(g, 0);
             GdipCreateSolidFill((uint)(_panelAlpha << 24), out var panelBrush);
             GdipFillRectangleI(g, panelBrush, 0, 0, _w, _h);
             GdipDeleteBrush(panelBrush);
-            GdipCreateFontFamilyFromName("Segoe UI", IntPtr.Zero, out var family);
+            GdipCreateFontFamilyFromName("Arial", IntPtr.Zero, out var family);
             GdipCreateFont(family, _fontSize, 0, 2, out var font); // unit pixel
-            GdipCreateSolidFill(0xFFFFFFFF, out var white);
+            GdipCreateSolidFill(0xFF9ECBFF, out var textBrush);
             GdipCreateSolidFill(0xB4000000, out var shadow);
-            var layout = new RectF { X = 16, Y = 0, Width = _w - 32, Height = _h };
-            GdipMeasureString(g, _text, -1, font, ref layout, IntPtr.Zero, out var measured, out _, out _);
-            var top = Math.Max(34, _h - 14 - measured.Height);
-            var shadowRect = new RectF { X = 18, Y = top + 2, Width = _w - 32, Height = _h - top };
-            GdipDrawString(g, _text, -1, font, ref shadowRect, IntPtr.Zero, shadow);
-            var rect = new RectF { X = 16, Y = top, Width = _w - 32, Height = _h - top };
-            GdipDrawString(g, _text, -1, font, ref rect, IntPtr.Zero, white);
+            GdipCreateSolidFill(0xFF3A3A3A, out var sepBrush);
+            float y = Pad;
+            for (var i = 0; i < _entries.Length; i++)
+            {
+                if (i > 0)
+                {
+                    GdipFillRectangleI(g, sepBrush, Pad, (int)(y - EntryGap / 2), _w - Pad * 2, 1);
+                }
+                var layout = new RectF { X = Pad, Y = y, Width = _w - Pad * 2, Height = _h - y };
+                GdipMeasureString(g, _entries[i], -1, font, ref layout, IntPtr.Zero, out _, out _, out var lines);
+                var shadowRect = new RectF { X = Pad + 1, Y = y + 1, Width = _w - Pad * 2, Height = _h - y };
+                GdipDrawString(g, _entries[i], -1, font, ref shadowRect, IntPtr.Zero, shadow);
+                GdipDrawString(g, _entries[i], -1, font, ref layout, IntPtr.Zero, textBrush);
+                y += Math.Max(lines, 1) * LineHeight + EntryGap;
+            }
+            GdipDeleteBrush(sepBrush);
             GdipDeleteBrush(shadow);
-            var closeRect = new RectF { X = _w - 34, Y = 4, Width = 28, Height = 28 };
-            GdipDrawString(g, "✕", -1, font, ref closeRect, IntPtr.Zero, white);
+            // Close glyph, small, top-right over panel.
+            GdipCreateFont(family, 14, 0, 2, out var closeFont);
+            GdipCreateSolidFill(0xFFFFFFFF, out var white);
+            var closeRect = new RectF { X = _w - 30, Y = 4, Width = 24, Height = 24 };
+            GdipDrawString(g, "\u2715", -1, closeFont, ref closeRect, IntPtr.Zero, white);
             GdipDeleteBrush(white);
+            GdipDeleteFont(closeFont);
+            GdipDeleteBrush(textBrush);
             GdipDeleteFont(font);
             GdipDeleteFontFamily(family);
             GdipDeleteGraphics(g);
@@ -221,6 +287,8 @@ public sealed class DesktopOverlayWindow
     [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam);
     [DllImport("user32.dll")] private static extern IntPtr SendMessage(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam);
     [DllImport("user32.dll")] private static extern bool ReleaseCapture();
+    [DllImport("user32.dll")] private static extern IntPtr SetCapture(IntPtr hwnd);
+    [DllImport("user32.dll")] private static extern bool GetCursorPos(out POINT point);
     [DllImport("user32.dll")] private static extern IntPtr LoadCursor(IntPtr instance, IntPtr name);
     [DllImport("user32.dll")] private static extern IntPtr SetCursor(IntPtr cursor);
     [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr hwnd, int cmd);
