@@ -137,7 +137,7 @@ public sealed class DesktopOverlayWindow
             hCursor = LoadCursor(IntPtr.Zero, (IntPtr)32512), // IDC_ARROW; null class cursor showed busy
         };
         RegisterClassEx(ref wc);
-        _hwnd = CreateWindowEx(0x80000 | 0x8 | 0x80, className, "KikuVRCTan Overlay", // LAYERED|TOPMOST|TOOLWINDOW
+        _hwnd = CreateWindowEx(0x80000 | 0x8 | 0x40000, className, "KikuVRCTan Overlay", // LAYERED|TOPMOST|APPWINDOW: own taskbar button, close from there
             0x80000000, _x, _y, _w, _h, IntPtr.Zero, IntPtr.Zero, wc.hInstance, IntPtr.Zero); // POPUP
         Render();
         while (GetMessage(out var msg, IntPtr.Zero, 0, 0) > 0)
@@ -164,8 +164,10 @@ public sealed class DesktopOverlayWindow
             case 0x0201: // WM_LBUTTONDOWN
                 var mx = (short)(lParam.ToInt64() & 0xFFFF);
                 var my = (short)((lParam.ToInt64() >> 16) & 0xFFFF);
-                if (mx > _w - 40 && my < 36) { _hiddenByUser = true; SetVisible(false); Render(); }
-                else { ReleaseCapture(); SendMessage(hwnd, 0x00A1, (IntPtr)2, IntPtr.Zero); } // drag by caption
+                ReleaseCapture(); SendMessage(hwnd, 0x00A1, (IntPtr)2, IntPtr.Zero); // drag by caption
+                return IntPtr.Zero;
+            case 0x0010: // WM_CLOSE (taskbar): hide until next enable cycle
+                _hiddenByUser = true; SetVisible(false); Render();
                 return IntPtr.Zero;
             case 0x0003: // WM_MOVE
                 _x = (short)(lParam.ToInt64() & 0xFFFF);
@@ -193,7 +195,6 @@ public sealed class DesktopOverlayWindow
         _y += _h - newH; // bottom edge stays put, grows upward
         _w = newW; _h = newH;
         var pixels = DownscalePremultiplied(frame, _w, _h);
-        DrawCloseButton(pixels, _w, _h);
         _cachedPixels = pixels;
         ApplyPixels(pixels);
     }
@@ -262,32 +263,6 @@ public sealed class DesktopOverlayWindow
             }
         }
         return dst;
-    }
-
-    // Old overlay's close button: 26px semi-transparent dark disc,
-    // white X, top-right over the frame. Hit region in WndProc.
-    private static void DrawCloseButton(byte[] px, int w, int h)
-    {
-        const int size = 26, margin = 8;
-        int cx = w - margin - size / 2, cy = margin + size / 2, radius = size / 2;
-        for (int y = Math.Max(0, cy - radius); y < Math.Min(h, cy + radius); y++)
-        for (int x = Math.Max(0, cx - radius); x < Math.Min(w, cx + radius); x++)
-        {
-            int dx = x - cx, dy = y - cy;
-            if (dx * dx + dy * dy > radius * radius) continue;
-            int d = (y * w + x) * 4;
-            bool glyph = Math.Abs(Math.Abs(dx) - Math.Abs(dy)) <= 1 && Math.Abs(dx) <= 5;
-            if (glyph) { px[d] = px[d + 1] = px[d + 2] = px[d + 3] = 255; }
-            else
-            {
-                // #141414 at alpha 160 over what's there (premultiplied).
-                const double a = 160 / 255.0;
-                px[d] = (byte)(0x14 * a + px[d] * (1 - a));
-                px[d + 1] = (byte)(0x14 * a + px[d + 1] * (1 - a));
-                px[d + 2] = (byte)(0x14 * a + px[d + 2] * (1 - a));
-                px[d + 3] = (byte)(160 + px[d + 3] * (1 - a));
-            }
-        }
     }
 
     private static string PositionPath => Path.Combine(AppContext.BaseDirectory, "desktop-overlay-window.json");
