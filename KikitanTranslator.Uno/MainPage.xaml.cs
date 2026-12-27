@@ -252,11 +252,14 @@ public sealed partial class MainPage : Page
         // User wheel up unsticks immediately — ViewChanged alone can't:
         // frequent entries keep re-pinning, so its ignore-window never
         // lapses and scroll-up fights the pin.
-        FeedScroll.PointerWheelChanged += (_, e) =>
-        {
-            if (e.GetCurrentPoint(FeedScroll).Properties.MouseWheelDelta > 0)
-                _stickFeedBottom = false;
-        };
+        // handledEventsToo: ScrollViewer marks wheel handled, plain
+        // subscription never fires for real wheel input.
+        FeedScroll.AddHandler(UIElement.PointerWheelChangedEvent,
+            new PointerEventHandler((_, e) =>
+            {
+                if (e.GetCurrentPoint(FeedScroll).Properties.MouseWheelDelta > 0)
+                    _stickFeedBottom = false;
+            }), handledEventsToo: true);
         SettingsPane.SizeChanged += (_, _) => UpdateSettingsContentWidth();
         ViewportGrid.SizeChanged += (_, _) =>
         {
