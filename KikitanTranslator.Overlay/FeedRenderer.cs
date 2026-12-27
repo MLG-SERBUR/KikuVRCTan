@@ -205,7 +205,7 @@ internal static class FeedRenderer
     /// see-through — the layered window blends it per-pixel — while the
     /// text stays opaque and readable. VR keeps the near-opaque 235.
     /// </summary>
-    internal static FeedFrame DrawFeedToFrame(FeedPipeState state, FeedPipeAnchorConfig render, bool shrinkToContent = false, byte backgroundAlpha = 235, byte liveAlpha = 153)
+    internal static FeedFrame DrawFeedToFrame(FeedPipeState state, FeedPipeAnchorConfig render, bool shrinkToContent = false, byte backgroundAlpha = 235, byte textAlpha = 255)
     {
         const int padding = 32;
 
@@ -359,13 +359,13 @@ internal static class FeedRenderer
                     // opacity, like the host feed's live entry) so they
                     // read as provisional.
                     DrawText(rt, dc, measurer, line.Ts, x, y,
-                        Brush(0x99, 0x99, 0x99, line.IsLive ? liveAlpha : (byte)255));
+                        Brush(0x99, 0x99, 0x99, line.IsLive ? (byte)(textAlpha * 153 / 255) : textAlpha));
                     x += measurer.Measure(line.Ts);
                 }
 
                 DrawText(rt, dc, measurer, line.Body, x, y,
                     Brush(line.Color.R, line.Color.G, line.Color.B,
-                        line.IsLive ? liveAlpha : (byte)255));
+                        line.IsLive ? (byte)(textAlpha * 153 / 255) : textAlpha));
 
                 y += lineHeight;
                 bool entryEnds = i + 1 >= lines.Count || lines[i + 1].FirstOfEntry;

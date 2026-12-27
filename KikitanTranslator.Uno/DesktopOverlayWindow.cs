@@ -24,7 +24,7 @@ public sealed class DesktopOverlayWindow
     private FeedPipeState? _state;
     private FeedPipeAnchorConfig _anchor = new();
     private byte _panelAlpha = 120;
-    private byte _liveAlpha = 153;
+    private byte _textAlpha = 255;
     private bool _visible;
     private bool _hiddenByUser;
     private bool _wasEnabled;
@@ -91,7 +91,7 @@ public sealed class DesktopOverlayWindow
         _state = new FeedPipeState
         {
             // Overlay messages carry no timestamp (log feed still has them).
-            Config = new FeedPipeConfig { TranscriptionOnly = cfg.SpeechToTextOnly },
+            Config = new FeedPipeConfig { TranscriptionOnly = cfg.SpeechToTextOnly, ShowTimestamps = false },
             Entries = entries,
         };
         _anchor = new FeedPipeAnchorConfig
@@ -102,7 +102,7 @@ public sealed class DesktopOverlayWindow
             MaxWidthPx = cfg.OverlayMaxWidthPx,
         };
         _panelAlpha = (byte)(Math.Clamp(cfg.OverlayOpacityDesktop, 0, 100) * 255 / 100);
-        _liveAlpha = (byte)(Math.Clamp(cfg.OverlayLiveDimPercentDesktop, 0, 100) * 255 / 100);
+        _textAlpha = (byte)(Math.Clamp(cfg.OverlayTextPercentDesktop, 0, 100) * 255 / 100);
         SetVisible(true);
         if (_hwnd != IntPtr.Zero) PostMessage(_hwnd, WM_RENDER, IntPtr.Zero, IntPtr.Zero);
     }
@@ -182,7 +182,7 @@ public sealed class DesktopOverlayWindow
         ShowWindow(_hwnd, _visible ? 4 : 0); // SW_SHOWNOACTIVATE / SW_HIDE
         if (!_visible || _state == null) return;
         FeedFrame frame;
-        try { frame = FeedRenderer.DrawFeedToFrame(_state, _anchor, shrinkToContent: true, backgroundAlpha: _panelAlpha, liveAlpha: _liveAlpha); }
+        try { frame = FeedRenderer.DrawFeedToFrame(_state, _anchor, shrinkToContent: true, backgroundAlpha: _panelAlpha, textAlpha: _textAlpha); }
         catch { return; } // absurd sizes etc: keep last frame
         // Old Form1 display scale: half the screen per 2000px canvas,
         // capped so a wider-than-screen frame fits the screen.

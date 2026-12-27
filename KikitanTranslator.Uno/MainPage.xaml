@@ -241,7 +241,7 @@
                                     <ColumnDefinition Width="100" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock x:Name="LiveDimDesktopLabel" Text="Live text %:" VerticalAlignment="Center" />
+                                <TextBlock x:Name="LiveDimDesktopLabel" Text="Text %:" VerticalAlignment="Center" />
                                 <Grid Grid.Column="1">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
@@ -837,7 +837,7 @@
                     <StackPanel>
                         <TextBlock x:Name="AutoUpdateLabel" Text="Auto-update:" Margin="0,0,0,2" />
                         <ComboBox x:Name="AutoUpdateCombo" HorizontalAlignment="Stretch" Margin="0,0,0,6" DisplayMemberPath="Name" />
-                        <ToggleSwitch x:Name="UseDevBuildsBox" Header="Use dev builds" OnContent="" OffContent="" MinWidth="0" Margin="0,0,0,6" />
+                        <CheckBox x:Name="UseDevBuildsBox" Content="Use dev builds" Margin="0,0,0,6" />
                         <Button x:Name="CheckUpdatesButton" Content="Check for updates" ContentTemplate="{StaticResource ButtonTextTemplate}"
                                 HorizontalAlignment="Left" MinHeight="36" Padding="8,4" Margin="0,0,0,6"
                                 Click="CheckUpdatesButton_Click" />

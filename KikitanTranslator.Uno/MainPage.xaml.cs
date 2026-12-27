@@ -730,7 +730,7 @@ public sealed partial class MainPage : Page
         WidthCmLeftLabel.Text = T("Width (cm):");
         WidthCmRightLabel.Text = T("Width (cm):");
         OpacityDesktopLabel.Text = T("Opacity %:");
-        LiveDimDesktopLabel.Text = T("Live text %:");
+        LiveDimDesktopLabel.Text = T("Text %:");
         OpacityHmdLabel.Text = T("Opacity %:");
         OpacityLeftLabel.Text = T("Opacity %:");
         OpacityRightLabel.Text = T("Opacity %:");
@@ -1010,7 +1010,7 @@ public sealed partial class MainPage : Page
         WireKeyLink(CloudflareTokenLink, "https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=%5B%7B%22key%22%3A%22ai%22%2C%22type%22%3A%22read%22%7D%5D&accountId=%2A&zoneId=all&name=KikuVRCTan");
 
         WireOpacity(OpacityDesktopSlider, OpacityDesktopValueLabel, v => _cfg.OverlayOpacityDesktop = v);
-        WireOpacity(LiveDimDesktopSlider, LiveDimDesktopValueLabel, v => _cfg.OverlayLiveDimPercentDesktop = v);
+        WireOpacity(LiveDimDesktopSlider, LiveDimDesktopValueLabel, v => _cfg.OverlayTextPercentDesktop = v);
         WireOpacity(OpacityHmdSlider, OpacityHmdValueLabel, v => _cfg.OverlayOpacityHmd = v);
         WireOpacity(OpacityLeftSlider, OpacityLeftValueLabel, v => _cfg.OverlayOpacityLeft = v);
         WireOpacity(OpacityRightSlider, OpacityRightValueLabel, v => _cfg.OverlayOpacityRight = v);
@@ -1099,7 +1099,7 @@ public sealed partial class MainPage : Page
             DisableWhenMutedBox.IsChecked = _cfg.DisableWhenMuted;
             SelectByCode(AutoUpdateCombo, _cfg.AutoUpdateMode.ToString());
             SendUserDataBox.IsChecked = _cfg.SendUserData;
-            UseDevBuildsBox.IsOn = _cfg.UseDevBuilds;
+            UseDevBuildsBox.IsChecked = _cfg.UseDevBuilds;
             DesktopOverlayBox.IsOn = _cfg.DesktopOverlayEnabled;
             DesktopOverlayHideWhenSteamVrBox.IsOn = _cfg.DesktopOverlayHideWhenSteamVr;
             HmdEnabledBox.IsOn = _cfg.OverlayHmdEnabled;
@@ -1147,7 +1147,7 @@ public sealed partial class MainPage : Page
             CloudflareTokenBox.Text = _cfg.CloudflareApiToken;
             OpacityDesktopSlider.Value = Math.Clamp(_cfg.OverlayOpacityDesktop, 0, 100);
             OpacityDesktopValueLabel.Text = ((int)OpacityDesktopSlider.Value) + "%";
-            LiveDimDesktopSlider.Value = Math.Clamp(_cfg.OverlayLiveDimPercentDesktop, 0, 100);
+            LiveDimDesktopSlider.Value = Math.Clamp(_cfg.OverlayTextPercentDesktop, 0, 100);
             LiveDimDesktopValueLabel.Text = ((int)LiveDimDesktopSlider.Value) + "%";
             OpacityHmdSlider.Value = Math.Clamp(_cfg.OverlayOpacityHmd, 10, 100);
             OpacityHmdValueLabel.Text = ((int)OpacityHmdSlider.Value) + "%";
@@ -1462,7 +1462,13 @@ public sealed partial class MainPage : Page
         string[] pool =
         [
             "Okay.",
+            "Yeah.",
+            "Hmm.",
             "Wait, really?",
+            "Got it.",
+            "Sounds good.",
+            "Oh nice.",
+            "Let me check.",
             "That actually worked this time.",
             "I was not expecting the overlay to resize like that.",
             "The quick brown fox jumps over the lazy dog near the riverbank.",
@@ -1476,7 +1482,7 @@ public sealed partial class MainPage : Page
         ];
         // Length breathes short -> long -> short over ~16 entries,
         // so overlay width visibly shrinks and grows in flow.
-        var count = 1 + (int)Math.Round(1.5 + 1.5 * Math.Sin(n * Math.PI / 8));
+        var count = 1 + (int)Math.Round(1 + Math.Sin(n * Math.PI / 8));
         return string.Join(" ", Enumerable.Range(0, count)
             .Select(_ => pool[Random.Shared.Next(pool.Length)]));
     }

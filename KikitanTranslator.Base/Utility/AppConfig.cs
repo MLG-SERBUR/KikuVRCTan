@@ -622,17 +622,17 @@ public class ConfigObject : INotifyPropertyChanged
 
     // Live (interim) desktop text opacity %; 60 = old hardcoded dim,
     // 100 = no dimming.
-    [JsonProperty("overlay_live_dim_percent_desktop")] private int _overlayLiveDimPercentDesktop = 60;
+    [JsonProperty("overlay_text_percent_desktop")] private int _overlayTextPercentDesktop = 100;
 
     [JsonIgnore]
-    public int OverlayLiveDimPercentDesktop
+    public int OverlayTextPercentDesktop
     {
-        get => _overlayLiveDimPercentDesktop;
+        get => _overlayTextPercentDesktop;
         set
         {
-            if (_overlayLiveDimPercentDesktop != value)
+            if (_overlayTextPercentDesktop != value)
             {
-                _overlayLiveDimPercentDesktop = value;
+                _overlayTextPercentDesktop = value;
                 OnPropertyChanged();
             }
         }
