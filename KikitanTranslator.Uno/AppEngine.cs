@@ -322,8 +322,9 @@ public sealed class AppEngine : IDisposable
             // running (when the setting is on) — the VR overlays cover it.
             // Checked fresh on every push, so starting/stopping SteamVR
             // mid-session takes effect on the next feed frame.
-            DesktopOverlay = cfg.DesktopOverlayEnabled
-                && !(cfg.DesktopOverlayHideWhenSteamVr && IsSteamVrActive()),
+            // Desktop overlay is hosted by the main app now; the overlay
+            // process only renders the VR anchors.
+            DesktopOverlay = false,
             Running = _running,
             TranscriptionOnly = cfg.SpeechToTextOnly,
             Desktop = AnchorConfig(cfg.OverlayFontSizeDesktop, cfg.OverlayMaxEntriesDesktop, cfg.OverlayWidthCmDesktop, cfg.OverlayOpacityDesktop, cfg.OverlayDisplayDurationSecDesktop, cfg.OverlayFadeoutDurationSecDesktop, cfg.OverlayShowOriginalDesktop, cfg.OverlayMaxWidthPx),

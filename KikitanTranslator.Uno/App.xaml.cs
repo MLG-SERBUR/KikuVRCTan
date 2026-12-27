@@ -105,7 +105,20 @@ public partial class App : Application
         // feed pipe) runs on a background thread; MainPage keeps Start
         // disabled until AppEngine.Initialized fires.
         _ = Task.Run(() => Engine?.Initialize());
+
+        // Desktop overlay hosted in-process (trial): poll once a second
+        // for running/enabled/SteamVR state; feed events refresh sooner.
+        _desktopOverlay = new DesktopOverlayWindow();
+        var timer = MainWindow.DispatcherQueue.CreateTimer();
+        timer.Interval = TimeSpan.FromSeconds(1);
+        timer.Tick += (_, _) => { if (Engine != null) _desktopOverlay.Refresh(Engine); };
+        timer.Start();
+        if (Engine != null)
+            Engine.Feed.EntryAdded += _ => MainWindow.DispatcherQueue.TryEnqueue(
+                () => { if (Engine != null) _desktopOverlay.Refresh(Engine); });
     }
+
+    private DesktopOverlayWindow? _desktopOverlay;
 
     // FORK: window position/size persistence, beside the exe like
     // config.json (no AppData).
