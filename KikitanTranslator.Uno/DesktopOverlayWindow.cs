@@ -19,6 +19,7 @@ namespace KikitanTranslator.Uno;
 public sealed class DesktopOverlayWindow
 {
     private const uint WM_RENDER = 0x8001;
+    private const uint WM_FADE = 0x8002;
     private IntPtr _hwnd;
     private FeedPipeState? _state;
     private FeedPipeAnchorConfig _anchor = new();
@@ -29,6 +30,15 @@ public sealed class DesktopOverlayWindow
     private bool _wasEnabled;
     private int _x = 100, _y = 100, _w = 720, _h = 360;
     private readonly WndProcDelegate _wndProc;
+    // Display duration: whole frame hides that long after the last
+    // feed change (old Form1.SetFeedImage), fading over the fadeout
+    // duration before expiry (desktop fade config; old desktop hid
+    // abruptly, fade was VR-only). 0 display sec = always.
+    private int _displaySec;
+    private int _fadeSec;
+    private string _signature = "";
+    private DateTime _lastChange = DateTime.Now;
+    private byte[]? _cachedPixels;
 
     public DesktopOverlayWindow()
     {
@@ -36,6 +46,13 @@ public sealed class DesktopOverlayWindow
         _wndProc = WndProc;
         var thread = new Thread(RunWindow) { IsBackground = true, Name = "DesktopOverlay" };
         thread.Start();
+        // Fade/expiry ticks reuse cached pixels; full renders stay on
+        // feed changes + the 1s Refresh poll.
+        _ = new Timer(_ =>
+        {
+            if (_visible && _displaySec > 0 && _hwnd != IntPtr.Zero)
+                PostMessage(_hwnd, WM_FADE, IntPtr.Zero, IntPtr.Zero);
+        }, null, 100, 100);
     }
 
     public void Refresh(AppEngine engine)
@@ -65,6 +82,12 @@ public sealed class DesktopOverlayWindow
                 IsLive = true,
             });
         if (entries.Count == 0 || _hiddenByUser) { SetVisible(false); return; }
+        _displaySec = Math.Max(0, cfg.OverlayDisplayDurationSecDesktop);
+        _fadeSec = Math.Max(0, cfg.OverlayFadeoutDurationSecDesktop);
+        var last = entries[^1];
+        var signature = $"{entries.Count}|{last.Timestamp.Ticks}|{last.Original}|{last.Translation}|{last.IsLive}";
+        if (signature != _signature) { _signature = signature; _lastChange = DateTime.Now; }
+        if (Expired()) { SetVisible(false); return; }
         _state = new FeedPipeState
         {
             // Overlay messages carry no timestamp (log feed still has them).
@@ -82,6 +105,17 @@ public sealed class DesktopOverlayWindow
         _liveAlpha = (byte)(Math.Clamp(cfg.OverlayLiveDimPercentDesktop, 0, 100) * 255 / 100);
         SetVisible(true);
         if (_hwnd != IntPtr.Zero) PostMessage(_hwnd, WM_RENDER, IntPtr.Zero, IntPtr.Zero);
+    }
+
+    private bool Expired() =>
+        _displaySec > 0 && (DateTime.Now - _lastChange).TotalSeconds >= _displaySec;
+
+    private byte AlphaFactor()
+    {
+        if (_displaySec <= 0 || _fadeSec <= 0) return 255;
+        double remaining = _displaySec - (DateTime.Now - _lastChange).TotalSeconds;
+        if (remaining >= _fadeSec) return 255;
+        return (byte)Math.Clamp(255 * remaining / _fadeSec, 0, 255);
     }
 
     private void SetVisible(bool visible)
@@ -123,6 +157,10 @@ public sealed class DesktopOverlayWindow
             case WM_RENDER:
                 Render();
                 return IntPtr.Zero;
+            case WM_FADE:
+                if (Expired()) { _visible = false; ShowWindow(hwnd, 0); }
+                else if (_visible && _cachedPixels != null) ApplyPixels(_cachedPixels);
+                return IntPtr.Zero;
             case 0x0201: // WM_LBUTTONDOWN
                 var mx = (short)(lParam.ToInt64() & 0xFFFF);
                 var my = (short)((lParam.ToInt64() >> 16) & 0xFFFF);
@@ -156,7 +194,12 @@ public sealed class DesktopOverlayWindow
         _w = newW; _h = newH;
         var pixels = DownscalePremultiplied(frame, _w, _h);
         DrawCloseButton(pixels, _w, _h);
+        _cachedPixels = pixels;
+        ApplyPixels(pixels);
+    }
 
+    private void ApplyPixels(byte[] pixels)
+    {
         var screenDc = GetDC(IntPtr.Zero);
         var memDc = CreateCompatibleDC(screenDc);
         var bmi = new BITMAPINFO
@@ -173,7 +216,7 @@ public sealed class DesktopOverlayWindow
         var size = new SIZE { cx = _w, cy = _h };
         var src = new POINT { x = 0, y = 0 };
         var dst = new POINT { x = _x, y = _y };
-        var blend = new BLENDFUNCTION { BlendOp = 0, BlendFlags = 0, SourceConstantAlpha = 255, AlphaFormat = 1 };
+        var blend = new BLENDFUNCTION { BlendOp = 0, BlendFlags = 0, SourceConstantAlpha = AlphaFactor(), AlphaFormat = 1 };
         UpdateLayeredWindow(_hwnd, screenDc, ref dst, ref size, memDc, ref src, 0, ref blend, 2); // ULW_ALPHA
         SelectObject(memDc, old);
         DeleteObject(dib);
