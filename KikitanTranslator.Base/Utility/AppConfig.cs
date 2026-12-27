@@ -638,6 +638,23 @@ public class ConfigObject : INotifyPropertyChanged
         }
     }
 
+    // Desktop overlay corner radius, display px (0 = square).
+    [JsonProperty("overlay_corner_radius_desktop")] private int _overlayCornerRadiusDesktop = 20;
+
+    [JsonIgnore]
+    public int OverlayCornerRadiusDesktop
+    {
+        get => _overlayCornerRadiusDesktop;
+        set
+        {
+            if (_overlayCornerRadiusDesktop != value)
+            {
+                _overlayCornerRadiusDesktop = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
     [JsonProperty("overlay_opacity_hmd")] private int _overlayOpacityHmd = 85;
 
     [JsonIgnore]

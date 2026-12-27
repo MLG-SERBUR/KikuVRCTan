@@ -226,7 +226,7 @@
                                     <ColumnDefinition Width="100" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock x:Name="OpacityDesktopLabel" Text="Opacity %:" VerticalAlignment="Center" />
+                                <TextBlock x:Name="OpacityDesktopLabel" Text="Opacity" VerticalAlignment="Center" />
                                 <Grid Grid.Column="1">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
@@ -241,7 +241,7 @@
                                     <ColumnDefinition Width="100" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock x:Name="LiveDimDesktopLabel" Text="Text %:" VerticalAlignment="Center" />
+                                <TextBlock x:Name="LiveDimDesktopLabel" Text="Brightness" VerticalAlignment="Center" />
                                 <Grid Grid.Column="1">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
@@ -249,6 +249,21 @@
                                     </Grid.ColumnDefinitions>
                                     <Slider x:Name="LiveDimDesktopSlider" Minimum="0" Maximum="100" StepFrequency="1" />
                                     <TextBlock x:Name="LiveDimDesktopValueLabel" Grid.Column="1" VerticalAlignment="Center" Text="60%" />
+                                </Grid>
+                            </Grid>
+                            <Grid Margin="0,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="CornerRadiusDesktopLabel" Text="Corner radius" VerticalAlignment="Center" />
+                                <Grid Grid.Column="1">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="44" />
+                                    </Grid.ColumnDefinitions>
+                                    <Slider x:Name="CornerRadiusDesktopSlider" Minimum="0" Maximum="40" StepFrequency="1" />
+                                    <TextBlock x:Name="CornerRadiusDesktopValueLabel" Grid.Column="1" VerticalAlignment="Center" Text="20" />
                                 </Grid>
                             </Grid>
                             <Grid>

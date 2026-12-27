@@ -25,6 +25,7 @@ public sealed class DesktopOverlayWindow
     private FeedPipeAnchorConfig _anchor = new();
     private byte _panelAlpha = 120;
     private byte _textAlpha = 255;
+    private int _cornerRadius = 20; // display px
     private bool _visible;
     private bool _hiddenByUser;
     private bool _wasEnabled;
@@ -103,6 +104,7 @@ public sealed class DesktopOverlayWindow
         };
         _panelAlpha = (byte)(Math.Clamp(cfg.OverlayOpacityDesktop, 0, 100) * 255 / 100);
         _textAlpha = (byte)(Math.Clamp(cfg.OverlayTextPercentDesktop, 0, 100) * 255 / 100);
+        _cornerRadius = Math.Clamp(cfg.OverlayCornerRadiusDesktop, 0, 40);
         SetVisible(true);
         if (_hwnd != IntPtr.Zero) PostMessage(_hwnd, WM_RENDER, IntPtr.Zero, IntPtr.Zero);
     }
@@ -139,6 +141,7 @@ public sealed class DesktopOverlayWindow
         RegisterClassEx(ref wc);
         _hwnd = CreateWindowEx(0x80000 | 0x8 | 0x40000, className, "KikuVRCTan Overlay", // LAYERED|TOPMOST|APPWINDOW: own taskbar button, close from there
             0x80000000, _x, _y, _w, _h, IntPtr.Zero, IntPtr.Zero, wc.hInstance, IntPtr.Zero); // POPUP
+        SetOverlayAppId(_hwnd);
         Render();
         while (GetMessage(out var msg, IntPtr.Zero, 0, 0) > 0)
         {
@@ -164,6 +167,7 @@ public sealed class DesktopOverlayWindow
             case 0x0201: // WM_LBUTTONDOWN
                 var mx = (short)(lParam.ToInt64() & 0xFFFF);
                 var my = (short)((lParam.ToInt64() >> 16) & 0xFFFF);
+                if (mx > _w - 16 && my < 16) { _hiddenByUser = true; SetVisible(false); Render(); return IntPtr.Zero; }
                 ReleaseCapture(); SendMessage(hwnd, 0x00A1, (IntPtr)2, IntPtr.Zero); // drag by caption
                 return IntPtr.Zero;
             case 0x0010: // WM_CLOSE (taskbar): hide until next enable cycle
@@ -183,18 +187,20 @@ public sealed class DesktopOverlayWindow
         if (_hwnd == IntPtr.Zero) return;
         ShowWindow(_hwnd, _visible ? 4 : 0); // SW_SHOWNOACTIVATE / SW_HIDE
         if (!_visible || _state == null) return;
-        FeedFrame frame;
-        try { frame = FeedRenderer.DrawFeedToFrame(_state, _anchor, shrinkToContent: true, backgroundAlpha: _panelAlpha, textAlpha: _textAlpha); }
-        catch { return; } // absurd sizes etc: keep last frame
         // Old Form1 display scale: half the screen per 2000px canvas,
         // capped so a wider-than-screen frame fits the screen.
         int screenW = Math.Max(640, GetSystemMetrics(0)); // SM_CXSCREEN
-        double scale = Math.Min(screenW / 2.0 / FeedRenderer.MaxCanvasWidth, (double)screenW / frame.Width);
+        double baseScale = screenW / 2.0 / FeedRenderer.MaxCanvasWidth;
+        FeedFrame frame;
+        try { frame = FeedRenderer.DrawFeedToFrame(_state, _anchor, shrinkToContent: true, backgroundAlpha: _panelAlpha, textAlpha: _textAlpha, cornerRadius: (float)(_cornerRadius / baseScale)); }
+        catch { return; } // absurd sizes etc: keep last frame
+        double scale = Math.Min(baseScale, (double)screenW / frame.Width);
         int newW = Math.Max(1, (int)Math.Round(frame.Width * scale));
         int newH = Math.Max(1, (int)Math.Round(frame.Height * scale));
         _y += _h - newH; // bottom edge stays put, grows upward
         _w = newW; _h = newH;
         var pixels = DownscalePremultiplied(frame, _w, _h);
+        DrawCloseGlyph(pixels, _w, _h);
         _cachedPixels = pixels;
         ApplyPixels(pixels);
     }
@@ -264,6 +270,60 @@ public sealed class DesktopOverlayWindow
         }
         return dst;
     }
+
+    // Small X glyph only (no disc), very corner; 16px hit region.
+    private static void DrawCloseGlyph(byte[] px, int w, int h)
+    {
+        for (int i = 0; i < 8; i++)
+        {
+            foreach (var (x, y) in new[] { (w - 11 + i, 3 + i), (w - 4 - i, 3 + i) })
+            {
+                if (x < 0 || x >= w || y < 0 || y >= h) continue;
+                int d = (y * w + x) * 4;
+                px[d] = px[d + 1] = px[d + 2] = px[d + 3] = 255;
+            }
+        }
+    }
+
+    // Distinct AppUserModelID on this HWND only, so the taskbar does
+    // not group the overlay under the main window. Per-window
+    // System.AppUserModel.ID via SHGetPropertyStoreForWindow;
+    // process-wide SetCurrentProcessExplicitAppUserModelID would
+    // regroup the main window too.
+    private static void SetOverlayAppId(IntPtr hwnd)
+    {
+        try
+        {
+            var iid = new Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"); // IPropertyStore
+            if (SHGetPropertyStoreForWindow(hwnd, ref iid, out var store) != 0 || store == IntPtr.Zero) return;
+            try
+            {
+                var vtable = Marshal.ReadIntPtr(store);
+                // IPropertyStore: IUnknown(3) GetCount GetAt GetValue SetValue Commit
+                var setValue = Marshal.GetDelegateForFunctionPointer<SetValueDelegate>(Marshal.ReadIntPtr(vtable, 6 * IntPtr.Size));
+                var commit = Marshal.GetDelegateForFunctionPointer<CommitDelegate>(Marshal.ReadIntPtr(vtable, 7 * IntPtr.Size));
+                var key = new PropertyKey { FmtId = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5E3"), Pid = 5 }; // PKEY_AppUserModel_ID
+                var value = new PropVariant { Vt = 31, Ptr = Marshal.StringToCoTaskMemUni("MLG-SERBUR.KikuVRCTan.Overlay") }; // VT_LPWSTR
+                try { setValue(store, ref key, ref value); commit(store); }
+                finally { PropVariantClear(ref value); }
+            }
+            finally { Marshal.Release(store); }
+        }
+        catch { /* grouping cosmetic; never break overlay */ }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PropertyKey { public Guid FmtId; public uint Pid; }
+    [StructLayout(LayoutKind.Explicit)]
+    private struct PropVariant
+    {
+        [FieldOffset(0)] public ushort Vt;
+        [FieldOffset(8)] public IntPtr Ptr;
+    }
+    private delegate int SetValueDelegate(IntPtr store, ref PropertyKey key, ref PropVariant value);
+    private delegate int CommitDelegate(IntPtr store);
+    [DllImport("shell32.dll")] private static extern int SHGetPropertyStoreForWindow(IntPtr hwnd, ref Guid iid, out IntPtr store);
+    [DllImport("ole32.dll")] private static extern int PropVariantClear(ref PropVariant value);
 
     private static string PositionPath => Path.Combine(AppContext.BaseDirectory, "desktop-overlay-window.json");
     private void RestorePosition()

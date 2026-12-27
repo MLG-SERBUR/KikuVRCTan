@@ -729,8 +729,9 @@ public sealed partial class MainPage : Page
         WidthCmHmdLabel.Text = T("Width (cm):");
         WidthCmLeftLabel.Text = T("Width (cm):");
         WidthCmRightLabel.Text = T("Width (cm):");
-        OpacityDesktopLabel.Text = T("Opacity %:");
-        LiveDimDesktopLabel.Text = T("Text %:");
+        OpacityDesktopLabel.Text = T("Opacity");
+        LiveDimDesktopLabel.Text = T("Brightness");
+        CornerRadiusDesktopLabel.Text = T("Corner radius");
         OpacityHmdLabel.Text = T("Opacity %:");
         OpacityLeftLabel.Text = T("Opacity %:");
         OpacityRightLabel.Text = T("Opacity %:");
@@ -1011,20 +1012,21 @@ public sealed partial class MainPage : Page
 
         WireOpacity(OpacityDesktopSlider, OpacityDesktopValueLabel, v => _cfg.OverlayOpacityDesktop = v);
         WireOpacity(LiveDimDesktopSlider, LiveDimDesktopValueLabel, v => _cfg.OverlayTextPercentDesktop = v);
+        WireOpacity(CornerRadiusDesktopSlider, CornerRadiusDesktopValueLabel, v => _cfg.OverlayCornerRadiusDesktop = v, suffix: "");
         WireOpacity(OpacityHmdSlider, OpacityHmdValueLabel, v => _cfg.OverlayOpacityHmd = v);
         WireOpacity(OpacityLeftSlider, OpacityLeftValueLabel, v => _cfg.OverlayOpacityLeft = v);
         WireOpacity(OpacityRightSlider, OpacityRightValueLabel, v => _cfg.OverlayOpacityRight = v);
     }
 
     // FORK: one opacity slider per VR anchor; the desktop anchor has none.
-    private void WireOpacity(Slider slider, TextBlock label, Action<int> set)
+    private void WireOpacity(Slider slider, TextBlock label, Action<int> set, string suffix = "%")
     {
         slider.ValueChanged += (_, args) =>
         {
             if (_loading) return;
             var v = (int)Math.Round(args.NewValue);
             set(v);
-            label.Text = v + "%";
+            label.Text = v + suffix;
         };
     }
 
@@ -1149,6 +1151,8 @@ public sealed partial class MainPage : Page
             OpacityDesktopValueLabel.Text = ((int)OpacityDesktopSlider.Value) + "%";
             LiveDimDesktopSlider.Value = Math.Clamp(_cfg.OverlayTextPercentDesktop, 0, 100);
             LiveDimDesktopValueLabel.Text = ((int)LiveDimDesktopSlider.Value) + "%";
+            CornerRadiusDesktopSlider.Value = Math.Clamp(_cfg.OverlayCornerRadiusDesktop, 0, 40);
+            CornerRadiusDesktopValueLabel.Text = ((int)CornerRadiusDesktopSlider.Value).ToString();
             OpacityHmdSlider.Value = Math.Clamp(_cfg.OverlayOpacityHmd, 10, 100);
             OpacityHmdValueLabel.Text = ((int)OpacityHmdSlider.Value) + "%";
             OpacityLeftSlider.Value = Math.Clamp(_cfg.OverlayOpacityLeft, 10, 100);
@@ -1455,36 +1459,29 @@ public sealed partial class MainPage : Page
         }
     }
 
-    // Dev-only: cohesive sentences, random count, so overlay width
-    // shrink/wrap and feed scroll get varied lengths to chew on.
+    // Dev-only: predictable waves — 6 short entries, then 6 long,
+    // repeat — so overlay width shrink/grow is easy to watch.
+    // Sequential pool picks, no randomness.
     private static string DevTestText(int n)
     {
-        string[] pool =
+        string[] shorts =
         [
-            "Okay.",
-            "Yeah.",
-            "Hmm.",
-            "Wait, really?",
-            "Got it.",
-            "Sounds good.",
-            "Oh nice.",
-            "Let me check.",
-            "That actually worked this time.",
-            "I was not expecting the overlay to resize like that.",
-            "The quick brown fox jumps over the lazy dog near the riverbank.",
-            "If the text wraps onto a second line, the panel should grow taller instead of clipping anything.",
-            "Sometimes a short reply says everything, and sometimes you need a whole paragraph to explain why the first attempt failed and what changed afterward.",
-            "She sells seashells by the seashore, but the shells she sells are surely seashells.",
-            "Honestly the hardest part was figuring out which setting controlled the dimming.",
-            "No way.",
-            "Let me think about that for a second before I answer.",
-            "The meeting moved to Thursday, so we have two extra days to finish the prototype and test it properly.",
+            "Okay.", "Yeah.", "Hmm.", "Got it.", "No way.", "Oh nice.",
+            "Sounds good.", "Wait, really?", "Let me check.", "Makes sense.",
+            "True.", "Exactly.",
         ];
-        // Length breathes short -> long -> short over ~16 entries,
-        // so overlay width visibly shrinks and grows in flow.
-        var count = 1 + (int)Math.Round(1 + Math.Sin(n * Math.PI / 8));
-        return string.Join(" ", Enumerable.Range(0, count)
-            .Select(_ => pool[Random.Shared.Next(pool.Length)]));
+        string[] longs =
+        [
+            "I was not expecting the overlay to resize like that, but it actually makes the text much easier to follow.",
+            "If the text wraps onto a second line, the panel should grow taller instead of clipping anything at the edges.",
+            "Sometimes a short reply says everything, and sometimes you need a whole paragraph to explain why the first attempt failed and what changed afterward.",
+            "The meeting moved to Thursday, so we have two extra days to finish the prototype and test it properly before anyone else sees it.",
+            "Honestly the hardest part was figuring out which setting controlled the dimming, because the slider was not changing anything I could see.",
+            "The quick brown fox jumps over the lazy dog near the riverbank while the sun goes down behind the hills.",
+        ];
+        var wave = (n - 1) / 6 % 2; // 0 = short wave, 1 = long wave
+        var pool = wave == 0 ? shorts : longs;
+        return pool[(n - 1) % pool.Length];
     }
 
     // FORK: Start/Stop block (recognizer connect, capture activation,

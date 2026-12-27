@@ -205,7 +205,7 @@ internal static class FeedRenderer
     /// see-through — the layered window blends it per-pixel — while the
     /// text stays opaque and readable. VR keeps the near-opaque 235.
     /// </summary>
-    internal static FeedFrame DrawFeedToFrame(FeedPipeState state, FeedPipeAnchorConfig render, bool shrinkToContent = false, byte backgroundAlpha = 235, byte textAlpha = 255)
+    internal static FeedFrame DrawFeedToFrame(FeedPipeState state, FeedPipeAnchorConfig render, bool shrinkToContent = false, byte backgroundAlpha = 235, byte textAlpha = 255, float cornerRadius = 40)
     {
         const int padding = 32;
 
@@ -228,7 +228,7 @@ internal static class FeedRenderer
         foreach (var e in entries)
         {
             var ts = state.Config.ShowTimestamps ? $"[{e.Timestamp:HH:mm:ss}] " : "";
-            (byte, byte, byte) color = e.FromDesktop ? ((byte)0x9E, (byte)0xCB, (byte)0xFF) : ((byte)0xFF, (byte)0xFF, (byte)0xFF);
+            (byte, byte, byte) color = e.FromDesktop ? ((byte)0xFF, (byte)0xFF, (byte)0xFF) : ((byte)0x9E, (byte)0xCB, (byte)0xFF); // incoming white, outgoing light blue
             // FORK: transcription and translation on separate lines.
             // Live entries may have a translation when an interim provider
             // is selected. Show the original when this anchor requests it,
@@ -336,7 +336,7 @@ internal static class FeedRenderer
             rt.BeginDraw();
             rt.Clear(new Color4(0, 0, 0, 0));
             rt.FillRoundedRectangle(
-                new RoundedRectangle(new RectangleF(0, 0, canvasWidth, canvasHeight), 40, 40),
+                new RoundedRectangle(new RectangleF(0, 0, canvasWidth, canvasHeight), cornerRadius, cornerRadius),
                 Brush(0x14, 0x14, 0x14, backgroundAlpha));
 
             float ascent = ArialAscent(fontSize);
@@ -349,7 +349,7 @@ internal static class FeedRenderer
                     float sepY = y - ascent - entryGap * 0.5f;
                     rt.DrawLine(new Vector2(padding, sepY),
                         new Vector2(canvasWidth - padding, sepY),
-                        Brush(0x3A, 0x3A, 0x3A, 255), 2);
+                        Brush(0x3A, 0x3A, 0x3A, textAlpha), 2); // separator follows brightness
                 }
 
                 float x = padding;
