@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
+using KikitanTranslator.Overlay;
 using KikitanTranslator.Utility;
 
 namespace KikitanTranslator.Uno;
@@ -8,18 +9,24 @@ namespace KikitanTranslator.Uno;
 // Desktop overlay: raw Win32 layered window, per-pixel alpha via
 // UpdateLayeredWindow. WinUI surfaces ignore layered attributes
 // (color-key only took on the title-bar strip), so no Uno window.
+//
+// Text renders through the old overlay's FeedRenderer (DirectWrite
+// Arial, grayscale AA, no shadow, rounded #141414 panel) at canvas
+// size — config font size, max-width wrap, shrink-to-content — then
+// downscales to display size at the old Form1 scale (half the screen
+// per 2000px canvas). Rendering large and shrinking is part of why
+// the old text read better than GDI+ at display size with a shadow.
 public sealed class DesktopOverlayWindow
 {
     private const uint WM_RENDER = 0x8001;
     private IntPtr _hwnd;
-    private string[] _entries = [];
-    private float _fontSize = 32;
-    private byte _panelAlpha = 160;
+    private FeedPipeState? _state;
+    private FeedPipeAnchorConfig _anchor = new();
+    private byte _panelAlpha = 120;
     private bool _visible;
     private bool _hiddenByUser;
     private bool _wasEnabled;
     private int _x = 100, _y = 100, _w = 720, _h = 360;
-    private int _maxW = 1500;
     private readonly WndProcDelegate _wndProc;
 
     public DesktopOverlayWindow()
@@ -38,15 +45,39 @@ public sealed class DesktopOverlayWindow
         if (!enabled) { _wasEnabled = false; SetVisible(false); return; }
         if (!_wasEnabled) { _wasEnabled = true; _hiddenByUser = false; }
         var entries = engine.Feed.GetSnapshot().Where(e => e.FromDesktop)
-            .TakeLast(Math.Max(1, cfg.OverlayMaxEntriesDesktop)).ToList();
-        // Live interim (transcription-only included: Original carries
-        // it, Translation empty) rides after the finals.
-        if (engine.LiveDesktopEntry is { } live) entries.Add(live);
+            .Select(e => new FeedPipeEntry
+            {
+                Timestamp = e.Timestamp,
+                FromDesktop = true,
+                Original = e.Original,
+                Translation = e.Translation,
+            }).ToList();
+        // Live interim rides after the finals; FeedRenderer keeps it
+        // extra (not counted against max-entries) and dimmed.
+        if (engine.LiveDesktopEntry is { } live)
+            entries.Add(new FeedPipeEntry
+            {
+                Timestamp = live.Timestamp,
+                FromDesktop = true,
+                Original = live.Original,
+                Translation = live.Translation,
+                IsLive = true,
+            });
         if (entries.Count == 0 || _hiddenByUser) { SetVisible(false); return; }
-        _fontSize = Math.Max(12, cfg.OverlayFontSizeDesktop / 2f);
+        _state = new FeedPipeState
+        {
+            // Overlay messages carry no timestamp (log feed still has them).
+            Config = new FeedPipeConfig { TranscriptionOnly = cfg.SpeechToTextOnly },
+            Entries = entries,
+        };
+        _anchor = new FeedPipeAnchorConfig
+        {
+            FontSize = cfg.OverlayFontSizeDesktop,
+            MaxEntries = cfg.OverlayMaxEntriesDesktop,
+            ShowOriginal = cfg.OverlayShowOriginalDesktop,
+            MaxWidthPx = cfg.OverlayMaxWidthPx,
+        };
         _panelAlpha = (byte)(Math.Clamp(cfg.OverlayOpacityDesktop, 0, 100) * 255 / 100);
-        _maxW = Math.Clamp(cfg.OverlayMaxWidthPx, 400, 4000);
-        _entries = entries.Select(e => e.DisplayText(false, cfg.OverlayShowOriginalDesktop)).ToArray();
         SetVisible(true);
         if (_hwnd != IntPtr.Zero) PostMessage(_hwnd, WM_RENDER, IntPtr.Zero, IntPtr.Zero);
     }
@@ -109,8 +140,21 @@ public sealed class DesktopOverlayWindow
     {
         if (_hwnd == IntPtr.Zero) return;
         ShowWindow(_hwnd, _visible ? 4 : 0); // SW_SHOWNOACTIVATE / SW_HIDE
-        if (!_visible) return;
-        FitSize();
+        if (!_visible || _state == null) return;
+        FeedFrame frame;
+        try { frame = FeedRenderer.DrawFeedToFrame(_state, _anchor, shrinkToContent: true, backgroundAlpha: _panelAlpha); }
+        catch { return; } // absurd sizes etc: keep last frame
+        // Old Form1 display scale: half the screen per 2000px canvas,
+        // capped so a wider-than-screen frame fits the screen.
+        int screenW = Math.Max(640, GetSystemMetrics(0)); // SM_CXSCREEN
+        double scale = Math.Min(screenW / 2.0 / FeedRenderer.MaxCanvasWidth, (double)screenW / frame.Width);
+        int newW = Math.Max(1, (int)Math.Round(frame.Width * scale));
+        int newH = Math.Max(1, (int)Math.Round(frame.Height * scale));
+        _y += _h - newH; // bottom edge stays put, grows upward
+        _w = newW; _h = newH;
+        var pixels = DownscalePremultiplied(frame, _w, _h);
+        DrawCloseButton(pixels, _w, _h);
+
         var screenDc = GetDC(IntPtr.Zero);
         var memDc = CreateCompatibleDC(screenDc);
         var bmi = new BITMAPINFO
@@ -123,7 +167,7 @@ public sealed class DesktopOverlayWindow
         };
         var dib = CreateDIBSection(memDc, ref bmi, 0, out var bits, IntPtr.Zero, 0);
         var old = SelectObject(memDc, dib);
-        DrawText(memDc);
+        Marshal.Copy(pixels, 0, bits, pixels.Length);
         var size = new SIZE { cx = _w, cy = _h };
         var src = new POINT { x = 0, y = 0 };
         var dst = new POINT { x = _x, y = _y };
@@ -135,96 +179,70 @@ public sealed class DesktopOverlayWindow
         ReleaseDC(IntPtr.Zero, screenDc);
     }
 
-    // Old overlay (FeedRenderer): Arial, line height 1.42x font,
-    // entry gap 0.5x, separator lines, incoming #9ECBFF, panel hugs
-    // content. GDI+ AntiAliasGridFit is the closest to its DirectWrite
-    // grayscale AA (plain AntiAlias looked rough).
-    private float LineHeight => _fontSize * 1.42f;
-    private float EntryGap => _fontSize * 0.5f;
-    private const int Pad = 16;
-
-    // Width hugs longest unwrapped line, capped at max-width setting
-    // (wrap beyond), like VR/old desktop overlay. Height fits content.
-    private void FitSize()
+    // Bilinear downscale of straight RGBA into premultiplied BGRA
+    // (UpdateLayeredWindow's format). Premultiply before averaging so
+    // transparent pixels don't bleed their RGB into edges.
+    private static byte[] DownscalePremultiplied(FeedFrame frame, int w, int h)
     {
-        var dc = GetDC(IntPtr.Zero);
-        var startup = new GdiplusStartupInput { GdiplusVersion = 1 };
-        GdiplusStartup(out var token, ref startup, IntPtr.Zero);
-        try
+        var dst = new byte[w * h * 4];
+        double sx = (double)frame.Width / w, sy = (double)frame.Height / h;
+        for (int y = 0; y < h; y++)
         {
-            GdipCreateFromHDC(dc, out var g);
-            GdipCreateFontFamilyFromName("Arial", IntPtr.Zero, out var family);
-            GdipCreateFont(family, _fontSize, 0, 2, out var font);
-            float longest = 0;
-            foreach (var e in _entries)
+            double fy = Math.Clamp((y + 0.5) * sy - 0.5, 0, frame.Height - 1);
+            int y0 = (int)fy, y1 = Math.Min(y0 + 1, frame.Height - 1);
+            double ty = fy - y0;
+            for (int x = 0; x < w; x++)
             {
-                var wide = new RectF { X = 0, Y = 0, Width = 100000, Height = 10000 };
-                GdipMeasureString(g, e, -1, font, ref wide, IntPtr.Zero, out var m, out _, out _);
-                longest = Math.Max(longest, m.Width);
+                double fx = Math.Clamp((x + 0.5) * sx - 0.5, 0, frame.Width - 1);
+                int x0 = (int)fx, x1 = Math.Min(x0 + 1, frame.Width - 1);
+                double tx = fx - x0;
+                double b = 0, g = 0, r = 0, a = 0;
+                for (int j = 0; j < 2; j++)
+                for (int i = 0; i < 2; i++)
+                {
+                    double weight = (i == 0 ? 1 - tx : tx) * (j == 0 ? 1 - ty : ty);
+                    if (weight == 0) continue;
+                    int s = ((j == 0 ? y0 : y1) * frame.Width + (i == 0 ? x0 : x1)) * 4;
+                    double alpha = frame.Pixels[s + 3] / 255.0;
+                    r += frame.Pixels[s] * alpha * weight;
+                    g += frame.Pixels[s + 1] * alpha * weight;
+                    b += frame.Pixels[s + 2] * alpha * weight;
+                    a += frame.Pixels[s + 3] * weight;
+                }
+                int d = (y * w + x) * 4;
+                dst[d] = (byte)Math.Round(b);
+                dst[d + 1] = (byte)Math.Round(g);
+                dst[d + 2] = (byte)Math.Round(r);
+                dst[d + 3] = (byte)Math.Round(a);
             }
-            _w = Math.Clamp((int)Math.Ceiling(longest) + Pad * 2, 160, _maxW);
-            float h = Pad * 2;
-            foreach (var e in _entries)
-            {
-                var layout = new RectF { X = 0, Y = 0, Width = _w - Pad * 2, Height = 10000 };
-                GdipMeasureString(g, e, -1, font, ref layout, IntPtr.Zero, out var m, out _, out var lines);
-                h += Math.Max(lines, 1) * LineHeight + EntryGap;
-            }
-            if (_entries.Length > 0) h -= EntryGap;
-            GdipDeleteFont(font); GdipDeleteFontFamily(family); GdipDeleteGraphics(g);
-            var newH = Math.Max(48, (int)Math.Ceiling(h));
-            _y += _h - newH; // bottom edge stays put, grows upward
-            _h = newH;
         }
-        finally { GdiplusShutdown(token); ReleaseDC(IntPtr.Zero, dc); }
+        return dst;
     }
 
-    private void DrawText(IntPtr hdc)
+    // Old overlay's close button: 26px semi-transparent dark disc,
+    // white X, top-right over the frame. Hit region in WndProc.
+    private static void DrawCloseButton(byte[] px, int w, int h)
     {
-        var startup = new GdiplusStartupInput { GdiplusVersion = 1 };
-        GdiplusStartup(out var token, ref startup, IntPtr.Zero);
-        try
+        const int size = 26, margin = 8;
+        int cx = w - margin - size / 2, cy = margin + size / 2, radius = size / 2;
+        for (int y = Math.Max(0, cy - radius); y < Math.Min(h, cy + radius); y++)
+        for (int x = Math.Max(0, cx - radius); x < Math.Min(w, cx + radius); x++)
         {
-            GdipCreateFromHDC(hdc, out var g);
-            GdipSetTextRenderingHint(g, 3); // AntiAliasGridFit
-            GdipGraphicsClear(g, 0);
-            GdipCreateSolidFill((uint)(_panelAlpha << 24), out var panelBrush);
-            GdipFillRectangleI(g, panelBrush, 0, 0, _w, _h);
-            GdipDeleteBrush(panelBrush);
-            GdipCreateFontFamilyFromName("Arial", IntPtr.Zero, out var family);
-            GdipCreateFont(family, _fontSize, 0, 2, out var font); // unit pixel
-            GdipCreateSolidFill(0xFF9ECBFF, out var textBrush);
-            GdipCreateSolidFill(0xB4000000, out var shadow);
-            GdipCreateSolidFill(0xFF3A3A3A, out var sepBrush);
-            float y = Pad;
-            for (var i = 0; i < _entries.Length; i++)
+            int dx = x - cx, dy = y - cy;
+            if (dx * dx + dy * dy > radius * radius) continue;
+            int d = (y * w + x) * 4;
+            bool glyph = Math.Abs(Math.Abs(dx) - Math.Abs(dy)) <= 1 && Math.Abs(dx) <= 5;
+            if (glyph) { px[d] = px[d + 1] = px[d + 2] = px[d + 3] = 255; }
+            else
             {
-                if (i > 0)
-                {
-                    GdipFillRectangleI(g, sepBrush, Pad, (int)(y - EntryGap / 2), _w - Pad * 2, 1);
-                }
-                var layout = new RectF { X = Pad, Y = y, Width = _w - Pad * 2, Height = _h - y };
-                GdipMeasureString(g, _entries[i], -1, font, ref layout, IntPtr.Zero, out _, out _, out var lines);
-                var shadowRect = new RectF { X = Pad + 1, Y = y + 1, Width = _w - Pad * 2, Height = _h - y };
-                GdipDrawString(g, _entries[i], -1, font, ref shadowRect, IntPtr.Zero, shadow);
-                GdipDrawString(g, _entries[i], -1, font, ref layout, IntPtr.Zero, textBrush);
-                y += Math.Max(lines, 1) * LineHeight + EntryGap;
+                // #141414 at alpha 160 over what's there (premultiplied).
+                const double a = 160 / 255.0;
+                px[d] = (byte)(0x14 * a + px[d] * (1 - a));
+                px[d + 1] = (byte)(0x14 * a + px[d + 1] * (1 - a));
+                px[d + 2] = (byte)(0x14 * a + px[d + 2] * (1 - a));
+                px[d + 3] = (byte)(160 + px[d + 3] * (1 - a));
             }
-            GdipDeleteBrush(sepBrush);
-            GdipDeleteBrush(shadow);
-            // Close glyph, small, top-right over panel.
-            GdipCreateFont(family, 14, 0, 2, out var closeFont);
-            GdipCreateSolidFill(0xFFFFFFFF, out var white);
-            var closeRect = new RectF { X = _w - 30, Y = 4, Width = 24, Height = 24 };
-            GdipDrawString(g, "\u2715", -1, closeFont, ref closeRect, IntPtr.Zero, white);
-            GdipDeleteBrush(white);
-            GdipDeleteFont(closeFont);
-            GdipDeleteBrush(textBrush);
-            GdipDeleteFont(font);
-            GdipDeleteFontFamily(family);
-            GdipDeleteGraphics(g);
         }
-        finally { GdiplusShutdown(token); }
     }
 
     private static string PositionPath => Path.Combine(AppContext.BaseDirectory, "desktop-overlay-window.json");
@@ -265,10 +283,6 @@ public sealed class DesktopOverlayWindow
     private struct POINT { public int x; public int y; }
     [StructLayout(LayoutKind.Sequential)]
     private struct BLENDFUNCTION { public byte BlendOp; public byte BlendFlags; public byte SourceConstantAlpha; public byte AlphaFormat; }
-    [StructLayout(LayoutKind.Sequential)]
-    private struct RectF { public float X; public float Y; public float Width; public float Height; }
-    [StructLayout(LayoutKind.Sequential)]
-    private struct GdiplusStartupInput { public uint GdiplusVersion; public IntPtr DebugEventCallback; public int SuppressBackgroundThread; public int SuppressExternalCodecs; }
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr GetModuleHandle(string? name);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern ushort RegisterClassEx(ref WNDCLASSEX wc);
@@ -285,25 +299,11 @@ public sealed class DesktopOverlayWindow
     [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr hwnd, int cmd);
     [DllImport("user32.dll")] private static extern IntPtr GetDC(IntPtr hwnd);
     [DllImport("user32.dll")] private static extern int ReleaseDC(IntPtr hwnd, IntPtr dc);
+    [DllImport("user32.dll")] private static extern int GetSystemMetrics(int index);
     [DllImport("user32.dll")] private static extern bool UpdateLayeredWindow(IntPtr hwnd, IntPtr dstDc, ref POINT dst, ref SIZE size, IntPtr srcDc, ref POINT src, uint colorKey, ref BLENDFUNCTION blend, uint flags);
     [DllImport("gdi32.dll")] private static extern IntPtr CreateCompatibleDC(IntPtr dc);
     [DllImport("gdi32.dll")] private static extern IntPtr CreateDIBSection(IntPtr dc, ref BITMAPINFO bmi, uint usage, out IntPtr bits, IntPtr section, uint offset);
     [DllImport("gdi32.dll")] private static extern IntPtr SelectObject(IntPtr dc, IntPtr obj);
     [DllImport("gdi32.dll")] private static extern bool DeleteObject(IntPtr obj);
     [DllImport("gdi32.dll")] private static extern bool DeleteDC(IntPtr dc);
-    [DllImport("gdiplus.dll")] private static extern int GdiplusStartup(out IntPtr token, ref GdiplusStartupInput input, IntPtr output);
-    [DllImport("gdiplus.dll")] private static extern void GdiplusShutdown(IntPtr token);
-    [DllImport("gdiplus.dll")] private static extern int GdipCreateFromHDC(IntPtr hdc, out IntPtr graphics);
-    [DllImport("gdiplus.dll")] private static extern int GdipDeleteGraphics(IntPtr graphics);
-    [DllImport("gdiplus.dll")] private static extern int GdipGraphicsClear(IntPtr graphics, uint color);
-    [DllImport("gdiplus.dll")] private static extern int GdipSetTextRenderingHint(IntPtr graphics, int hint);
-    [DllImport("gdiplus.dll")] private static extern int GdipCreateSolidFill(uint color, out IntPtr brush);
-    [DllImport("gdiplus.dll")] private static extern int GdipDeleteBrush(IntPtr brush);
-    [DllImport("gdiplus.dll")] private static extern int GdipFillRectangleI(IntPtr graphics, IntPtr brush, int x, int y, int w, int h);
-    [DllImport("gdiplus.dll", CharSet = CharSet.Unicode)] private static extern int GdipCreateFontFamilyFromName(string name, IntPtr collection, out IntPtr family);
-    [DllImport("gdiplus.dll")] private static extern int GdipDeleteFontFamily(IntPtr family);
-    [DllImport("gdiplus.dll")] private static extern int GdipCreateFont(IntPtr family, float size, int style, int unit, out IntPtr font);
-    [DllImport("gdiplus.dll")] private static extern int GdipDeleteFont(IntPtr font);
-    [DllImport("gdiplus.dll", CharSet = CharSet.Unicode)] private static extern int GdipDrawString(IntPtr graphics, string text, int length, IntPtr font, ref RectF rect, IntPtr format, IntPtr brush);
-    [DllImport("gdiplus.dll", CharSet = CharSet.Unicode)] private static extern int GdipMeasureString(IntPtr graphics, string text, int length, IntPtr font, ref RectF layoutRect, IntPtr format, out RectF boundingBox, out int codepointsFitted, out int linesFilled);
 }

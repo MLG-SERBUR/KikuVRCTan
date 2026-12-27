@@ -44,6 +44,16 @@
     <PackageReference Include="Serilog.Sinks.Console" Version="6.1.1" />
     <PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />
     <PackageReference Include="VRChat.OSCQuery" Version="0.0.7" />
+    <!-- Desktop overlay text: same DirectWrite/Direct2D renderer as the
+         overlay process (linked below), natives are Windows system DLLs. -->
+    <PackageReference Include="Vortice.Direct2D1" Version="3.8.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Old overlay renderer + its pipe types, linked so the desktop
+         overlay in this process draws identical frames. -->
+    <Compile Include="..\KikitanTranslator.Overlay\FeedRenderer.cs" Link="FeedRenderer.cs" />
+    <Compile Include="..\KikitanTranslator.Overlay\FeedPipe.cs" Link="FeedPipe.cs" />
   </ItemGroup>
 
   <ItemGroup>
