@@ -37,8 +37,11 @@ public sealed class DesktopOverlayWindow
         if (!enabled) { _wasEnabled = false; SetVisible(false); return; }
         if (!_wasEnabled) { _wasEnabled = true; _hiddenByUser = false; }
         var entries = engine.Feed.GetSnapshot().Where(e => e.FromDesktop)
-            .TakeLast(Math.Max(1, cfg.OverlayMaxEntriesDesktop)).ToArray();
-        if (entries.Length == 0 || _hiddenByUser) { SetVisible(false); return; }
+            .TakeLast(Math.Max(1, cfg.OverlayMaxEntriesDesktop)).ToList();
+        // Live interim (transcription-only included: Original carries
+        // it, Translation empty) rides after the finals.
+        if (engine.LiveDesktopEntry is { } live) entries.Add(live);
+        if (entries.Count == 0 || _hiddenByUser) { SetVisible(false); return; }
         _fontSize = Math.Max(12, cfg.OverlayFontSizeDesktop / 2f);
         _panelAlpha = (byte)(Math.Clamp(cfg.OverlayOpacityDesktop, 0, 100) * 255 / 100);
         _text = string.Join("\n", entries.Select(e => e.DisplayText(false, cfg.OverlayShowOriginalDesktop)));
@@ -62,6 +65,7 @@ public sealed class DesktopOverlayWindow
             lpfnWndProc = Marshal.GetFunctionPointerForDelegate(_wndProc),
             hInstance = GetModuleHandle(null),
             lpszClassName = className,
+            hCursor = LoadCursor(IntPtr.Zero, (IntPtr)32512), // IDC_ARROW; null class cursor showed busy
         };
         RegisterClassEx(ref wc);
         _hwnd = CreateWindowEx(0x80000 | 0x8 | 0x80, className, "KikuVRCTan Overlay", // LAYERED|TOPMOST|TOOLWINDOW
@@ -78,6 +82,9 @@ public sealed class DesktopOverlayWindow
     {
         switch (msg)
         {
+            case 0x0020: // WM_SETCURSOR
+                SetCursor(LoadCursor(IntPtr.Zero, (IntPtr)32512));
+                return (IntPtr)1;
             case WM_RENDER:
                 Render();
                 return IntPtr.Zero;
@@ -142,8 +149,15 @@ public sealed class DesktopOverlayWindow
             GdipCreateFontFamilyFromName("Segoe UI", IntPtr.Zero, out var family);
             GdipCreateFont(family, _fontSize, 0, 2, out var font); // unit pixel
             GdipCreateSolidFill(0xFFFFFFFF, out var white);
-            var rect = new RectF { X = 14, Y = 30, Width = _w - 28, Height = _h - 40 };
+            GdipCreateSolidFill(0xB4000000, out var shadow);
+            var layout = new RectF { X = 16, Y = 0, Width = _w - 32, Height = _h };
+            GdipMeasureString(g, _text, -1, font, ref layout, IntPtr.Zero, out var measured, out _, out _);
+            var top = Math.Max(34, _h - 14 - measured.Height);
+            var shadowRect = new RectF { X = 18, Y = top + 2, Width = _w - 32, Height = _h - top };
+            GdipDrawString(g, _text, -1, font, ref shadowRect, IntPtr.Zero, shadow);
+            var rect = new RectF { X = 16, Y = top, Width = _w - 32, Height = _h - top };
             GdipDrawString(g, _text, -1, font, ref rect, IntPtr.Zero, white);
+            GdipDeleteBrush(shadow);
             var closeRect = new RectF { X = _w - 34, Y = 4, Width = 28, Height = 28 };
             GdipDrawString(g, "✕", -1, font, ref closeRect, IntPtr.Zero, white);
             GdipDeleteBrush(white);
@@ -207,6 +221,8 @@ public sealed class DesktopOverlayWindow
     [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam);
     [DllImport("user32.dll")] private static extern IntPtr SendMessage(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam);
     [DllImport("user32.dll")] private static extern bool ReleaseCapture();
+    [DllImport("user32.dll")] private static extern IntPtr LoadCursor(IntPtr instance, IntPtr name);
+    [DllImport("user32.dll")] private static extern IntPtr SetCursor(IntPtr cursor);
     [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr hwnd, int cmd);
     [DllImport("user32.dll")] private static extern IntPtr GetDC(IntPtr hwnd);
     [DllImport("user32.dll")] private static extern int ReleaseDC(IntPtr hwnd, IntPtr dc);
@@ -230,4 +246,5 @@ public sealed class DesktopOverlayWindow
     [DllImport("gdiplus.dll")] private static extern int GdipCreateFont(IntPtr family, float size, int style, int unit, out IntPtr font);
     [DllImport("gdiplus.dll")] private static extern int GdipDeleteFont(IntPtr font);
     [DllImport("gdiplus.dll", CharSet = CharSet.Unicode)] private static extern int GdipDrawString(IntPtr graphics, string text, int length, IntPtr font, ref RectF rect, IntPtr format, IntPtr brush);
+    [DllImport("gdiplus.dll", CharSet = CharSet.Unicode)] private static extern int GdipMeasureString(IntPtr graphics, string text, int length, IntPtr font, ref RectF layoutRect, IntPtr format, out RectF boundingBox, out int codepointsFitted, out int linesFilled);
 }

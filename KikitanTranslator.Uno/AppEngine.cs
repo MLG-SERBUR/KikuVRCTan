@@ -51,6 +51,7 @@ public sealed class AppEngine : IDisposable
     // realtime transcription. Null when no utterance is in progress.
     // The mic interim is not tracked here — the overlay is incoming-only.
     private FeedEntry? _liveDesktopEntry;
+    public FeedEntry? LiveDesktopEntry => _liveDesktopEntry;
     // FORK: last forwarded recognizer status per pipeline, for the dedupe
     // in ForwardRecognizerStatus.
     private RecognizerStatus _lastMicStatus = RecognizerStatus.NotStarted;
