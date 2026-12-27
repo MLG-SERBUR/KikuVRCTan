@@ -221,6 +221,21 @@
                                 <NumberBox x:Name="DisplaySecDesktopBox" Grid.Column="1" Minimum="0" Maximum="3600" SmallChange="1"
                                            SpinButtonPlacementMode="Inline" />
                             </Grid>
+                            <Grid Margin="0,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="OpacityDesktopLabel" Text="Opacity %:" VerticalAlignment="Center" />
+                                <Grid Grid.Column="1">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="44" />
+                                    </Grid.ColumnDefinitions>
+                                    <Slider x:Name="OpacityDesktopSlider" Minimum="0" Maximum="100" StepFrequency="1" />
+                                    <TextBlock x:Name="OpacityDesktopValueLabel" Grid.Column="1" VerticalAlignment="Center" Text="85%" />
+                                </Grid>
+                            </Grid>
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />

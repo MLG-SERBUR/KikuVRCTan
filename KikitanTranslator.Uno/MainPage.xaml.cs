@@ -728,6 +728,7 @@ public sealed partial class MainPage : Page
         WidthCmHmdLabel.Text = T("Width (cm):");
         WidthCmLeftLabel.Text = T("Width (cm):");
         WidthCmRightLabel.Text = T("Width (cm):");
+        OpacityDesktopLabel.Text = T("Opacity %:");
         OpacityHmdLabel.Text = T("Opacity %:");
         OpacityLeftLabel.Text = T("Opacity %:");
         OpacityRightLabel.Text = T("Opacity %:");
@@ -1006,6 +1007,7 @@ public sealed partial class MainPage : Page
         WireKeyLink(CloudflareAccountLink, "https://dash.cloudflare.com/?to=/:account/ai/workers-ai/api-quick-start");
         WireKeyLink(CloudflareTokenLink, "https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=%5B%7B%22key%22%3A%22ai%22%2C%22type%22%3A%22read%22%7D%5D&accountId=%2A&zoneId=all&name=KikuVRCTan");
 
+        WireOpacity(OpacityDesktopSlider, OpacityDesktopValueLabel, v => _cfg.OverlayOpacityDesktop = v);
         WireOpacity(OpacityHmdSlider, OpacityHmdValueLabel, v => _cfg.OverlayOpacityHmd = v);
         WireOpacity(OpacityLeftSlider, OpacityLeftValueLabel, v => _cfg.OverlayOpacityLeft = v);
         WireOpacity(OpacityRightSlider, OpacityRightValueLabel, v => _cfg.OverlayOpacityRight = v);
@@ -1140,6 +1142,8 @@ public sealed partial class MainPage : Page
             GeminiKeyBox.Text = _cfg.GeminiApiKey;
             CloudflareAccountBox.Text = _cfg.CloudflareAccountId;
             CloudflareTokenBox.Text = _cfg.CloudflareApiToken;
+            OpacityDesktopSlider.Value = Math.Clamp(_cfg.OverlayOpacityDesktop, 0, 100);
+            OpacityDesktopValueLabel.Text = ((int)OpacityDesktopSlider.Value) + "%";
             OpacityHmdSlider.Value = Math.Clamp(_cfg.OverlayOpacityHmd, 10, 100);
             OpacityHmdValueLabel.Text = ((int)OpacityHmdSlider.Value) + "%";
             OpacityLeftSlider.Value = Math.Clamp(_cfg.OverlayOpacityLeft, 10, 100);
