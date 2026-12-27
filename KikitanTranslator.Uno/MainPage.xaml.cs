@@ -1429,7 +1429,10 @@ public sealed partial class MainPage : Page
         if (Updater.IsDevBuild)
         {
             _engine.Feed.Add(true, "Dev build overlay test seed.", "Dev build overlay test seed.");
-            _ = Task.Run(() => { try { _engine.Start(); } catch { } });
+            if (_engine.IsInitialized)
+                _ = Task.Run(() => { try { _engine.Start(); } catch { } });
+            else
+                _engine.Initialized += () => _ = Task.Run(() => { try { _engine.Start(); } catch { } });
         }
     }
 
