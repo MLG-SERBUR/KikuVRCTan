@@ -19,8 +19,7 @@ public sealed class DesktopOverlayWindow
     private bool _hiddenByUser;
     private bool _wasEnabled;
     private int _x = 100, _y = 100, _w = 720, _h = 360;
-    private bool _resizing;
-    private int _resizeStartX, _resizeStartW;
+    private int _maxW = 1500;
     private readonly WndProcDelegate _wndProc;
 
     public DesktopOverlayWindow()
@@ -46,6 +45,7 @@ public sealed class DesktopOverlayWindow
         if (entries.Count == 0 || _hiddenByUser) { SetVisible(false); return; }
         _fontSize = Math.Max(12, cfg.OverlayFontSizeDesktop / 2f);
         _panelAlpha = (byte)(Math.Clamp(cfg.OverlayOpacityDesktop, 0, 100) * 255 / 100);
+        _maxW = Math.Clamp(cfg.OverlayMaxWidthPx, 400, 4000);
         _entries = entries.Select(e => e.DisplayText(false, cfg.OverlayShowOriginalDesktop)).ToArray();
         SetVisible(true);
         if (_hwnd != IntPtr.Zero) PostMessage(_hwnd, WM_RENDER, IntPtr.Zero, IntPtr.Zero);
@@ -84,9 +84,8 @@ public sealed class DesktopOverlayWindow
     {
         switch (msg)
         {
-            case 0x0020: // WM_SETCURSOR: size cursor on right edge
-                GetCursorPos(out var cp);
-                SetCursor(LoadCursor(IntPtr.Zero, (IntPtr)(cp.x - _x >= _w - 8 ? 32644 : 32512))); // IDC_SIZEWE / IDC_ARROW
+            case 0x0020: // WM_SETCURSOR
+                SetCursor(LoadCursor(IntPtr.Zero, (IntPtr)32512)); // IDC_ARROW
                 return (IntPtr)1;
             case WM_RENDER:
                 Render();
@@ -95,23 +94,7 @@ public sealed class DesktopOverlayWindow
                 var mx = (short)(lParam.ToInt64() & 0xFFFF);
                 var my = (short)((lParam.ToInt64() >> 16) & 0xFFFF);
                 if (mx > _w - 40 && my < 36) { _hiddenByUser = true; SetVisible(false); Render(); }
-                else if (mx >= _w - 8)
-                {
-                    _resizing = true; _resizeStartX = mx; _resizeStartW = _w;
-                    SetCapture(hwnd);
-                }
                 else { ReleaseCapture(); SendMessage(hwnd, 0x00A1, (IntPtr)2, IntPtr.Zero); } // drag by caption
-                return IntPtr.Zero;
-            case 0x0200: // WM_MOUSEMOVE
-                if (_resizing)
-                {
-                    var mx2 = (short)(lParam.ToInt64() & 0xFFFF);
-                    _w = Math.Clamp(_resizeStartW + mx2 - _resizeStartX, 240, 4000);
-                    Render();
-                }
-                return IntPtr.Zero;
-            case 0x0202: // WM_LBUTTONUP
-                if (_resizing) { _resizing = false; ReleaseCapture(); SavePosition(); }
                 return IntPtr.Zero;
             case 0x0003: // WM_MOVE
                 _x = (short)(lParam.ToInt64() & 0xFFFF);
@@ -127,7 +110,7 @@ public sealed class DesktopOverlayWindow
         if (_hwnd == IntPtr.Zero) return;
         ShowWindow(_hwnd, _visible ? 4 : 0); // SW_SHOWNOACTIVATE / SW_HIDE
         if (!_visible) return;
-        FitHeight();
+        FitSize();
         var screenDc = GetDC(IntPtr.Zero);
         var memDc = CreateCompatibleDC(screenDc);
         var bmi = new BITMAPINFO
@@ -160,7 +143,9 @@ public sealed class DesktopOverlayWindow
     private float EntryGap => _fontSize * 0.5f;
     private const int Pad = 16;
 
-    private void FitHeight()
+    // Width hugs longest unwrapped line, capped at max-width setting
+    // (wrap beyond), like VR/old desktop overlay. Height fits content.
+    private void FitSize()
     {
         var dc = GetDC(IntPtr.Zero);
         var startup = new GdiplusStartupInput { GdiplusVersion = 1 };
@@ -170,6 +155,14 @@ public sealed class DesktopOverlayWindow
             GdipCreateFromHDC(dc, out var g);
             GdipCreateFontFamilyFromName("Arial", IntPtr.Zero, out var family);
             GdipCreateFont(family, _fontSize, 0, 2, out var font);
+            float longest = 0;
+            foreach (var e in _entries)
+            {
+                var wide = new RectF { X = 0, Y = 0, Width = 100000, Height = 10000 };
+                GdipMeasureString(g, e, -1, font, ref wide, IntPtr.Zero, out var m, out _, out _);
+                longest = Math.Max(longest, m.Width);
+            }
+            _w = Math.Clamp((int)Math.Ceiling(longest) + Pad * 2, 160, _maxW);
             float h = Pad * 2;
             foreach (var e in _entries)
             {
@@ -287,8 +280,6 @@ public sealed class DesktopOverlayWindow
     [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam);
     [DllImport("user32.dll")] private static extern IntPtr SendMessage(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam);
     [DllImport("user32.dll")] private static extern bool ReleaseCapture();
-    [DllImport("user32.dll")] private static extern IntPtr SetCapture(IntPtr hwnd);
-    [DllImport("user32.dll")] private static extern bool GetCursorPos(out POINT point);
     [DllImport("user32.dll")] private static extern IntPtr LoadCursor(IntPtr instance, IntPtr name);
     [DllImport("user32.dll")] private static extern IntPtr SetCursor(IntPtr cursor);
     [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr hwnd, int cmd);
