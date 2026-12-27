@@ -885,7 +885,7 @@
                 <Button x:Name="CancelSelectionButton" Content="Cancel" ContentTemplate="{StaticResource ButtonTextTemplate}"
                         MinHeight="36" Padding="8,4" Click="CancelSelectionButton_Click" />
             </StackPanel>
-            <ScrollViewer x:Name="FeedScroll" Grid.Row="2"
+            <ScrollViewer x:Name="FeedScroll" Grid.Row="2" VerticalAnchorRatio="1"
                           HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled"
                           Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
                 <ScrollViewer.ContextFlyout>
