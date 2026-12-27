@@ -189,6 +189,7 @@ public sealed partial class MainPage : Page
     private bool _stickFeedBottom = true;
     private bool _pinningFeed;
     private DateTime _lastFeedPinAt = DateTime.MinValue;
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _devFeedTimer;
     // FORK: manual (typed) typing indicator state. The idle clear runs on
     // a thread-pool timer. Sends hold typing during translation and clear
     // it immediately before the message reaches VRChat.
@@ -1457,14 +1458,15 @@ public sealed partial class MainPage : Page
             _engine.Feed.Add(true, "Dev build overlay test seed.", "Dev build overlay test seed.");
             // Dev feed-scroll test: continuous numbered entries.
             var n = 0;
-            var feedTimer = DispatcherQueue.CreateTimer();
-            feedTimer.Interval = TimeSpan.FromSeconds(2);
-            feedTimer.Tick += (_, _) =>
+            // Field, not local: local timer gets GC'd, entries stop.
+            _devFeedTimer = DispatcherQueue.CreateTimer();
+            _devFeedTimer.Interval = TimeSpan.FromSeconds(2);
+            _devFeedTimer.Tick += (_, _) =>
             {
                 n++;
                 _engine.Feed.Add(true, $"Dev feed test entry {n}.", $"Dev feed test entry {n}.");
             };
-            feedTimer.Start();
+            _devFeedTimer.Start();
             if (_engine.IsInitialized)
                 _ = Task.Run(() => { try { _engine.Start(); } catch { } });
             else
