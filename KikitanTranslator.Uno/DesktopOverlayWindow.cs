@@ -13,12 +13,11 @@ using WinRT.Interop;
 namespace KikitanTranslator.Uno;
 
 // Desktop overlay hosted by the main app: closed captions, text only.
-// WinUI has no transparent window; accent-policy transparent gradient
-// plus DWM frame extension makes the surface invisible.
+// WinUI has no transparent window; color-key layered window keys
+// out the white surface, leaving caption text.
 public sealed class DesktopOverlayWindow : Window
 {
-    private readonly TextBlock _text = new() { TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Colors.White) };
-    private readonly TextBlock _textShadow = new() { TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Colors.Black), Margin = new Thickness(2, 2, 0, 0) };
+    private readonly TextBlock _text = new() { TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Colors.Black) };
     private bool _hiddenByUser;
     private bool _wasEnabled;
 
@@ -30,14 +29,12 @@ public sealed class DesktopOverlayWindow : Window
         var grid = new Grid
         {
             RowDefinitions = { new RowDefinition { Height = GridLength.Auto }, new RowDefinition() },
-            Background = new SolidColorBrush(Colors.Transparent),
+            Background = new SolidColorBrush(Colors.White),
         };
         grid.Children.Add(closeButton);
-        Grid.SetRow(_textShadow, 1);
-        grid.Children.Add(_textShadow);
         Grid.SetRow(_text, 1);
         grid.Children.Add(_text);
-        var panel = new Border { Child = grid, Padding = new Thickness(12), Background = new SolidColorBrush(Colors.Transparent) };
+        var panel = new Border { Child = grid, Padding = new Thickness(12), Background = new SolidColorBrush(Colors.White) };
         Content = panel;
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(panel);
@@ -56,31 +53,21 @@ public sealed class DesktopOverlayWindow : Window
 
     private void MakeTransparent()
     {
+        // Color-key layered window: white surface keyed out, black
+        // caption text remains. Accent-policy transparency does not
+        // take on WinUI surfaces (stayed opaque white).
         var hwnd = WindowNative.GetWindowHandle(this);
-        var margins = new Margins { Left = -1, Right = -1, Top = -1, Bottom = -1 };
-        DwmExtendFrameIntoClientArea(hwnd, ref margins);
-        var accent = new AccentPolicy { AccentState = 2, GradientColor = 0 }; // ACCENT_ENABLE_TRANSPARENTGRADIENT
-        var size = Marshal.SizeOf<AccentPolicy>();
-        var ptr = Marshal.AllocHGlobal(size);
-        try
-        {
-            Marshal.StructureToPtr(accent, ptr, false);
-            var data = new WindowCompositionAttributeData { Attribute = 19, Data = ptr, SizeOfData = size }; // WCA_ACCENT_POLICY
-            SetWindowCompositionAttribute(hwnd, ref data);
-        }
-        finally { Marshal.FreeHGlobal(ptr); }
+        var exStyle = GetWindowLongPtr(hwnd, -20); // GWL_EXSTYLE
+        SetWindowLongPtr(hwnd, -20, exStyle | 0x80000); // WS_EX_LAYERED
+        SetLayeredWindowAttributes(hwnd, 0xFFFFFF, 0, 1); // LWA_COLORKEY, white
     }
 
-    [StructLayout(LayoutKind.Sequential)]
-    private struct Margins { public int Left; public int Right; public int Top; public int Bottom; }
-    [StructLayout(LayoutKind.Sequential)]
-    private struct AccentPolicy { public int AccentState; public int AccentFlags; public int GradientColor; public int AnimationId; }
-    [StructLayout(LayoutKind.Sequential)]
-    private struct WindowCompositionAttributeData { public int Attribute; public IntPtr Data; public int SizeOfData; }
-    [DllImport("dwmapi.dll")]
-    private static extern int DwmExtendFrameIntoClientArea(IntPtr hwnd, ref Margins margins);
     [DllImport("user32.dll")]
-    private static extern int SetWindowCompositionAttribute(IntPtr hwnd, ref WindowCompositionAttributeData data);
+    private static extern IntPtr GetWindowLongPtr(IntPtr hwnd, int index);
+    [DllImport("user32.dll")]
+    private static extern IntPtr SetWindowLongPtr(IntPtr hwnd, int index, IntPtr value);
+    [DllImport("user32.dll")]
+    private static extern bool SetLayeredWindowAttributes(IntPtr hwnd, uint colorKey, byte alpha, uint flags);
 
     private static string PositionPath => Path.Combine(AppContext.BaseDirectory, "desktop-overlay-window.json");
     private void RestorePosition()
@@ -114,8 +101,8 @@ public sealed class DesktopOverlayWindow : Window
         var entries = engine.Feed.GetSnapshot().Where(e => e.FromDesktop)
             .TakeLast(Math.Max(1, cfg.OverlayMaxEntriesDesktop)).ToArray();
         if (entries.Length == 0 || _hiddenByUser) { AppWindow.Hide(); return; }
-        _text.FontSize = _textShadow.FontSize = Math.Max(12, cfg.OverlayFontSizeDesktop / 2.0);
-        _text.Text = _textShadow.Text = string.Join("\n", entries.Select(e => e.DisplayText(false, cfg.OverlayShowOriginalDesktop)));
+        _text.FontSize = Math.Max(12, cfg.OverlayFontSizeDesktop / 2.0);
+        _text.Text = string.Join("\n", entries.Select(e => e.DisplayText(false, cfg.OverlayShowOriginalDesktop)));
         MakeTransparent();
         AppWindow.Show();
     }
