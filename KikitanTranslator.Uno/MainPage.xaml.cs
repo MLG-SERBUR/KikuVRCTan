@@ -1444,7 +1444,7 @@ public sealed partial class MainPage : Page
             _devFeedTimer.Tick += (_, _) =>
             {
                 n++;
-                var text = $"[{n}] " + DevTestText();
+                var text = $"[{n}] " + DevTestText(n);
                 _engine.Feed.Add(true, text, text);
             };
             _devFeedTimer.Start();
@@ -1457,7 +1457,7 @@ public sealed partial class MainPage : Page
 
     // Dev-only: cohesive sentences, random count, so overlay width
     // shrink/wrap and feed scroll get varied lengths to chew on.
-    private static string DevTestText()
+    private static string DevTestText(int n)
     {
         string[] pool =
         [
@@ -1474,7 +1474,9 @@ public sealed partial class MainPage : Page
             "Let me think about that for a second before I answer.",
             "The meeting moved to Thursday, so we have two extra days to finish the prototype and test it properly.",
         ];
-        var count = Random.Shared.Next(1, 5);
+        // Length breathes short -> long -> short over ~16 entries,
+        // so overlay width visibly shrinks and grows in flow.
+        var count = 1 + (int)Math.Round(1.5 + 1.5 * Math.Sin(n * Math.PI / 8));
         return string.Join(" ", Enumerable.Range(0, count)
             .Select(_ => pool[Random.Shared.Next(pool.Length)]));
     }
