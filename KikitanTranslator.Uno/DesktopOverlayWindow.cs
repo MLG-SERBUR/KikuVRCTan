@@ -54,6 +54,7 @@ public sealed class DesktopOverlayWindow : Window
         RestorePosition();
         AppWindow.Changed += (_, _) => SavePosition();
         AppWindow.Closing += (_, e) => { e.Cancel = true; _hiddenByUser = true; AppWindow.Hide(); };
+        Activated += (_, _) => _acrylicBackdrop.KeepActive();
         ApplyBackdrop();
     }
 
@@ -134,6 +135,7 @@ public sealed class DesktopOverlayWindow : Window
         _text.FontSize = Math.Max(12, cfg.OverlayFontSizeDesktop / 2.0);
         _text.Text = string.Join("\n", entries.Select(e => e.DisplayText(false, cfg.OverlayShowOriginalDesktop)));
         ApplyBackdrop();
+        _acrylicBackdrop.KeepActive();
         AppWindow.Show();
     }
 
@@ -143,6 +145,17 @@ public sealed class DesktopOverlayWindow : Window
     private sealed class TransparentAcrylicBackdrop : SystemBackdrop
     {
         private DesktopAcrylicController? _controller;
+        private SystemBackdropConfiguration? _configuration;
+
+        // Acrylic falls back to an opaque color when the window is
+        // inactive; an overlay is almost always inactive, so pin the
+        // configuration active. Refresh calls this every second in case
+        // the framework flips it on activation changes.
+        public void KeepActive()
+        {
+            if (_configuration != null && !_configuration.IsInputActive)
+                _configuration.IsInputActive = true;
+        }
 
         protected override void OnTargetConnected(ICompositionSupportsSystemBackdrop connectedTarget, XamlRoot xamlRoot)
         {
@@ -158,8 +171,9 @@ public sealed class DesktopOverlayWindow : Window
                 FallbackColor = Colors.Transparent,
             };
             _controller.AddSystemBackdropTarget(connectedTarget);
-            _controller.SetSystemBackdropConfiguration(
-                GetDefaultSystemBackdropConfiguration(connectedTarget, xamlRoot));
+            _configuration = GetDefaultSystemBackdropConfiguration(connectedTarget, xamlRoot);
+            _configuration.IsInputActive = true;
+            _controller.SetSystemBackdropConfiguration(_configuration);
         }
 
         protected override void OnTargetDisconnected(ICompositionSupportsSystemBackdrop disconnectedTarget)
