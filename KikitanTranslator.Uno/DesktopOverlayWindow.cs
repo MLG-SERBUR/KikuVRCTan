@@ -3,6 +3,8 @@ using System.IO;
 using System.Runtime.InteropServices;
 using KikitanTranslator.Utility;
 using Microsoft.UI;
+using Microsoft.UI.Composition;
+using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -13,12 +15,13 @@ using WinRT.Interop;
 namespace KikitanTranslator.Uno;
 
 // Desktop overlay hosted by the main app (trial): two backdrop modes.
-// Acrylic = Uno/WinUI DesktopAcrylicBackdrop, whole-window frosted panel.
+// Acrylic = DesktopAcrylicController Thin, zero tint/luminosity.
 // Layered = Win32 interop transparent composition, panel alpha only.
 public sealed class DesktopOverlayWindow : Window
 {
     private readonly TextBlock _text = new() { TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Colors.White) };
     private readonly Border _panel;
+    private readonly TransparentAcrylicBackdrop _acrylicBackdrop = new();
     private bool _layered;
     private bool _hiddenByUser;
     private bool _wasEnabled;
@@ -44,6 +47,7 @@ public sealed class DesktopOverlayWindow : Window
         if (AppWindow.Presenter is OverlappedPresenter presenter)
         {
             presenter.IsAlwaysOnTop = true;
+            presenter.IsMaximizable = false;
             presenter.SetBorderAndTitleBar(false, false);
         }
         AppWindow.Resize(new SizeInt32(720, 360));
@@ -60,21 +64,23 @@ public sealed class DesktopOverlayWindow : Window
         {
             SystemBackdrop = null;
             _panel.Background = new SolidColorBrush(Windows.UI.Color.FromArgb((byte)(opacity * 255), 0, 0, 0));
-            SetTransparentComposition();
+            SetAccentPolicy(2); // ACCENT_ENABLE_TRANSPARENTGRADIENT
         }
         else
         {
+            SetAccentPolicy(0); // ACCENT_DISABLED
             _panel.Background = new SolidColorBrush(Colors.Transparent);
-            SystemBackdrop = new DesktopAcrylicBackdrop();
+            if (SystemBackdrop != _acrylicBackdrop)
+                SystemBackdrop = _acrylicBackdrop;
         }
     }
 
     // Win32 interop: transparent-gradient accent policy makes the WinUI
     // window surface transparent so only the semi-transparent panel shows.
-    private void SetTransparentComposition()
+    private void SetAccentPolicy(int accentState)
     {
         var hwnd = WindowNative.GetWindowHandle(this);
-        var accent = new AccentPolicy { AccentState = 2 }; // ACCENT_ENABLE_TRANSPARENTGRADIENT
+        var accent = new AccentPolicy { AccentState = accentState };
         var size = Marshal.SizeOf<AccentPolicy>();
         var ptr = Marshal.AllocHGlobal(size);
         try
@@ -129,5 +135,39 @@ public sealed class DesktopOverlayWindow : Window
         _text.Text = string.Join("\n", entries.Select(e => e.DisplayText(false, cfg.OverlayShowOriginalDesktop)));
         ApplyBackdrop();
         AppWindow.Show();
+    }
+
+    // Built-in DesktopAcrylicBackdrop exposes no opacity controls, so drive
+    // DesktopAcrylicController directly: Thin variant, zero tint, zero
+    // luminosity. Blur remains; tint/luminosity layers do not.
+    private sealed class TransparentAcrylicBackdrop : SystemBackdrop
+    {
+        private DesktopAcrylicController? _controller;
+
+        protected override void OnTargetConnected(ICompositionSupportsSystemBackdrop connectedTarget, XamlRoot xamlRoot)
+        {
+            base.OnTargetConnected(connectedTarget, xamlRoot);
+            if (!DesktopAcrylicController.IsSupported())
+                return;
+            _controller = new DesktopAcrylicController
+            {
+                Kind = DesktopAcrylicKind.Thin,
+                TintColor = Colors.Transparent,
+                TintOpacity = 0f,
+                LuminosityOpacity = 0f,
+                FallbackColor = Colors.Transparent,
+            };
+            _controller.AddSystemBackdropTarget(connectedTarget);
+            _controller.SetSystemBackdropConfiguration(
+                GetDefaultSystemBackdropConfiguration(connectedTarget, xamlRoot));
+        }
+
+        protected override void OnTargetDisconnected(ICompositionSupportsSystemBackdrop disconnectedTarget)
+        {
+            _controller?.RemoveAllSystemBackdropTargets();
+            _controller?.Dispose();
+            _controller = null;
+            base.OnTargetDisconnected(disconnectedTarget);
+        }
     }
 }
