@@ -1455,6 +1455,16 @@ public sealed partial class MainPage : Page
         if (Updater.IsDevBuild)
         {
             _engine.Feed.Add(true, "Dev build overlay test seed.", "Dev build overlay test seed.");
+            // Dev feed-scroll test: continuous numbered entries.
+            var n = 0;
+            var feedTimer = DispatcherQueue.CreateTimer();
+            feedTimer.Interval = TimeSpan.FromSeconds(2);
+            feedTimer.Tick += (_, _) =>
+            {
+                n++;
+                _engine.Feed.Add(true, $"Dev feed test entry {n}.", $"Dev feed test entry {n}.");
+            };
+            feedTimer.Start();
             if (_engine.IsInitialized)
                 _ = Task.Run(() => { try { _engine.Start(); } catch { } });
             else
