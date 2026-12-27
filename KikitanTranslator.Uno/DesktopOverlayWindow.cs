@@ -1,0 +1,133 @@
+using System.Diagnostics;
+using System.IO;
+using System.Runtime.InteropServices;
+using KikitanTranslator.Utility;
+using Microsoft.UI;
+using Microsoft.UI.Windowing;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using Windows.Graphics;
+using WinRT.Interop;
+
+namespace KikitanTranslator.Uno;
+
+// Desktop overlay hosted by the main app (trial): two backdrop modes.
+// Acrylic = Uno/WinUI DesktopAcrylicBackdrop, whole-window frosted panel.
+// Layered = Win32 interop transparent composition, panel alpha only.
+public sealed class DesktopOverlayWindow : Window
+{
+    private readonly TextBlock _text = new() { TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Colors.White) };
+    private readonly Border _panel;
+    private bool _layered;
+    private bool _hiddenByUser;
+    private bool _wasEnabled;
+
+    public DesktopOverlayWindow()
+    {
+        Title = "KikuVRCTan Overlay";
+        var modeButton = new Button { Content = "Acrylic", Padding = new Thickness(6, 0, 6, 0) };
+        modeButton.Click += (_, _) => { _layered = !_layered; modeButton.Content = _layered ? "Layered" : "Acrylic"; ApplyBackdrop(); };
+        var closeButton = new Button { Content = "✕", Padding = new Thickness(6, 0, 6, 0) };
+        closeButton.Click += (_, _) => { _hiddenByUser = true; AppWindow.Hide(); };
+        var bar = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 4 };
+        bar.Children.Add(modeButton);
+        bar.Children.Add(closeButton);
+        var grid = new Grid { RowDefinitions = { new RowDefinition { Height = GridLength.Auto }, new RowDefinition() } };
+        grid.Children.Add(bar);
+        Grid.SetRow(_text, 1);
+        grid.Children.Add(_text);
+        _panel = new Border { Child = grid, Padding = new Thickness(12), CornerRadius = new CornerRadius(8) };
+        Content = _panel;
+        ExtendsContentIntoTitleBar = true;
+        SetTitleBar(_panel);
+        if (AppWindow.Presenter is OverlappedPresenter presenter)
+        {
+            presenter.IsAlwaysOnTop = true;
+            presenter.SetBorderAndTitleBar(false, false);
+        }
+        AppWindow.Resize(new SizeInt32(720, 360));
+        RestorePosition();
+        AppWindow.Changed += (_, _) => SavePosition();
+        AppWindow.Closing += (_, e) => { e.Cancel = true; _hiddenByUser = true; AppWindow.Hide(); };
+        ApplyBackdrop();
+    }
+
+    private void ApplyBackdrop()
+    {
+        var opacity = Math.Clamp(AppConfig.ConfigObject.OverlayOpacityDesktop, 0, 100) / 100.0;
+        if (_layered)
+        {
+            SystemBackdrop = null;
+            _panel.Background = new SolidColorBrush(Windows.UI.Color.FromArgb((byte)(opacity * 255), 0, 0, 0));
+            SetTransparentComposition();
+        }
+        else
+        {
+            _panel.Background = new SolidColorBrush(Colors.Transparent);
+            SystemBackdrop = new DesktopAcrylicBackdrop();
+        }
+    }
+
+    // Win32 interop: transparent-gradient accent policy makes the WinUI
+    // window surface transparent so only the semi-transparent panel shows.
+    private void SetTransparentComposition()
+    {
+        var hwnd = WindowNative.GetWindowHandle(this);
+        var accent = new AccentPolicy { AccentState = 2 }; // ACCENT_ENABLE_TRANSPARENTGRADIENT
+        var size = Marshal.SizeOf<AccentPolicy>();
+        var ptr = Marshal.AllocHGlobal(size);
+        try
+        {
+            Marshal.StructureToPtr(accent, ptr, false);
+            var data = new WindowCompositionAttributeData { Attribute = 19, Data = ptr, SizeOfData = size }; // WCA_ACCENT_POLICY
+            SetWindowCompositionAttribute(hwnd, ref data);
+        }
+        finally { Marshal.FreeHGlobal(ptr); }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct AccentPolicy { public int AccentState; public int AccentFlags; public int GradientColor; public int AnimationId; }
+    [StructLayout(LayoutKind.Sequential)]
+    private struct WindowCompositionAttributeData { public int Attribute; public IntPtr Data; public int SizeOfData; }
+    [DllImport("user32.dll")]
+    private static extern int SetWindowCompositionAttribute(IntPtr hwnd, ref WindowCompositionAttributeData data);
+
+    private static string PositionPath => Path.Combine(AppContext.BaseDirectory, "desktop-overlay-window.json");
+    private void RestorePosition()
+    {
+        try
+        {
+            var p = File.ReadAllText(PositionPath).Split(',');
+            if (p.Length == 4 && int.TryParse(p[0], out var x) && int.TryParse(p[1], out var y)
+                && int.TryParse(p[2], out var w) && int.TryParse(p[3], out var h))
+            {
+                AppWindow.Move(new PointInt32(x, y));
+                AppWindow.Resize(new SizeInt32(Math.Max(200, w), Math.Max(80, h)));
+            }
+        }
+        catch { }
+    }
+    private void SavePosition()
+    {
+        try { File.WriteAllText(PositionPath, $"{AppWindow.Position.X},{AppWindow.Position.Y},{AppWindow.Size.Width},{AppWindow.Size.Height}"); }
+        catch { }
+    }
+
+    // Called on UI thread (timer + feed events marshalled by App).
+    public void Refresh(AppEngine engine)
+    {
+        var cfg = AppConfig.ConfigObject;
+        var enabled = engine.IsRunning && cfg.DesktopOverlayEnabled
+            && !(cfg.DesktopOverlayHideWhenSteamVr && Process.GetProcessesByName("vrserver").Length > 0);
+        if (!enabled) { _wasEnabled = false; AppWindow.Hide(); return; }
+        if (!_wasEnabled) { _wasEnabled = true; _hiddenByUser = false; }
+        var entries = engine.Feed.GetSnapshot().Where(e => e.FromDesktop)
+            .TakeLast(Math.Max(1, cfg.OverlayMaxEntriesDesktop)).ToArray();
+        if (entries.Length == 0 || _hiddenByUser) { AppWindow.Hide(); return; }
+        _text.FontSize = Math.Max(12, cfg.OverlayFontSizeDesktop / 2.0);
+        _text.Text = string.Join("\n", entries.Select(e => e.DisplayText(false, cfg.OverlayShowOriginalDesktop)));
+        ApplyBackdrop();
+        AppWindow.Show();
+    }
+}
