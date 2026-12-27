@@ -20,9 +20,11 @@ namespace KikitanTranslator.Uno;
 public sealed class DesktopOverlayWindow : Window
 {
     private readonly TextBlock _text = new() { TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Colors.White) };
+    private readonly TextBlock _textShadow = new() { TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Colors.Black), Margin = new Thickness(2, 2, 0, 0), Visibility = Visibility.Collapsed };
     private readonly Border _panel;
     private readonly TransparentAcrylicBackdrop _acrylicBackdrop = new();
-    private bool _layered;
+    private int _mode; // 0 acrylic, 1 layered panel, 2 captions (text only)
+    private bool _accentSet;
     private bool _hiddenByUser;
     private bool _wasEnabled;
 
@@ -30,7 +32,7 @@ public sealed class DesktopOverlayWindow : Window
     {
         Title = "KikuVRCTan Overlay";
         var modeButton = new Button { Content = "Acrylic", Padding = new Thickness(6, 0, 6, 0) };
-        modeButton.Click += (_, _) => { _layered = !_layered; modeButton.Content = _layered ? "Layered" : "Acrylic"; ApplyBackdrop(); };
+        modeButton.Click += (_, _) => { _mode = (_mode + 1) % 3; modeButton.Content = new[] { "Acrylic", "Layered", "Captions" }[_mode]; ApplyBackdrop(); };
         var closeButton = new Button { Content = "✕", Padding = new Thickness(6, 0, 6, 0) };
         closeButton.Click += (_, _) => { _hiddenByUser = true; AppWindow.Hide(); };
         var bar = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 4 };
@@ -38,6 +40,8 @@ public sealed class DesktopOverlayWindow : Window
         bar.Children.Add(closeButton);
         var grid = new Grid { RowDefinitions = { new RowDefinition { Height = GridLength.Auto }, new RowDefinition() } };
         grid.Children.Add(bar);
+        Grid.SetRow(_textShadow, 1);
+        grid.Children.Add(_textShadow);
         Grid.SetRow(_text, 1);
         grid.Children.Add(_text);
         _panel = new Border { Child = grid, Padding = new Thickness(12), CornerRadius = new CornerRadius(8) };
@@ -61,15 +65,19 @@ public sealed class DesktopOverlayWindow : Window
     private void ApplyBackdrop()
     {
         var opacity = Math.Clamp(AppConfig.ConfigObject.OverlayOpacityDesktop, 0, 100) / 100.0;
-        if (_layered)
+        _textShadow.Visibility = _mode == 2 ? Visibility.Visible : Visibility.Collapsed;
+        if (_mode > 0)
         {
             SystemBackdrop = null;
-            _panel.Background = new SolidColorBrush(Windows.UI.Color.FromArgb((byte)(opacity * 255), 0, 0, 0));
+            _panel.Background = _mode == 2
+                ? new SolidColorBrush(Colors.Transparent)
+                : new SolidColorBrush(Windows.UI.Color.FromArgb((byte)(opacity * 255), 0, 0, 0));
             SetAccentPolicy(2); // ACCENT_ENABLE_TRANSPARENTGRADIENT
+            _accentSet = true;
         }
         else
         {
-            SetAccentPolicy(0); // ACCENT_DISABLED
+            if (_accentSet) { SetAccentPolicy(0); _accentSet = false; } // ACCENT_DISABLED
             _panel.Background = new SolidColorBrush(Colors.Transparent);
             if (SystemBackdrop != _acrylicBackdrop)
                 SystemBackdrop = _acrylicBackdrop;
@@ -132,8 +140,8 @@ public sealed class DesktopOverlayWindow : Window
         var entries = engine.Feed.GetSnapshot().Where(e => e.FromDesktop)
             .TakeLast(Math.Max(1, cfg.OverlayMaxEntriesDesktop)).ToArray();
         if (entries.Length == 0 || _hiddenByUser) { AppWindow.Hide(); return; }
-        _text.FontSize = Math.Max(12, cfg.OverlayFontSizeDesktop / 2.0);
-        _text.Text = string.Join("\n", entries.Select(e => e.DisplayText(false, cfg.OverlayShowOriginalDesktop)));
+        _text.FontSize = _textShadow.FontSize = Math.Max(12, cfg.OverlayFontSizeDesktop / 2.0);
+        _text.Text = _textShadow.Text = string.Join("\n", entries.Select(e => e.DisplayText(false, cfg.OverlayShowOriginalDesktop)));
         ApplyBackdrop();
         _acrylicBackdrop.KeepActive();
         AppWindow.Show();
