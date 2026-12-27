@@ -40,7 +40,7 @@ public sealed class DesktopOverlayWindow
             .TakeLast(Math.Max(1, cfg.OverlayMaxEntriesDesktop)).ToArray();
         if (entries.Length == 0 || _hiddenByUser) { SetVisible(false); return; }
         _fontSize = Math.Max(12, cfg.OverlayFontSizeDesktop / 2f);
-        _panelAlpha = (byte)(Math.Clamp(cfg.OverlayOpacityDesktop, 0, 100) * 255 / 100);
+        _panelAlpha = (byte)(Math.Clamp(cfg.OverlayOpacityDesktop, 0, 100) * 255 / 100 * 0.35);
         _text = string.Join("\n", entries.Select(e => e.DisplayText(false, cfg.OverlayShowOriginalDesktop)));
         SetVisible(true);
         if (_hwnd != IntPtr.Zero) PostMessage(_hwnd, WM_RENDER, IntPtr.Zero, IntPtr.Zero);
