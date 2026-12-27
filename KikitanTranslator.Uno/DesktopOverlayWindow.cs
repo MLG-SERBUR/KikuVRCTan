@@ -26,13 +26,18 @@ public sealed class DesktopOverlayWindow : Window
     private int _mode; // 0 acrylic, 1 layered panel, 2 captions (text only)
     private bool _accentSet;
     private bool _hiddenByUser;
+    private bool _destroying;
+    public event Action<int>? ModeChangeRequested;
     private bool _wasEnabled;
 
-    public DesktopOverlayWindow()
+    public DesktopOverlayWindow(int mode = 2)
     {
+        _mode = mode;
         Title = "KikuVRCTan Overlay";
-        var modeButton = new Button { Content = "Acrylic", Padding = new Thickness(6, 0, 6, 0) };
-        modeButton.Click += (_, _) => { _mode = (_mode + 1) % 3; modeButton.Content = new[] { "Acrylic", "Layered", "Captions" }[_mode]; ApplyBackdrop(); };
+        var modeButton = new Button { Content = new[] { "Acrylic", "Layered", "Captions" }[_mode], Padding = new Thickness(6, 0, 6, 0) };
+        // Fresh window per mode: switching backdrop/accent on one window
+        // leaves the old surface behind (layered stayed opaque).
+        modeButton.Click += (_, _) => ModeChangeRequested?.Invoke((_mode + 1) % 3);
         var closeButton = new Button { Content = "✕", Padding = new Thickness(6, 0, 6, 0) };
         closeButton.Click += (_, _) => { _hiddenByUser = true; AppWindow.Hide(); };
         var bar = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 4 };
@@ -57,10 +62,12 @@ public sealed class DesktopOverlayWindow : Window
         AppWindow.Resize(new SizeInt32(720, 360));
         RestorePosition();
         AppWindow.Changed += (_, _) => SavePosition();
-        AppWindow.Closing += (_, e) => { e.Cancel = true; _hiddenByUser = true; AppWindow.Hide(); };
+        AppWindow.Closing += (_, e) => { if (_destroying) return; e.Cancel = true; _hiddenByUser = true; AppWindow.Hide(); };
         Activated += (_, _) => _acrylicBackdrop.KeepActive();
         ApplyBackdrop();
     }
+
+    public void Destroy() { SavePosition(); _destroying = true; Close(); }
 
     private void ApplyBackdrop()
     {
