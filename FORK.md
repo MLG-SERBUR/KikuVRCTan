@@ -364,14 +364,12 @@ Groq recognizer, with pseudo-interims: the growing buffer re-decoded
 every 500 ms. Emits interims, so the Cloudflare interim translator
 lane applies to it as well as Bing.
 
-`sln` — Uno project added (WinForms project deleted). The Uno build also builds + stages
-`KikuVRCTan.Overlay.exe` in an `overlay/` subfolder next to the host exe — not
-in the same folder. Originally SkiaSharp native isolation: the Skia host shipped a
-loose `libSkiaSharp.dll` (4.156.0) while the overlay used SkiaSharp 3.119.2;
-sharing the folder made the overlay load the host's native 156.0, fail
-SkiaSharp's native-version check, and die silently at startup (2026-11-26).
-Skia is gone from both sides; the subfolder stays so the overlay's files never
-collide with anything the host ships.
+`sln` — Uno project added (WinForms project deleted). The VR overlay runs as a
+second process of the same exe (`KikuVRCTan.exe --overlay`), sharing the main
+app's self-contained runtime; no separate overlay exe. (Earlier layouts staged
+`KikuVRCTan.Overlay.exe` in an `overlay/` subfolder, then framework-dependent
+borrowing the flat runtime via DOTNET_ROOT, which never worked: framework
+lookup wants a shared/ layout.)
 
 ## Upstream sync strategy
 

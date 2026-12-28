@@ -62,6 +62,7 @@ public sealed class AppEngine : IDisposable
     private FeedPipeWriter? _feedWriter;
     private OscWatcher? _oscWatcher;
     private Process? _overlayProcess;
+    private Process? _overlayKillIntentional;
     private Chatbox? _manualChatbox;
     private Chatbox? _micChatbox;
 
@@ -203,7 +204,12 @@ public sealed class AppEngine : IDisposable
             _ = Task.Run(async () =>
             {
                 await proc.WaitForExitAsync();
-                Log.Warning("[FORK] Overlay process exited, code {Code}", proc.ExitCode);
+                if (ReferenceEquals(_overlayKillIntentional, proc))
+                    Log.Information("[FORK] Overlay process exited (intentional), code {Code}", proc.ExitCode);
+                else
+                    Log.Warning("[FORK] Overlay process exited, code {Code}", proc.ExitCode);
+                if (ReferenceEquals(_overlayProcess, proc)) _overlayProcess = null;
+                proc.Dispose();
             });
             Log.Information("[FORK] Overlay process launched");
         }
@@ -706,6 +712,7 @@ public sealed class AppEngine : IDisposable
         {
             if (_overlayProcess is { HasExited: false })
             {
+                _overlayKillIntentional = _overlayProcess;
                 _overlayProcess.Kill();
                 // Wait for actual exit: the overlay's single-instance
                 // check would reject the next launch if the old process

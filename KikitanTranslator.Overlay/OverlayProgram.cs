@@ -35,7 +35,6 @@ internal static class OverlayProgram
             });
         }
 
-        Console.OutputEncoding = System.Text.Encoding.UTF8;
         OverlayLog.Write("Overlay process started.");
 
         var server = new OverlayServer();
