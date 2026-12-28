@@ -5,8 +5,8 @@
 // does shaping, bidi, and font fallback natively, and the only natives
 // are Windows system DLLs (dwrite/d2d1/windowscodecs).
 
-using System.IO.Compression;
 using System.Drawing;
+using System.IO.Compression;
 using System.Numerics;
 using Vortice.DCommon;
 using Vortice.Direct2D1;
@@ -184,11 +184,11 @@ internal static class FeedRenderer
         Flush();
         return lines;
     }
-    // FORK: the frame's default max canvas width. Form1 scales from this
-    // (half the screen per MaxCanvasWidth), so the text stays the same
-    // on-screen size when the canvas shrinks to content. The per-anchor
-    // max width (render.MaxWidthPx) overrides it for wrapping/canvas
-    // sizing; Form1 keeps this as the scale reference.
+    // The frame's default max canvas width. Display scaling references
+    // this (half the screen per MaxCanvasWidth), so the text stays the
+    // same on-screen size when the canvas shrinks to content. The
+    // per-anchor max width (render.MaxWidthPx) overrides it for
+    // wrapping/canvas sizing.
     internal const int MaxCanvasWidth = 2000;
 
 
@@ -205,15 +205,18 @@ internal static class FeedRenderer
     /// see-through — the layered window blends it per-pixel — while the
     /// text stays opaque and readable. VR keeps the near-opaque 235.
     /// </summary>
-    internal static FeedFrame DrawFeedToFrame(FeedPipeState state, FeedPipeAnchorConfig render, bool shrinkToContent = false, byte backgroundAlpha = 235)
+    internal static FeedFrame DrawFeedToFrame(FeedPipeState state, FeedPipeAnchorConfig render, bool shrinkToContent = false, byte backgroundAlpha = 235, byte textAlpha = 255, float cornerRadius = 40, float scale = 1)
     {
-        const int padding = 32;
+        // scale < 1 renders directly at display size (desktop):
+        // DirectWrite AA at final size beats rendering large then
+        // bilinear-downscaling, which broke up glyph edges.
+        float padding = 32 * scale;
 
-        float fontSize = Math.Max(1, render.FontSize);
+        float fontSize = Math.Max(1, render.FontSize * scale);
         float lineHeight = fontSize * 1.42f;
         float entryGap = fontSize * 0.5f;
         // FORK: the text wraps at this anchor's max width (px).
-        int maxWidthPx = Math.Clamp(render.MaxWidthPx, 400, 4000);
+        int maxWidthPx = Math.Max(1, (int)Math.Round(Math.Clamp(render.MaxWidthPx, 400, 4000) * scale));
         float maxTextWidth = maxWidthPx - padding * 2f;
 
         using var measurer = new TextMeasurer(fontSize);
@@ -228,7 +231,7 @@ internal static class FeedRenderer
         foreach (var e in entries)
         {
             var ts = state.Config.ShowTimestamps ? $"[{e.Timestamp:HH:mm:ss}] " : "";
-            (byte, byte, byte) color = e.FromDesktop ? ((byte)0x9E, (byte)0xCB, (byte)0xFF) : ((byte)0xFF, (byte)0xFF, (byte)0xFF);
+            (byte, byte, byte) color = e.FromDesktop ? ((byte)0xFF, (byte)0xFF, (byte)0xFF) : ((byte)0x9E, (byte)0xCB, (byte)0xFF); // incoming white, outgoing light blue
             // FORK: transcription and translation on separate lines.
             // Live entries may have a translation when an interim provider
             // is selected. Show the original when this anchor requests it,
@@ -264,12 +267,12 @@ internal static class FeedRenderer
         // FORK: no placeholder. An empty feed renders fully transparent, so
         // the overlay shows nothing until the first message arrives — never
         // a "Waiting for speech…" box at startup or before anything is
-        // enabled. (A 1x1 image would divide by zero in Form1's scaler, so
-        // this keeps the normal canvas size, just blank.)
+        // enabled. (This keeps the normal canvas size, just blank.)
         if (lines.Count == 0)
         {
-            int blankWidth = shrinkToContent ? 240 : maxWidthPx;
-            return new FeedFrame(new byte[blankWidth * 240 * 4], blankWidth, 240);
+            int blankWidth = shrinkToContent ? (int)(240 * scale) : maxWidthPx;
+            int blankHeight = Math.Max(1, (int)(240 * scale));
+            return new FeedFrame(new byte[blankWidth * blankHeight * 4], blankWidth, blankHeight);
         }
 
         float TotalHeight()
@@ -294,13 +297,13 @@ internal static class FeedRenderer
                 w += measurer.Measure(line.Body);
                 contentWidth = Math.Max(contentWidth, w);
             }
-            canvasWidth = Math.Clamp((int)Math.Ceiling(contentWidth), 240, maxWidthPx);
+            canvasWidth = Math.Clamp((int)Math.Ceiling(contentWidth), (int)(240 * scale), maxWidthPx);
         }
 
         // FORK: no height cap — frame height follows the user's font
         // size, max entries, and wrapped line count. A render failure
         // at absurd sizes is caught by the feed loop, not pre-clamped.
-        int canvasHeight = Math.Max(240, (int)Math.Ceiling(TotalHeight()));
+        int canvasHeight = Math.Max((int)(240 * scale), (int)Math.Ceiling(TotalHeight()));
 
         using var wicBitmap = WicFactory.Value.CreateBitmap(
             (uint)canvasWidth, (uint)canvasHeight,
@@ -336,7 +339,7 @@ internal static class FeedRenderer
             rt.BeginDraw();
             rt.Clear(new Color4(0, 0, 0, 0));
             rt.FillRoundedRectangle(
-                new RoundedRectangle(new RectangleF(0, 0, canvasWidth, canvasHeight), 40, 40),
+                new RoundedRectangle(new RectangleF(0, 0, canvasWidth, canvasHeight), cornerRadius, cornerRadius),
                 Brush(0x14, 0x14, 0x14, backgroundAlpha));
 
             float ascent = ArialAscent(fontSize);
@@ -349,7 +352,7 @@ internal static class FeedRenderer
                     float sepY = y - ascent - entryGap * 0.5f;
                     rt.DrawLine(new Vector2(padding, sepY),
                         new Vector2(canvasWidth - padding, sepY),
-                        Brush(0x3A, 0x3A, 0x3A, 255), 2);
+                        Brush(0x3A, 0x3A, 0x3A, textAlpha), 2 * scale); // separator follows brightness
                 }
 
                 float x = padding;
@@ -359,13 +362,13 @@ internal static class FeedRenderer
                     // opacity, like the host feed's live entry) so they
                     // read as provisional.
                     DrawText(rt, dc, measurer, line.Ts, x, y,
-                        Brush(0x99, 0x99, 0x99, line.IsLive ? (byte)153 : (byte)255));
+                        Brush(0x99, 0x99, 0x99, line.IsLive ? (byte)(textAlpha * 153 / 255) : textAlpha));
                     x += measurer.Measure(line.Ts);
                 }
 
                 DrawText(rt, dc, measurer, line.Body, x, y,
                     Brush(line.Color.R, line.Color.G, line.Color.B,
-                        line.IsLive ? (byte)153 : (byte)255));
+                        line.IsLive ? (byte)(textAlpha * 153 / 255) : textAlpha));
 
                 y += lineHeight;
                 bool entryEnds = i + 1 >= lines.Count || lines[i + 1].FirstOfEntry;

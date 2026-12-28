@@ -3,10 +3,9 @@
     <PropertyGroup>
         <OutputType>Exe</OutputType>
         <AssemblyName>KikuVRCTan.Overlay</AssemblyName>
-        <TargetFramework>net10.0-windows</TargetFramework>
+        <TargetFramework>net10.0</TargetFramework>
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
-        <UseWindowsForms>true</UseWindowsForms>
         <!-- Framework-dependent single file: borrows the main app's
              runtime via DOTNET_ROOT at launch. PublishSelfContained
              must stay false or PublishSingleFile bundles a runtime. -->

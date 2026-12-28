@@ -44,6 +44,16 @@
     <PackageReference Include="Serilog.Sinks.Console" Version="6.1.1" />
     <PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />
     <PackageReference Include="VRChat.OSCQuery" Version="0.0.7" />
+    <!-- Desktop overlay text: same DirectWrite/Direct2D renderer as the
+         overlay process (linked below), natives are Windows system DLLs. -->
+    <PackageReference Include="Vortice.Direct2D1" Version="3.8.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Old overlay renderer + its pipe types, linked so the desktop
+         overlay in this process draws identical frames. -->
+    <Compile Include="..\KikitanTranslator.Overlay\FeedRenderer.cs" Link="FeedRenderer.cs" />
+    <Compile Include="..\KikitanTranslator.Overlay\FeedPipe.cs" Link="FeedPipe.cs" />
   </ItemGroup>
 
   <ItemGroup>
@@ -66,8 +76,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Silero VAD model, shared with the upstream Photino host. -->
-    <Content Include="..\KikitanTranslator.Photino\Resources\wwwroot\silero_vad.onnx">
+    <!-- Silero VAD model. -->
+    <Content Include="silero_vad.onnx">
       <Link>silero_vad.onnx</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
@@ -75,14 +85,13 @@
 
   <!-- Build the overlay and stage it in the overlay/ subfolder,
        where AppEngine launches it from. Staging into the output root
-       leaked the overlay's WinForms/WPF libraries into the publish
-       zip (~20 MB the main app never loads). -->
+       leaked the overlay's libraries into the publish zip. -->
   <Target Name="BuildAndStageOverlay" AfterTargets="Build">
     <!-- Restore first: the overlay is built via a raw MSBuild task (not a
          ProjectReference), so a plain `dotnet build` on a fresh checkout
          would otherwise fail with NETSDK1004. TargetFramework(s) are
          removed from the child build: this project is
-         net10.0-windows10.0.19041 and the overlay is net10.0-windows —
+         net10.0-windows10.0.19041 and the overlay is net10.0 —
          inheriting ours fails with NETSDK1139. -->
     <MSBuild Projects="..\KikitanTranslator.Overlay\KikitanTranslator.Overlay.csproj"
              Properties="Configuration=$(Configuration);EnableWindowsTargeting=true"
@@ -93,7 +102,7 @@
              RemoveProperties="RuntimeIdentifier;TargetFramework;TargetFrameworks;SelfContained;PublishSingleFile"
              Targets="Build" />
     <ItemGroup>
-      <OverlayFiles Include="..\KikitanTranslator.Overlay\bin\$(Configuration)\net10.0-windows\**\*" />
+      <OverlayFiles Include="..\KikitanTranslator.Overlay\bin\$(Configuration)\net10.0\**\*" />
     </ItemGroup>
     <Copy SourceFiles="@(OverlayFiles)"
           DestinationFiles="@(OverlayFiles->'$(OutputPath)overlay\%(RecursiveDir)%(Filename)%(Extension)')"
