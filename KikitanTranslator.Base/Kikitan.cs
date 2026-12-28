@@ -100,7 +100,7 @@ public class Kikitan : IDisposable
     private sealed record InterimTranslationRequest(
         long Generation,
         long Version,
-        string StableSource,
+        string Source,
         string SourceLanguage,
         string TargetLanguage);
 
@@ -305,7 +305,6 @@ public class Kikitan : IDisposable
                 _interimFailedForUtterance = false;
             }
 
-            var previous = _currentInterimText;
             _currentInterimText = text;
             if (_lastTranslatedInterimSource.Length > 0 &&
                 !text.StartsWith(_lastTranslatedInterimSource, StringComparison.Ordinal))
@@ -314,17 +313,18 @@ public class Kikitan : IDisposable
                 _lastInterimTranslation = "";
             }
 
-            var stableSource = GetStableInterimSource(previous, text);
-            if (!_interimFailedForUtterance && ShouldScheduleInterim(stableSource, _lastScheduledInterimSource))
+            var sourceText = text.Trim();
+            if (!_interimFailedForUtterance && sourceText.Length >= 2
+                && sourceText != _lastScheduledInterimSource)
             {
-                _lastScheduledInterimSource = stableSource;
+                _lastScheduledInterimSource = sourceText;
                 var config = AppConfig.ConfigObject;
                 var source = _isLoopback ? config.TargetLanguage : config.SourceLanguage;
                 var target = _isLoopback ? config.SourceLanguage : config.TargetLanguage;
                 _pendingInterimRequest = new InterimTranslationRequest(
                     _interimGeneration,
                     ++_interimRequestVersion,
-                    stableSource,
+                    sourceText,
                     source,
                     target);
 
@@ -349,7 +349,7 @@ public class Kikitan : IDisposable
         {
             while (true)
             {
-                await Task.Delay(TimeSpan.FromMilliseconds(800)).ConfigureAwait(false);
+                await Task.Delay(TimeSpan.FromMilliseconds(250)).ConfigureAwait(false);
 
                 InterimTranslationRequest request;
                 lock (_interimLock)
@@ -369,7 +369,7 @@ public class Kikitan : IDisposable
                 try
                 {
                     translated = _interimTranslator!.Translate(
-                        request.StableSource,
+                        request.Source,
                         request.SourceLanguage,
                         request.TargetLanguage);
                 }
@@ -395,10 +395,10 @@ public class Kikitan : IDisposable
                         continue;
 
                     _lastInterimTranslation = translated;
-                    _lastTranslatedInterimSource = request.StableSource;
+                    _lastTranslatedInterimSource = request.Source;
                     _interimFailureCount = 0;
                     Log.Debug("[KKTN] Interim translation completed: desktop={Desktop}, elapsedMs={ElapsedMs}, sourceChars={SourceChars}, translationChars={TranslationChars}",
-                        _isLoopback, timer.ElapsedMilliseconds, request.StableSource.Length, translated.Length);
+                        _isLoopback, timer.ElapsedMilliseconds, request.Source.Length, translated.Length);
                     currentText = _currentInterimText;
                 }
                 SendInterimToOutputs(currentText, translated, translationUpdate: true);
@@ -460,46 +460,6 @@ public class Kikitan : IDisposable
             return lastTranslation;
         }
     }
-
-    private static bool ShouldScheduleInterim(string stableSource, string lastScheduledSource)
-    {
-        if (string.IsNullOrWhiteSpace(stableSource) || stableSource == lastScheduledSource) return false;
-        if (lastScheduledSource.Length == 0) return stableSource.Length >= 4 || EndsWithClausePunctuation(stableSource);
-        if (lastScheduledSource.StartsWith(stableSource, StringComparison.Ordinal)) return false;
-        if (stableSource.StartsWith(lastScheduledSource, StringComparison.Ordinal))
-            return stableSource.Length - lastScheduledSource.Length >= 3 || EndsWithClausePunctuation(stableSource);
-        return true;
-    }
-
-    private static string GetStableInterimSource(string previous, string current)
-    {
-        if (string.IsNullOrWhiteSpace(current)) return "";
-
-        for (var i = current.Length - 2; i >= 0; i--)
-        {
-            if (IsClausePunctuation(current[i]) && !string.IsNullOrWhiteSpace(current[(i + 1)..]))
-                return current[..(i + 1)].Trim();
-        }
-
-        var commonLength = 0;
-        while (commonLength < previous.Length && commonLength < current.Length && previous[commonLength] == current[commonLength])
-            commonLength++;
-
-        var stable = current[..commonLength].TrimEnd();
-        if (stable.Length == 0) return "";
-
-        var lastWhitespace = stable.LastIndexOfAny([' ', '\t', '\r', '\n']);
-        if (lastWhitespace >= 0) return stable[..lastWhitespace].TrimEnd();
-
-        var textElements = StringInfo.ParseCombiningCharacters(stable);
-        return textElements.Length > 2 ? stable[..textElements[^2]].TrimEnd() : "";
-    }
-
-    private static bool EndsWithClausePunctuation(string text)
-        => text.Length > 0 && IsClausePunctuation(text[^1]);
-
-    private static bool IsClausePunctuation(char value)
-        => value is '.' or '!' or '?' or ';' or '。' or '！' or '？' or '；';
 
     // FORK: mic finals clear the speech typing indicator up front, before
     // translation — a slow translator must not hold it — and the idle
