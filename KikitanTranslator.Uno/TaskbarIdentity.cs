@@ -24,6 +24,7 @@ internal static class TaskbarIdentity
                 // IPropertyStore vtable: IUnknown 0-2, GetCount 3,
                 // GetAt 4, GetValue 5, SetValue 6, Commit 7.
                 var vtable = Marshal.ReadIntPtr(store);
+                var getValue = Marshal.GetDelegateForFunctionPointer<GetValueDelegate>(Marshal.ReadIntPtr(vtable, 5 * IntPtr.Size));
                 var setValue = Marshal.GetDelegateForFunctionPointer<SetValueDelegate>(Marshal.ReadIntPtr(vtable, 6 * IntPtr.Size));
                 var commit = Marshal.GetDelegateForFunctionPointer<CommitDelegate>(Marshal.ReadIntPtr(vtable, 7 * IntPtr.Size));
                 var fmt = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5E3");
@@ -43,6 +44,15 @@ internal static class TaskbarIdentity
                 }
                 SetStr(4, displayName);
                 Log(id, $"Commit hr=0x{commit(store):X8}");
+                // Read back: SetValue success alone doesn't prove the
+                // stored ID is what Explorer sees.
+                var k5 = new PropertyKey { FmtId = fmt, Pid = 5 };
+                var v5 = new PropVariant();
+                var hrGet = getValue(store, ref k5, out v5);
+                var stored = v5.Vt == 31 && v5.Ptr != IntPtr.Zero
+                    ? Marshal.PtrToStringUni(v5.Ptr) : null;
+                Log(id, $"GetValue pid=5 hr=0x{hrGet:X8} vt={v5.Vt} stored=\"{stored}\"");
+                PropVariantClear(ref v5);
             }
             finally { Marshal.Release(store); }
         }
@@ -71,6 +81,7 @@ internal static class TaskbarIdentity
         [FieldOffset(0)] public ushort Vt;
         [FieldOffset(8)] public IntPtr Ptr;
     }
+    private delegate int GetValueDelegate(IntPtr store, ref PropertyKey key, out PropVariant value);
     private delegate int SetValueDelegate(IntPtr store, ref PropertyKey key, ref PropVariant value);
     private delegate int CommitDelegate(IntPtr store);
     [DllImport("shell32.dll")] private static extern int SHGetPropertyStoreForWindow(IntPtr hwnd, ref Guid iid, out IntPtr store);
