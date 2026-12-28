@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Runtime.InteropServices;
 
 namespace KikitanTranslator.Uno;
@@ -15,9 +16,13 @@ internal static class TaskbarIdentity
         try
         {
             var iid = new Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"); // IPropertyStore
-            if (SHGetPropertyStoreForWindow(hwnd, ref iid, out var store) != 0 || store == IntPtr.Zero) return;
+            var hr = SHGetPropertyStoreForWindow(hwnd, ref iid, out var store);
+            Log(id, $"SHGetPropertyStoreForWindow hwnd=0x{hwnd:X} hr=0x{hr:X8} store=0x{store:X}");
+            if (hr != 0 || store == IntPtr.Zero) return;
             try
             {
+                // IPropertyStore vtable: IUnknown 0-2, GetCount 3,
+                // GetAt 4, GetValue 5, SetValue 6, Commit 7.
                 var vtable = Marshal.ReadIntPtr(store);
                 var setValue = Marshal.GetDelegateForFunctionPointer<SetValueDelegate>(Marshal.ReadIntPtr(vtable, 6 * IntPtr.Size));
                 var commit = Marshal.GetDelegateForFunctionPointer<CommitDelegate>(Marshal.ReadIntPtr(vtable, 7 * IntPtr.Size));
@@ -26,7 +31,8 @@ internal static class TaskbarIdentity
                 {
                     var k = new PropertyKey { FmtId = fmt, Pid = pid };
                     var v = new PropVariant { Vt = 31, Ptr = Marshal.StringToCoTaskMemUni(text) };
-                    try { setValue(store, ref k, ref v); } finally { PropVariantClear(ref v); }
+                    try { Log(id, $"SetValue pid={pid} hr=0x{setValue(store, ref k, ref v):X8}"); }
+                    finally { PropVariantClear(ref v); }
                 }
                 var exe = Environment.ProcessPath ?? "";
                 SetStr(5, id);
@@ -36,16 +42,30 @@ internal static class TaskbarIdentity
                     SetStr(3, exe + ",0");
                 }
                 SetStr(4, displayName);
-                commit(store);
+                Log(id, $"Commit hr=0x{commit(store):X8}");
             }
             finally { Marshal.Release(store); }
         }
-        catch { /* grouping cosmetic */ }
+        catch (Exception ex) { Log(id, $"exception {ex.GetType().Name}: {ex.Message}"); }
+    }
+
+    private static void Log(string id, string line)
+    {
+        try
+        {
+            var dir = Path.GetDirectoryName(Environment.ProcessPath) ?? ".";
+            File.AppendAllText(Path.Combine(dir, "taskbar-identity.log"),
+                $"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff} [{id}] {line}{Environment.NewLine}");
+        }
+        catch { /* diagnostic only */ }
     }
 
     [StructLayout(LayoutKind.Sequential)]
     private struct PropertyKey { public Guid FmtId; public uint Pid; }
-    [StructLayout(LayoutKind.Explicit)]
+    // Full PROPVARIANT: vt + 3 reserved ushorts, then 16-byte union
+    // on x64. A truncated 16-byte struct lets SetValue/PropVariantClear
+    // read/write past the value.
+    [StructLayout(LayoutKind.Explicit, Size = 24)]
     private struct PropVariant
     {
         [FieldOffset(0)] public ushort Vt;
