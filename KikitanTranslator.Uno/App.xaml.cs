@@ -114,8 +114,18 @@ public partial class App : Application
         timer.Tick += (_, _) => { if (Engine != null) _desktopOverlay.Refresh(Engine); };
         timer.Start();
         if (Engine != null)
+        {
             Engine.Feed.EntryAdded += _ => MainWindow.DispatcherQueue.TryEnqueue(
                 () => { if (Engine != null) _desktopOverlay.Refresh(Engine); });
+            // Live (interim) incoming speech refreshes immediately, not
+            // on the 1s poll.
+            Engine.LiveFeedUpdated += u =>
+            {
+                if (u.FromDesktop)
+                    MainWindow.DispatcherQueue.TryEnqueue(
+                        () => { if (Engine != null) _desktopOverlay.Refresh(Engine); });
+            };
+        }
     }
 
     private DesktopOverlayWindow? _desktopOverlay;

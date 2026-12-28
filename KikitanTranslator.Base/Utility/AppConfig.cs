@@ -212,6 +212,15 @@ public class ConfigObject : INotifyPropertyChanged
         }
     }
 
+    [JsonProperty("use_dev_builds")] private bool _useDevBuilds;
+
+    [JsonIgnore]
+    public bool UseDevBuilds
+    {
+        get => _useDevBuilds;
+        set { if (_useDevBuilds != value) { _useDevBuilds = value; OnPropertyChanged(); } }
+    }
+
     [JsonProperty("chatbox_wait_per_char_ms")] private int _chatboxWaitPerCharMs = 30;
 
     [JsonIgnore]
@@ -447,7 +456,7 @@ public class ConfigObject : INotifyPropertyChanged
     // FORK (feed-overlay): overlay/feed settings. Additive only; unknown to
     // upstream builds, which ignore extra JSON members on load.
     // FORK: per-anchor (was a single shared overlay_max_entries).
-    [JsonProperty("overlay_max_entries_desktop")] private int _overlayMaxEntriesDesktop = 6;
+    [JsonProperty("overlay_max_entries_desktop")] private int _overlayMaxEntriesDesktop = 5;
 
     [JsonIgnore]
     public int OverlayMaxEntriesDesktop
@@ -479,7 +488,7 @@ public class ConfigObject : INotifyPropertyChanged
         }
     }
 
-    [JsonProperty("overlay_max_entries_left")] private int _overlayMaxEntriesLeft = 6;
+    [JsonProperty("overlay_max_entries_left")] private int _overlayMaxEntriesLeft = 5;
 
     [JsonIgnore]
     public int OverlayMaxEntriesLeft
@@ -495,7 +504,7 @@ public class ConfigObject : INotifyPropertyChanged
         }
     }
 
-    [JsonProperty("overlay_max_entries_right")] private int _overlayMaxEntriesRight = 6;
+    [JsonProperty("overlay_max_entries_right")] private int _overlayMaxEntriesRight = 5;
 
     [JsonIgnore]
     public int OverlayMaxEntriesRight
@@ -595,7 +604,7 @@ public class ConfigObject : INotifyPropertyChanged
     }
 
     // FORK: per-anchor (was a single shared overlay_opacity).
-    [JsonProperty("overlay_opacity_desktop")] private int _overlayOpacityDesktop = 85;
+    [JsonProperty("overlay_opacity_desktop")] private int _overlayOpacityDesktop = 60;
 
     [JsonIgnore]
     public int OverlayOpacityDesktop
@@ -606,6 +615,41 @@ public class ConfigObject : INotifyPropertyChanged
             if (_overlayOpacityDesktop != value)
             {
                 _overlayOpacityDesktop = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    // Live (interim) desktop text opacity %; 60 = old hardcoded dim,
+    // 100 = no dimming.
+    [JsonProperty("overlay_text_percent_desktop")] private int _overlayTextPercentDesktop = 100;
+
+    [JsonIgnore]
+    public int OverlayTextPercentDesktop
+    {
+        get => _overlayTextPercentDesktop;
+        set
+        {
+            if (_overlayTextPercentDesktop != value)
+            {
+                _overlayTextPercentDesktop = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    // Desktop overlay corner radius, display px (0 = square).
+    [JsonProperty("overlay_corner_radius_desktop")] private int _overlayCornerRadiusDesktop = 7;
+
+    [JsonIgnore]
+    public int OverlayCornerRadiusDesktop
+    {
+        get => _overlayCornerRadiusDesktop;
+        set
+        {
+            if (_overlayCornerRadiusDesktop != value)
+            {
+                _overlayCornerRadiusDesktop = value;
                 OnPropertyChanged();
             }
         }
@@ -1184,6 +1228,22 @@ public class ConfigObject : INotifyPropertyChanged
             if (_logFontSize != value)
             {
                 _logFontSize = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+    // FORK: original-text (subtext) size as percent of log font. Default 65.
+    [JsonProperty("log_subtext_percent")] private int _logSubtextPercent = 65;
+
+    [JsonIgnore]
+    public int LogSubtextPercent
+    {
+        get => _logSubtextPercent;
+        set
+        {
+            if (_logSubtextPercent != value)
+            {
+                _logSubtextPercent = value;
                 OnPropertyChanged();
             }
         }

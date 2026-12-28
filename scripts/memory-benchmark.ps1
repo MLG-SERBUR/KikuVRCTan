@@ -69,12 +69,6 @@ if ($otherHosts.Count -gt 0) {
     throw "Close existing KikuVRCTan/WinForms host processes before testing: $runningNames"
 }
 
-$existingOverlays = @(Get-Process -Name "KikitanTranslator.Overlay" -ErrorAction SilentlyContinue)
-if ($existingOverlays.Count -gt 0) {
-    $runningNames = ($existingOverlays | ForEach-Object { "$($_.ProcessName) (PID $($_.Id))" }) -join ", "
-    throw "Close overlay processes before testing: $runningNames"
-}
-
 function Get-MemoryCounters([int]$ProcessId) {
     $counter = Get-CimInstance -ClassName Win32_PerfFormattedData_PerfProc_Process `
         -Filter "IDProcess = $ProcessId"

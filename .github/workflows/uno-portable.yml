@@ -5,7 +5,7 @@ name: Build KikuVRCTan portable (fork)
 
 on:
   push:
-    branches: [master, linux]
+    branches: [master, dev, linux]
   workflow_dispatch:
 
 permissions:
@@ -21,7 +21,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.ref }}
+          ref: ${{ github.ref_name }}
 
       - name: Setup .NET 10
         uses: actions/setup-dotnet@v4
@@ -46,7 +46,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.ref }}
+          ref: ${{ github.ref_name }}
           # FORK: full history so version.txt can carry the commit
           # count as a monotonic build number for the updater.
           fetch-depth: 0
@@ -83,14 +83,8 @@ jobs:
           $build = git rev-list --count HEAD
           dotnet publish KikitanTranslator.Uno/KikitanTranslator.Uno.csproj -f net10.0-windows10.0.19041 -c Release -r win-x64 --self-contained true -p:InformationalVersion="$build+$env:GITHUB_SHA" -o KikitanTranslator.Uno/publish/app
           if ($LASTEXITCODE -ne 0) { throw "Uno publish failed" }
-          # The main app build stages overlay files into publish/app/overlay;
-          # clear them so the framework-dependent single-file publish below
-          # does not bundle the staged runtime copies.
-          Remove-Item KikitanTranslator.Uno\publish\app\overlay -Recurse -Force -ErrorAction SilentlyContinue
-          Remove-Item KikitanTranslator.Overlay\obj, KikitanTranslator.Overlay\bin -Recurse -Force -ErrorAction SilentlyContinue
-          dotnet publish KikitanTranslator.Overlay/KikitanTranslator.Overlay.csproj -c Release -r win-x64 -p:InformationalVersion="$build+$env:GITHUB_SHA" -o KikitanTranslator.Uno/publish/app/overlay
-          if ($LASTEXITCODE -ne 0) { throw "Overlay publish failed" }
           "$build $env:GITHUB_SHA" | Out-File -FilePath KikitanTranslator.Uno/publish/app/version.txt -NoNewline
+          $env:GITHUB_REF_NAME | Out-File -FilePath KikitanTranslator.Uno/publish/app/channel.txt -NoNewline
           # Runtime stamp: every non-project library version from
           # deps.json (runtime packs, WinAppSDK, Uno, packages) plus
           # hashes of the loose native payloads deps.json does not
@@ -135,11 +129,8 @@ jobs:
           $zip = [System.IO.Compression.ZipFile]::Open('KikuVRCTan-update.zip', 'Create')
           foreach ($file in Get-ChildItem $app -File |
               Where-Object { $_.Name -like 'KikuVRCTan.*' -or $_.Name -like 'KikitanTranslator.*' -or
-                $_.Name -in 'version.txt','manifest.txt' }) {
+                $_.Name -in 'version.txt','manifest.txt','channel.txt' }) {
             [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $file.FullName, $file.Name)
-          }
-          foreach ($file in Get-ChildItem "$app\overlay" -File) {
-            [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $file.FullName, "overlay/$($file.Name)")
           }
           $zip.Dispose()
           Get-Item KikuVRCTan-portable.zip, KikuVRCTan-update.zip |
@@ -153,11 +144,11 @@ jobs:
           if-no-files-found: error
 
       - name: Publish to GitHub Release
-        if: github.ref == 'refs/heads/master'
+        if: github.ref == 'refs/heads/master' || github.ref == 'refs/heads/dev'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          $tag = "feed-overlay-latest"
+          $tag = if ($env:GITHUB_REF_NAME -eq "dev") { "dev" } else { "feed-overlay-latest" }
           gh release view $tag 2>$null
           if ($LASTEXITCODE -ne 0) {
             gh release create $tag --prerelease `

@@ -1,4 +1,4 @@
-﻿// FORK (feed-overlay): simple self-updater for the portable distribution.
+// FORK (feed-overlay): simple self-updater for the portable distribution.
 // Compares a version.txt on the feed-overlay-latest release against the local
 // one; on mismatch downloads KikuVRCTan-portable.zip, then applies it with a
 // batch script that copies the new files over after this process exits
@@ -11,15 +11,26 @@ using System.Diagnostics;
 using System.Formats.Tar;
 using System.IO.Compression;
 using System.Linq;
+using KikitanTranslator.Utility;
 using Serilog;
 
 namespace KikitanTranslator.Uno;
 
 public sealed class Updater
 {
+    // Linux tracks its own release; dev channel is Windows-only.
     private static string ReleaseBase => OperatingSystem.IsWindows()
-        ? "https://github.com/MLG-SERBUR/KikuVRCTan/releases/download/feed-overlay-latest"
+        ? "https://github.com/MLG-SERBUR/KikuVRCTan/releases/download/"
+          + (AppConfig.ConfigObject.UseDevBuilds ? "dev" : "feed-overlay-latest")
         : "https://github.com/MLG-SERBUR/KikuVRCTan/releases/download/linux-latest";
+
+    // channel.txt ships in the zip ("master"/"dev"); dev builds
+    // auto-start, auto-restart on update, and seed the overlay.
+    internal static bool IsDevBuild =>
+        File.Exists(Path.Combine(AppContext.BaseDirectory, "channel.txt"))
+        && File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "channel.txt")).Trim() == "dev";
+    private static bool ChannelSwitch =>
+        OperatingSystem.IsWindows() && IsDevBuild != AppConfig.ConfigObject.UseDevBuilds;
     private static string ZipName => OperatingSystem.IsWindows()
         ? "KikuVRCTan-portable.zip"
         : "KikuVRCTan-linux-x64.tar.gz";
@@ -323,19 +334,6 @@ public sealed class Updater
             }
         }
 
-        // FORK: one-time cleanup for the pre-manifest layout — the overlay
-        // used to ship beside the exe; installs updated before manifests
-        // existed still carry the stale root copy.
-        var staleRootOverlay = Path.Combine(appDir, "KikitanTranslator.Overlay.exe");
-        var newOverlay = Path.Combine(stageDir, "overlay", "KikuVRCTan.Overlay.exe");
-        if (File.Exists(newOverlay) && File.Exists(staleRootOverlay))
-        {
-            try { File.Delete(staleRootOverlay); }
-            catch (Exception e)
-            {
-                Log.Debug(e, "[FORK] Could not delete stale root overlay exe");
-            }
-        }
     }
 
     // FORK: version.txt inside a downloaded archive, or null if absent.
@@ -382,6 +380,7 @@ public sealed class Updater
     {
         var (candidateBuild, candidateSha) = ParseVersion(candidate);
         var (currentBuild, currentSha) = ParseVersion(current);
+        if (ChannelSwitch && candidateSha != currentSha) return true;
         if (candidateBuild != currentBuild) return candidateBuild > currentBuild;
         // Same build number: only a different SHA with no build
         // number on either side (pre-build-number builds) counts.

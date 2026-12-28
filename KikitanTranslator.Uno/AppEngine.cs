@@ -51,6 +51,7 @@ public sealed class AppEngine : IDisposable
     // realtime transcription. Null when no utterance is in progress.
     // The mic interim is not tracked here — the overlay is incoming-only.
     private FeedEntry? _liveDesktopEntry;
+    public FeedEntry? LiveDesktopEntry => _liveDesktopEntry;
     // FORK: last forwarded recognizer status per pipeline, for the dedupe
     // in ForwardRecognizerStatus.
     private RecognizerStatus _lastMicStatus = RecognizerStatus.NotStarted;
@@ -61,6 +62,7 @@ public sealed class AppEngine : IDisposable
     private FeedPipeWriter? _feedWriter;
     private OscWatcher? _oscWatcher;
     private Process? _overlayProcess;
+    private Process? _overlayKillIntentional;
     private Chatbox? _manualChatbox;
     private Chatbox? _micChatbox;
 
@@ -175,24 +177,53 @@ public sealed class AppEngine : IDisposable
     {
         if (_overlayProcess is { HasExited: false }) return;
 
-        // FORK: the overlay lives in its own subfolder so its files
-        // never collide with anything the host ships.
-        // FORK (linux): same overlay exe name, no .exe extension.
-        var overlayName = OperatingSystem.IsWindows()
-            ? "KikuVRCTan.Overlay.exe"
-            : "KikuVRCTan.Overlay";
-        var overlayExe = Path.Combine(AppContext.BaseDirectory, "overlay", overlayName);
-        if (!File.Exists(overlayExe))
+        // Windows: same exe, second process (--overlay), shares the
+        // self-contained runtime. Linux: separate overlay project/exe
+        // in overlay/ (Skia/OpenXR native deps stay out of the host).
+        string? overlayExe = null;
+        if (!OperatingSystem.IsWindows())
         {
-            Log.Warning($"[FORK] {overlayName} not found in overlay/ next to the app; overlay disabled");
-            return;
+            overlayExe = Path.Combine(AppContext.BaseDirectory, "overlay", "KikuVRCTan.Overlay");
+            if (!File.Exists(overlayExe))
+            {
+                Log.Warning("[FORK] KikuVRCTan.Overlay not found in overlay/ next to the app; overlay disabled");
+                return;
+            }
         }
 
         try
         {
-            var startInfo = new ProcessStartInfo(overlayExe) { CreateNoWindow = true, UseShellExecute = false };
-            startInfo.Environment["DOTNET_ROOT"] = AppContext.BaseDirectory;
+            var startInfo = new ProcessStartInfo(overlayExe ?? Environment.ProcessPath!)
+            {
+                CreateNoWindow = true,
+                UseShellExecute = false,
+                RedirectStandardError = true,
+            };
+            if (overlayExe == null)
+            {
+                startInfo.ArgumentList.Add("--overlay");
+                startInfo.ArgumentList.Add("--parent-pid");
+                startInfo.ArgumentList.Add(Environment.ProcessId.ToString());
+            }
             _overlayProcess = Process.Start(startInfo);
+            var proc = _overlayProcess!;
+            proc.ErrorDataReceived += (_, e) =>
+            {
+                if (!string.IsNullOrEmpty(e.Data))
+                    Log.Warning("[FORK] Overlay stderr: {Line}", e.Data);
+            };
+            proc.BeginErrorReadLine();
+            // Exit check: a dead-on-launch overlay was silent before.
+            _ = Task.Run(async () =>
+            {
+                await proc.WaitForExitAsync();
+                if (ReferenceEquals(_overlayKillIntentional, proc))
+                    Log.Information("[FORK] Overlay process exited (intentional), code {Code}", proc.ExitCode);
+                else
+                    Log.Warning("[FORK] Overlay process exited, code {Code}", proc.ExitCode);
+                if (ReferenceEquals(_overlayProcess, proc)) _overlayProcess = null;
+                proc.Dispose();
+            });
             Log.Information("[FORK] Overlay process launched");
         }
         catch (Exception e)
@@ -694,6 +725,7 @@ public sealed class AppEngine : IDisposable
         {
             if (_overlayProcess is { HasExited: false })
             {
+                _overlayKillIntentional = _overlayProcess;
                 _overlayProcess.Kill();
                 // Wait for actual exit: the overlay's single-instance
                 // check would reject the next launch if the old process

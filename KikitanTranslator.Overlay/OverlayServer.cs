@@ -1,16 +1,13 @@
-using System.Drawing.Imaging;
 using KikitanTranslator.Overlay;
 
 
 public class OverlayServer
 {
-    private Form1 _form;
     // FORK: one VR overlay instance per anchor (0=HMD, 1=left, 2=right),
     // created lazily when its anchor is enabled; never destroyed, just
     // hidden when disabled (the ImageLoop has no stop path).
     private readonly OpenVROverlay?[] _vrOverlays = new OpenVROverlay?[3];
 
-    private bool _desktop;
     private bool _vr;
     private bool _readersStarted;
     private readonly object _readersLock = new();
@@ -28,10 +25,7 @@ public class OverlayServer
     private int _pendingVrserverPid = -1;
     private FeedPipeState? _lastState;
 
-    // FORK: StartForm and StartOpenVR can both run (desktop + VR side by side);
-    // start the pipe reader only once. (The legacy upstream "kikitan-pipe"
-    // reader and its Skia single-message renderer were deleted with the
-    // SkiaSharp removal — the Uno host never creates that pipe.)
+    // Start the pipe reader only once.
     private void EnsureReaders()
     {
         lock (_readersLock)
@@ -74,14 +68,6 @@ public class OverlayServer
               OverlayLog.Write($"Feed tick failed: {e}");
           }
         }
-    }
-
-    public void StartForm(Form1 form)
-    {
-        EnsureReaders();
-
-        _form = form;
-        _desktop = true;
     }
 
     public void StartOpenVR()
@@ -132,56 +118,13 @@ public class OverlayServer
     private static OpenVROverlay CreateVrOverlay(int anchor)
     {
         var vr = new OpenVROverlay(anchor);
-        // FORK (feed-overlay): don't block the feed-reader thread; the
-        // desktop form can now run alongside the VR overlays.
+        // Don't block the feed-reader thread.
         Task.Run(() => vr.ImageLoop());
         return vr;
     }
 
-    // FORK: desktop frame pixels (straight RGBA) into a GDI+ bitmap
-    // (premultiplied BGRA) for Form1. Replaces the old PNG round-trip.
-    private static Bitmap BitmapFromFrame(FeedFrame frame)
-    {
-        var bmp = new Bitmap(frame.Width, frame.Height, PixelFormat.Format32bppPArgb);
-        var data = bmp.LockBits(
-            new Rectangle(0, 0, frame.Width, frame.Height),
-            ImageLockMode.WriteOnly, PixelFormat.Format32bppPArgb);
-        try
-        {
-            var row = new byte[frame.Width * 4];
-            for (int y = 0; y < frame.Height; y++)
-            {
-                int src = y * frame.Width * 4;
-                for (int x = 0; x < frame.Width; x++)
-                {
-                    int s = src + x * 4, d = x * 4;
-                    byte r = frame.Pixels[s], g = frame.Pixels[s + 1],
-                         b = frame.Pixels[s + 2], a = frame.Pixels[s + 3];
-                    if (a == 255)
-                    {
-                        row[d] = b; row[d + 1] = g; row[d + 2] = r; row[d + 3] = 255;
-                    }
-                    else
-                    {
-                        row[d] = (byte)(b * a / 255);
-                        row[d + 1] = (byte)(g * a / 255);
-                        row[d + 2] = (byte)(r * a / 255);
-                        row[d + 3] = a;
-                    }
-                }
-                System.Runtime.InteropServices.Marshal.Copy(
-                    row, 0, IntPtr.Add(data.Scan0, y * data.Stride), row.Length);
-            }
-        }
-        finally
-        {
-            bmp.UnlockBits(data);
-        }
-        return bmp;
-    }
-
-    // FORK (feed-overlay): routes rendered feed frames (see FeedRenderer) to the
-    // desktop form / VR overlay. Each target renders its own frame from its
+    // Routes rendered feed frames (see FeedRenderer) to the
+    // VR overlays. Each target renders its own frame from its
     // own settings (font / max entries / show-original differ per anchor),
     // so a frame is rendered once per enabled target, not once total.
 
@@ -193,44 +136,15 @@ public class OverlayServer
         // so a typed message or a settings tweak can't pop an overlay open.
         if (!state.Config.Running)
         {
-            if (_desktop && _form != null) _form.HideDesktopOverlay();
             if (_vr)
                 foreach (var vr in _vrOverlays) vr?.HideFeed();
             Console.WriteLine("Engine stopped — overlays hidden.");
             return;
         }
-        if (_desktop && _form != null)
-        {
-            // FORK: per-target isolation — a desktop render failure
-            // must not starve the VR anchors of every later frame
-            // (and vice versa below). One throw used to abort the
-            // whole SendFeed, freezing every panel on stale lines
-            // while the host feed kept updating.
-            try
-            {
-                if (state.Config.DesktopOverlay)
-                {
-                    // FORK: the desktop frame shrinks to content (see
-                    // FeedRenderer) — short text gets a narrow window — and
-                    // its background is translucent (120) so the overlay is
-                    // see-through while the text stays opaque.
-                    var frame = FeedRenderer.DrawFeedToFrame(state, state.Config.Desktop, shrinkToContent: true, backgroundAlpha: 120);
-                    _form.SetFeedImage(BitmapFromFrame(frame), state.Config.Desktop.DisplayDurationSec);
-                }
-                else
-                {
-                    _form.DisableDesktopOverlay();
-                }
-            }
-            catch (Exception e)
-            {
-                OverlayLog.Write($"Desktop feed render failed: {e}");
-            }
-        }
-        // FORK: one VR overlay per enabled anchor. Instances are created
+        // One VR overlay per enabled anchor. Instances are created
         // lazily and hidden (never destroyed) when their anchor is off.
-        // FORK: no vrserver, no VR routing — instances are created when
-        // SteamVR appears (see CheckSteamVr), desktop is unaffected.
+        // No vrserver, no VR routing — instances are created when
+        // SteamVR appears (see CheckSteamVr).
         if (_vr && _vrserverPid != 0)
         {
             for (int anchor = 0; anchor < 3; anchor++)

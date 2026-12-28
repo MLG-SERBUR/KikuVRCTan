@@ -40,10 +40,8 @@
                 <Border Grid.Column="1" BorderThickness="3,0,0,0" BorderBrush="{x:Bind Accent}" Padding="6,4,6,4" Opacity="{x:Bind Opacity}"
                     HorizontalAlignment="Stretch" Background="{ThemeResource LayerFillColorDefaultBrush}">
                 <StackPanel HorizontalAlignment="Stretch">
-                    <TextBlock Text="{x:Bind Header}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                               FontSize="11" TextWrapping="WrapWholeWords" />
                     <TextBlock Text="{x:Bind Transcription}" TextWrapping="WrapWholeWords" Visibility="{x:Bind TranscriptionVisibility}" FontSize="{x:Bind TranscriptionFontSize, Mode=OneWay}" />
-                    <TextBlock Text="{x:Bind MainText}" TextWrapping="WrapWholeWords" />
+                    <TextBlock Text="{x:Bind MainText}" TextWrapping="WrapWholeWords" FontSize="{x:Bind MainFontSize, Mode=OneWay}" />
                 </StackPanel>
             </Border>
             </Grid>
@@ -220,6 +218,51 @@
                                 <TextBlock x:Name="DisplaySecDesktopLabel" Text="Display sec (0=always):" VerticalAlignment="Center" TextWrapping="Wrap" />
                                 <NumberBox x:Name="DisplaySecDesktopBox" Grid.Column="1" Minimum="0" Maximum="3600" SmallChange="1"
                                            SpinButtonPlacementMode="Inline" />
+                            </Grid>
+                            <Grid Margin="0,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="OpacityDesktopLabel" Text="Opacity" VerticalAlignment="Center" />
+                                <Grid Grid.Column="1">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="44" />
+                                    </Grid.ColumnDefinitions>
+                                    <Slider x:Name="OpacityDesktopSlider" Minimum="0" Maximum="100" StepFrequency="1" />
+                                    <TextBlock x:Name="OpacityDesktopValueLabel" Grid.Column="1" VerticalAlignment="Center" Text="85%" />
+                                </Grid>
+                            </Grid>
+                            <Grid Margin="0,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="LiveDimDesktopLabel" Text="Brightness" VerticalAlignment="Center" />
+                                <Grid Grid.Column="1">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="44" />
+                                    </Grid.ColumnDefinitions>
+                                    <Slider x:Name="LiveDimDesktopSlider" Minimum="0" Maximum="100" StepFrequency="1" />
+                                    <TextBlock x:Name="LiveDimDesktopValueLabel" Grid.Column="1" VerticalAlignment="Center" Text="60%" />
+                                </Grid>
+                            </Grid>
+                            <Grid Margin="0,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="CornerRadiusDesktopLabel" Text="Rounded Corners" VerticalAlignment="Center" />
+                                <Grid Grid.Column="1">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="44" />
+                                    </Grid.ColumnDefinitions>
+                                    <Slider x:Name="CornerRadiusDesktopSlider" Minimum="0" Maximum="40" StepFrequency="1" />
+                                    <TextBlock x:Name="CornerRadiusDesktopValueLabel" Grid.Column="1" VerticalAlignment="Center" Text="7" />
+                                </Grid>
                             </Grid>
                             <Grid>
                                 <Grid.ColumnDefinitions>
@@ -734,6 +777,15 @@
                                 <ColumnDefinition Width="100" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="LogSubtextLabel" Text="Subtext size %:" VerticalAlignment="Center" />
+                            <NumberBox x:Name="LogSubtextBox" Grid.Column="1" Minimum="30" Maximum="100" SmallChange="5"
+                                       SpinButtonPlacementMode="Inline" />
+                        </Grid>
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="100" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
                             <TextBlock x:Name="LogEntriesLabel" Text="Max log entries:" VerticalAlignment="Center" />
                             <NumberBox x:Name="LogEntriesBox" Grid.Column="1" Minimum="10" Maximum="1000" SmallChange="10"
                                        SpinButtonPlacementMode="Inline" />
@@ -807,6 +859,7 @@
                     <StackPanel>
                         <TextBlock x:Name="AutoUpdateLabel" Text="Auto-update:" Margin="0,0,0,2" />
                         <ComboBox x:Name="AutoUpdateCombo" HorizontalAlignment="Stretch" Margin="0,0,0,6" DisplayMemberPath="Name" />
+                        <CheckBox x:Name="UseDevBuildsBox" Content="Use dev builds" Margin="0,0,0,6" />
                         <Button x:Name="CheckUpdatesButton" Content="Check for updates" ContentTemplate="{StaticResource ButtonTextTemplate}"
                                 HorizontalAlignment="Left" MinHeight="36" Padding="8,4" Margin="0,0,0,6"
                                 Click="CheckUpdatesButton_Click" />
@@ -869,23 +922,42 @@
                 <Button x:Name="CancelSelectionButton" Content="Cancel" ContentTemplate="{StaticResource ButtonTextTemplate}"
                         MinHeight="36" Padding="8,4" Click="CancelSelectionButton_Click" />
             </StackPanel>
-            <ScrollViewer x:Name="FeedScroll" Grid.Row="2"
-                          HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled"
-                          Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
-                <ScrollViewer.ContextFlyout>
+            <!-- FORK: ListView + KeepLastItemInView (Microsoft inverted/
+                 chat list guidance): panel anchors last item at bottom,
+                 scrolled-up position holds. ItemsRepeater+ScrollViewer
+                 anchoring lost follow on short entries. -->
+            <ListView x:Name="FeedList" Grid.Row="2" SelectionMode="None"
+                      HorizontalAlignment="Stretch"
+                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                      ScrollViewer.HorizontalScrollMode="Disabled"
+                      Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
+                      ItemTemplate="{StaticResource FeedItemTemplate}">
+                <ListView.ContextFlyout>
                     <MenuFlyout>
                         <MenuFlyoutItem x:Name="CopyAllMenuItem" Text="Copy all" Click="CopyAllMenuItem_Click" />
                         <MenuFlyoutItem x:Name="AdvancedCopyMenuItem" Text="Advanced copy..." Click="AdvancedCopyMenuItem_Click" />
                         <MenuFlyoutItem x:Name="SelectMessagesMenuItem" Text="Select messages" Click="SelectMessagesMenuItem_Click" />
                     </MenuFlyout>
-                </ScrollViewer.ContextFlyout>
-                <ItemsRepeater x:Name="FeedList" HorizontalAlignment="Stretch"
-                               ItemTemplate="{StaticResource FeedItemTemplate}">
-                    <ItemsRepeater.Layout>
-                        <StackLayout Orientation="Vertical" />
-                    </ItemsRepeater.Layout>
-                </ItemsRepeater>
-            </ScrollViewer>
+                </ListView.ContextFlyout>
+                <ListView.ItemContainerTransitions>
+                    <TransitionCollection />
+                </ListView.ItemContainerTransitions>
+                <ListView.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <ItemsStackPanel VerticalAlignment="Bottom"
+                                         ItemsUpdatingScrollMode="KeepLastItemInView" />
+                    </ItemsPanelTemplate>
+                </ListView.ItemsPanel>
+                <ListView.ItemContainerStyle>
+                    <Style TargetType="ListViewItem">
+                        <Setter Property="Padding" Value="0" />
+                        <Setter Property="Margin" Value="0" />
+                        <Setter Property="MinHeight" Value="0" />
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        <Setter Property="Background" Value="Transparent" />
+                    </Style>
+                </ListView.ItemContainerStyle>
+            </ListView>
         </Grid>
 
       </Grid>

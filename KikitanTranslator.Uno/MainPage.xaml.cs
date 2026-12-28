@@ -111,7 +111,6 @@ public sealed class LeftWrapPanel : Panel
 public sealed class FeedItemView : INotifyPropertyChanged
 {
     public required FeedEntry Entry { get; init; }
-    public required string Header { get; init; }
     public required string Transcription { get; init; }
     public required string MainText { get; init; }
     public required Brush Accent { get; init; }
@@ -148,7 +147,16 @@ public sealed class FeedItemView : INotifyPropertyChanged
 
     public Visibility CheckBoxVisibility => SelectionMode && !IsLive ? Visibility.Visible : Visibility.Collapsed;
 
-    // FORK: the original text renders smaller than the translation (0.8x
+    // Main text size bound per item: ListViewItem container resets
+    // inherited FontSize, so template inheritance shrank the feed.
+    private double _mainFontSize;
+    public double MainFontSize
+    {
+        get => _mainFontSize;
+        set { if (_mainFontSize != value) { _mainFontSize = value; OnPropertyChanged(); } }
+    }
+
+    // FORK: the original text renders smaller than the translation (0.65x
     // the log font size), so the translation is the primary line. Settable
     // (not init) so ApplyLogFont can re-size existing entries when the
     // log font size changes.
@@ -180,11 +188,12 @@ public sealed partial class MainPage : Page
     private bool _selectionMode;
     // FORK: shift-click range anchor — the last message checked or
     // unchecked without Shift. Held by reference, not index, so a new
-    // message landing on top mid-selection cannot shift the range.
+    // message landing mid-selection cannot shift the range.
     private FeedItemView? _selectionAnchor;
     // FORK: the provisional live entries (one per side); see UpdateLiveFeedItem.
     private FeedItemView? _liveMicItem;
     private FeedItemView? _liveDesktopItem;
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _devFeedTimer;
     // FORK: manual (typed) typing indicator state. The idle clear runs on
     // a thread-pool timer. Sends hold typing during translation and clear
     // it immediately before the message reaches VRChat.
@@ -235,12 +244,10 @@ public sealed partial class MainPage : Page
 
         _manualTypingTimer = new System.Threading.Timer(_ => CheckManualTypingClear(), null, 500, 500);
         FeedList.ItemsSource = _feedItems;
-        FeedScroll.SizeChanged += (_, _) => UpdateFeedViewportWidth();
         SettingsPane.SizeChanged += (_, _) => UpdateSettingsContentWidth();
         ViewportGrid.SizeChanged += (_, _) =>
         {
             UpdateRootSize();
-            UpdateFeedViewportWidth();
         };
         this.Unloaded += (_, _) =>
         {
@@ -443,12 +450,6 @@ public sealed partial class MainPage : Page
         UpdateSplitterAlignment();
     }
 
-    private void UpdateFeedViewportWidth()
-    {
-        if (FeedScroll.ViewportWidth > 0)
-            FeedList.Width = FeedScroll.ViewportWidth;
-    }
-
     private void UpdateSettingsContentWidth()
     {
         // FORK: cap from the column width, not SettingsPane.ActualWidth.
@@ -557,7 +558,7 @@ public sealed partial class MainPage : Page
             _settingsWidth = _lastExpandedSettingsWidth;
 
         _feedCollapsed = collapsed;
-        FeedScroll.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
+        FeedList.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
         FeedColumn.Width = collapsed ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
         // Move the divider to the window edge when hiding the feed. The view
         // content keeps its splitter-sized maximum width so controls do not
@@ -704,6 +705,7 @@ public sealed partial class MainPage : Page
         DesktopAudioLabel.Text = T("Incoming:");
         CustomAppBox.PlaceholderText = T("Process name, e.g. Discord");
         LogSizeLabel.Text = T("Log font size:");
+        LogSubtextLabel.Text = T("Subtext size %:");
         LogEntriesLabel.Text = T("Max log entries:");
         UiSizeLabel.Text = T("UI size %:");
         GroqLabel.Text = T("Groq:");
@@ -728,6 +730,9 @@ public sealed partial class MainPage : Page
         WidthCmHmdLabel.Text = T("Width (cm):");
         WidthCmLeftLabel.Text = T("Width (cm):");
         WidthCmRightLabel.Text = T("Width (cm):");
+        OpacityDesktopLabel.Text = T("Opacity");
+        LiveDimDesktopLabel.Text = T("Brightness");
+        CornerRadiusDesktopLabel.Text = T("Rounded Corners");
         OpacityHmdLabel.Text = T("Opacity %:");
         OpacityLeftLabel.Text = T("Opacity %:");
         OpacityRightLabel.Text = T("Opacity %:");
@@ -943,6 +948,7 @@ public sealed partial class MainPage : Page
                 _cfg.AutoUpdateMode = int.Parse(o.Code);
         };
         WireCheck(SendUserDataBox, v => _cfg.SendUserData = v);
+        WireCheck(UseDevBuildsBox, v => _cfg.UseDevBuilds = v);
         WireCheck(DesktopOverlayBox, v => _cfg.DesktopOverlayEnabled = v);
         WireCheck(DesktopOverlayHideWhenSteamVrBox, v => _cfg.DesktopOverlayHideWhenSteamVr = v);
         WireCheck(HmdEnabledBox, v => _cfg.OverlayHmdEnabled = v);
@@ -953,6 +959,7 @@ public sealed partial class MainPage : Page
         WireCheck(ShowOriginalLeftBox, v => _cfg.OverlayShowOriginalLeft = v);
         WireCheck(ShowOriginalRightBox, v => _cfg.OverlayShowOriginalRight = v);
         WireNum(LogSizeBox, v => { _cfg.LogFontSize = v; ApplyLogFont(); });
+        WireNum(LogSubtextBox, v => { _cfg.LogSubtextPercent = v; ApplyLogFont(); });
         WireNum(LogEntriesBox, v => _cfg.LogMaxEntries = v);
         WireNum(UiScaleBox, v =>
         {
@@ -1005,20 +1012,23 @@ public sealed partial class MainPage : Page
         WireKeyLink(CloudflareAccountLink, "https://dash.cloudflare.com/?to=/:account/ai/workers-ai/api-quick-start");
         WireKeyLink(CloudflareTokenLink, "https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=%5B%7B%22key%22%3A%22ai%22%2C%22type%22%3A%22read%22%7D%5D&accountId=%2A&zoneId=all&name=KikuVRCTan");
 
+        WireOpacity(OpacityDesktopSlider, OpacityDesktopValueLabel, v => _cfg.OverlayOpacityDesktop = v);
+        WireOpacity(LiveDimDesktopSlider, LiveDimDesktopValueLabel, v => _cfg.OverlayTextPercentDesktop = v);
+        WireOpacity(CornerRadiusDesktopSlider, CornerRadiusDesktopValueLabel, v => _cfg.OverlayCornerRadiusDesktop = v, suffix: "");
         WireOpacity(OpacityHmdSlider, OpacityHmdValueLabel, v => _cfg.OverlayOpacityHmd = v);
         WireOpacity(OpacityLeftSlider, OpacityLeftValueLabel, v => _cfg.OverlayOpacityLeft = v);
         WireOpacity(OpacityRightSlider, OpacityRightValueLabel, v => _cfg.OverlayOpacityRight = v);
     }
 
     // FORK: one opacity slider per VR anchor; the desktop anchor has none.
-    private void WireOpacity(Slider slider, TextBlock label, Action<int> set)
+    private void WireOpacity(Slider slider, TextBlock label, Action<int> set, string suffix = "%")
     {
         slider.ValueChanged += (_, args) =>
         {
             if (_loading) return;
             var v = (int)Math.Round(args.NewValue);
             set(v);
-            label.Text = v + "%";
+            label.Text = v + suffix;
         };
     }
 
@@ -1093,6 +1103,7 @@ public sealed partial class MainPage : Page
             DisableWhenMutedBox.IsChecked = _cfg.DisableWhenMuted;
             SelectByCode(AutoUpdateCombo, _cfg.AutoUpdateMode.ToString());
             SendUserDataBox.IsChecked = _cfg.SendUserData;
+            UseDevBuildsBox.IsChecked = _cfg.UseDevBuilds;
             DesktopOverlayBox.IsOn = _cfg.DesktopOverlayEnabled;
             DesktopOverlayHideWhenSteamVrBox.IsOn = _cfg.DesktopOverlayHideWhenSteamVr;
             HmdEnabledBox.IsOn = _cfg.OverlayHmdEnabled;
@@ -1104,6 +1115,7 @@ public sealed partial class MainPage : Page
             ShowOriginalRightBox.IsOn = _cfg.OverlayShowOriginalRight;
 
             LogSizeBox.Value = Math.Clamp(_cfg.LogFontSize, 8, 24);
+            LogSubtextBox.Value = Math.Clamp(_cfg.LogSubtextPercent, 30, 100);
             LogEntriesBox.Value = Math.Clamp(_cfg.LogMaxEntries, 10, 1000);
             UiScaleBox.Value = Math.Clamp(_cfg.UiScale, 80, 250);
             MaxEntriesDesktopBox.Value = Math.Clamp(_cfg.OverlayMaxEntriesDesktop, 1, 12);
@@ -1138,6 +1150,12 @@ public sealed partial class MainPage : Page
             GeminiKeyBox.Text = _cfg.GeminiApiKey;
             CloudflareAccountBox.Text = _cfg.CloudflareAccountId;
             CloudflareTokenBox.Text = _cfg.CloudflareApiToken;
+            OpacityDesktopSlider.Value = Math.Clamp(_cfg.OverlayOpacityDesktop, 0, 100);
+            OpacityDesktopValueLabel.Text = ((int)OpacityDesktopSlider.Value) + "%";
+            LiveDimDesktopSlider.Value = Math.Clamp(_cfg.OverlayTextPercentDesktop, 0, 100);
+            LiveDimDesktopValueLabel.Text = ((int)LiveDimDesktopSlider.Value) + "%";
+            CornerRadiusDesktopSlider.Value = Math.Clamp(_cfg.OverlayCornerRadiusDesktop, 0, 40);
+            CornerRadiusDesktopValueLabel.Text = ((int)CornerRadiusDesktopSlider.Value).ToString();
             OpacityHmdSlider.Value = Math.Clamp(_cfg.OverlayOpacityHmd, 10, 100);
             OpacityHmdValueLabel.Text = ((int)OpacityHmdSlider.Value) + "%";
             OpacityLeftSlider.Value = Math.Clamp(_cfg.OverlayOpacityLeft, 10, 100);
@@ -1254,33 +1272,37 @@ public sealed partial class MainPage : Page
 
     private void ApplyLogFont()
     {
-        // FORK: the feed font size lives on the ScrollViewer (ItemsRepeater
-        // has no FontSize); template TextBlocks inherit it, except the
-        // timestamp header, which keeps its own smaller size.
-        FeedScroll.FontSize = LogFont();
-        // FORK: the per-item transcription size follows the log font too.
+        // FORK: feed font size on ListView; template TextBlocks
+        // inherit it, except timestamp header (own smaller size).
+        FeedList.FontSize = LogFont();
         var transcriptionSize = TranscriptionFontSize();
-        foreach (var item in _feedItems) item.TranscriptionFontSize = transcriptionSize;
+        foreach (var item in _feedItems)
+        {
+            item.MainFontSize = LogFont();
+            item.TranscriptionFontSize = transcriptionSize;
+        }
     }
 
     private double LogFont() => Math.Clamp(_cfg.LogFontSize, 8, 24);
 
-    // FORK: the original text is the secondary line — 0.8x the log font.
-    private double TranscriptionFontSize() => Math.Round(LogFont() * 0.8, 1);
+    // FORK: the original text is the secondary line, sized as a
+    // configurable percent of the log font (default 65%).
+    private double TranscriptionFontSize() =>
+        Math.Round(LogFont() * Math.Clamp(_cfg.LogSubtextPercent, 30, 100) / 100.0, 1);
 
-    // FORK: the feed reads newest-first (new entries on top).
-    // Bottom-pinning a virtualized ItemsRepeater is unreliable in WinUI
-    // itself — ChangeView clamps to a stale estimated extent, so it lands
-    // short and the stick flag dies, and every interim update fights a
-    // manual scroll. Newest-on-top needs no auto-scroll at all: the
-    // newest entry is always at offset 0. The overlay still renders
-    // chronological (oldest first) — this is the log view only.
+    // FORK: chronological feed, newest at bottom. ListView
+    // ItemsStackPanel KeepLastItemInView + VerticalAlignment Bottom
+    // (XAML) anchors; manual pin/stick and ScrollViewer anchor ratio
+    // both lost follow. Do not re-add.
     private void RepopulateFeed()
     {
         _feedItems.Clear();
         _liveMicItem = _liveDesktopItem = null;
-        foreach (var e in _engine.Feed.GetSnapshot().TakeLast(LogCap()).Reverse())
+        foreach (var e in _engine.Feed.GetSnapshot().TakeLast(LogCap()))
             _feedItems.Add(ToView(e));
+        if (_feedItems.Count > 0)
+            DispatcherQueue.TryEnqueue(() =>
+                FeedList.ScrollIntoView(_feedItems[^1]));
     }
 
     // FORK: the log cap is a setting (Max log entries); the engine feed
@@ -1289,24 +1311,34 @@ public sealed partial class MainPage : Page
 
     private void TrimFeedItems()
     {
-        // FORK: newest-first, so the oldest entries are at the end.
+        // Chronological: oldest at front. Never trim live items (they
+        // sit at the end, excess comes off the front).
         var excess = _feedItems.Count - LogCap();
-        for (var i = 0; i < excess; i++) _feedItems.RemoveAt(_feedItems.Count - 1);
+        for (var i = 0; i < excess; i++) _feedItems.RemoveAt(0);
     }
 
     private FeedItemView ToView(FeedEntry e, bool live = false)
     {
         var hasTranslation = e.Translation.Length > 0;
+        var showSubtext = hasTranslation && e.Original.Length > 0;
+        // FORK: timestamp inline with subtext (or main text when no
+        // subtext); direction by accent color only, no header line.
+        var stamp = $"[{e.Timestamp:HH:mm:ss}] ";
+        var liveSuffix = live ? " …" : "";
         return new FeedItemView
         {
             Entry = e,
-            Header = $"[{e.Timestamp:HH:mm:ss}] {(e.FromDesktop ? T("FeedIncoming") : T("FeedYou"))}" + (live ? " …" : ""),
-            Transcription = FeedEntry.Bidi(e.Original),
-            MainText = FeedEntry.Bidi(hasTranslation ? e.Translation : e.Original),
+            Transcription = showSubtext
+                ? stamp + FeedEntry.Bidi(e.Original) + liveSuffix
+                : FeedEntry.Bidi(e.Original),
+            MainText = showSubtext
+                ? FeedEntry.Bidi(e.Translation)
+                : stamp + FeedEntry.Bidi(e.Original) + liveSuffix,
             Accent = e.FromDesktop ? IncomingAccent : OwnAccent,
-            TranscriptionVisibility = hasTranslation && e.Original.Length > 0
+            TranscriptionVisibility = showSubtext
                 ? Visibility.Visible : Visibility.Collapsed,
             IsLive = live,
+            MainFontSize = LogFont(),
             TranscriptionFontSize = TranscriptionFontSize(),
             SelectionMode = _selectionMode,
         };
@@ -1314,9 +1346,7 @@ public sealed partial class MainPage : Page
 
     private void AddFeedEntry(FeedEntry entry)
     {
-        // FORK: newest on top — no auto-scroll, the newest entry is
-        // always at offset 0.
-        _feedItems.Insert(0, ToView(entry));
+        _feedItems.Add(ToView(entry));
         TrimFeedItems();
     }
 
@@ -1336,19 +1366,17 @@ public sealed partial class MainPage : Page
             var view = ToView(update.Entry, live: true);
             if (slot == null)
             {
-                // FORK: the live (interim) entry is the newest — it goes
-                // on top with the rest.
-                _feedItems.Insert(0, view);
+                _feedItems.Add(view);
                 TrimFeedItems();
             }
             else
             {
                 var idx = _feedItems.IndexOf(slot);
                 if (idx >= 0) _feedItems[idx] = view;
-                else _feedItems.Insert(0, view);
+                else _feedItems.Add(view);
             }
             slot = view;
-        }
+            }
         if (update.FromDesktop) _liveDesktopItem = slot; else _liveMicItem = slot;
     }
 
@@ -1406,6 +1434,7 @@ public sealed partial class MainPage : Page
             _updateDownloaded = true;
             UpdateButton.Content = T("Restart to update");
             UpdateButton.Visibility = Visibility.Visible;
+            if (Updater.IsDevBuild) _updater.ApplyAndRestart();
         });
         _updater.UpdateAvailable += () => DispatcherQueue.TryEnqueue(() =>
         {
@@ -1423,6 +1452,51 @@ public sealed partial class MainPage : Page
         App.ShouldShutdownUpdateCheck = () =>
             _cfg.AutoUpdateMode == 3 && !_updateDownloaded;
         App.ShutdownUpdateCheck = async () => await _updater.CheckAsync();
+        if (Updater.IsDevBuild)
+        {
+            _engine.Feed.Add(true, "Dev build overlay test seed.", "Dev build overlay test seed.");
+            // Dev feed-scroll test: continuous numbered entries.
+            var n = 0;
+            // Field, not local: local timer gets GC'd, entries stop.
+            _devFeedTimer = DispatcherQueue.CreateTimer();
+            _devFeedTimer.Interval = TimeSpan.FromSeconds(2);
+            _devFeedTimer.Tick += (_, _) =>
+            {
+                n++;
+                var text = $"[{n}] " + DevTestText(n);
+                _engine.Feed.Add(true, text, text);
+            };
+            _devFeedTimer.Start();
+            if (_engine.IsInitialized)
+                _ = Task.Run(() => { try { _engine.Start(); } catch { } });
+            else
+                _engine.Initialized += () => _ = Task.Run(() => { try { _engine.Start(); } catch { } });
+        }
+    }
+
+    // Dev-only: predictable waves — 6 short entries, then 6 long,
+    // repeat — so overlay width shrink/grow is easy to watch.
+    // Sequential pool picks, no randomness.
+    private static string DevTestText(int n)
+    {
+        string[] shorts =
+        [
+            "Okay.", "Yeah.", "Hmm.", "Got it.", "No way.", "Oh nice.",
+            "Sounds good.", "Wait, really?", "Let me check.", "Makes sense.",
+            "True.", "Exactly.",
+        ];
+        string[] longs =
+        [
+            "I was not expecting the overlay to resize like that, but it actually makes the text much easier to follow.",
+            "If the text wraps onto a second line, the panel should grow taller instead of clipping anything at the edges.",
+            "Sometimes a short reply says everything, and sometimes you need a whole paragraph to explain why the first attempt failed and what changed afterward.",
+            "The meeting moved to Thursday, so we have two extra days to finish the prototype and test it properly before anyone else sees it.",
+            "Honestly the hardest part was figuring out which setting controlled the dimming, because the slider was not changing anything I could see.",
+            "The quick brown fox jumps over the lazy dog near the riverbank while the sun goes down behind the hills.",
+        ];
+        var wave = (n - 1) / 6 % 2; // 0 = short wave, 1 = long wave
+        var pool = wave == 0 ? shorts : longs;
+        return pool[(n - 1) % pool.Length];
     }
 
     // FORK: Start/Stop block (recognizer connect, capture activation,
