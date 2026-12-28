@@ -61,7 +61,7 @@
             <ScaleTransform x:Name="AppScale" />
         </Grid.RenderTransform>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition x:Name="SettingsColumn" Width="320" />
+            <ColumnDefinition x:Name="SettingsColumn" Width="360" />
             <ColumnDefinition x:Name="SplitterColumn" Width="20" />
             <ColumnDefinition x:Name="FeedColumn" Width="*" />
         </Grid.ColumnDefinitions>
@@ -79,7 +79,7 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <Button x:Name="StartStopButton" Content="Start" ContentTemplate="{StaticResource ButtonTextTemplate}"
+                            <Button x:Name="StartStopButton" Content="Loading..." IsEnabled="False" ContentTemplate="{StaticResource ButtonTextTemplate}"
                                     Style="{StaticResource AccentButtonStyle}"
                                     HorizontalAlignment="Left" MinHeight="36" Padding="8,4" Click="StartStopButton_Click" />
                             <Button x:Name="LangButton" Grid.Column="2" MinHeight="36" Padding="8,4" Click="LangButton_Click"
@@ -107,7 +107,7 @@
                     <StackPanel HorizontalAlignment="Stretch" Spacing="6">
                         <Grid Margin="0,0,0,6">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="100" />
+                                <ColumnDefinition Width="124" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <TextBlock x:Name="FromMainLabel" Text="From:" VerticalAlignment="Center" />
@@ -116,7 +116,7 @@
                         </Grid>
                         <Grid Margin="0,0,0,6">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="100" />
+                                <ColumnDefinition Width="124" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <TextBlock x:Name="ToLabel" Text="To:" VerticalAlignment="Center" />
@@ -185,7 +185,7 @@
                             </Grid>
                             <Grid Margin="0,0,0,6">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="124" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="MaxEntriesDesktopLabel" Text="Max entries:" VerticalAlignment="Center" />
@@ -194,7 +194,7 @@
                             </Grid>
                             <Grid Margin="0,0,0,6">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="124" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="OverlayFontSizeDesktopLabel" Text="Font size:" VerticalAlignment="Center" />
@@ -203,7 +203,7 @@
                             </Grid>
                             <Grid Margin="0,0,0,6">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="124" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="MaxWidthDesktopLabel" Text="Max width (px):" VerticalAlignment="Center" TextWrapping="Wrap" />
@@ -212,7 +212,7 @@
                             </Grid>
                             <Grid Margin="0,0,0,6">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="124" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="DisplaySecDesktopLabel" Text="Display sec (0=always):" VerticalAlignment="Center" TextWrapping="Wrap" />
@@ -221,7 +221,7 @@
                             </Grid>
                             <Grid Margin="0,0,0,6">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="124" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="OpacityDesktopLabel" Text="Opacity" VerticalAlignment="Center" />
@@ -236,7 +236,7 @@
                             </Grid>
                             <Grid Margin="0,0,0,6">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="124" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="LiveDimDesktopLabel" Text="Brightness" VerticalAlignment="Center" />
@@ -251,10 +251,10 @@
                             </Grid>
                             <Grid Margin="0,0,0,6">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="124" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock x:Name="CornerRadiusDesktopLabel" Text="Rounded Corners" VerticalAlignment="Center" />
+                                <TextBlock x:Name="CornerRadiusDesktopLabel" Text="Rounded Corners" VerticalAlignment="Center" TextWrapping="Wrap" />
                                 <Grid Grid.Column="1">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
@@ -289,7 +289,7 @@
                             </Grid>
                             <Grid Margin="0,0,0,6">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="124" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="PosXHmdLabel" Text="Pos X (m):" VerticalAlignment="Center" />
@@ -298,7 +298,7 @@
                             </Grid>
                             <Grid Margin="0,0,0,6">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="124" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="PosYHmdLabel" Text="Pos Y (m):" VerticalAlignment="Center" />
@@ -307,7 +307,7 @@
                             </Grid>
                             <Grid Margin="0,0,0,6">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="124" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="PosZHmdLabel" Text="Pos Z (m):" VerticalAlignment="Center" />
@@ -316,7 +316,7 @@
                             </Grid>
                             <Grid Margin="0,0,0,6">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="124" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="MaxEntriesHmdLabel" Text="Max entries:" VerticalAlignment="Center" />
@@ -325,7 +325,7 @@
                             </Grid>
                             <Grid Margin="0,0,0,6">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="124" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="OverlayFontSizeHmdLabel" Text="Font size:" VerticalAlignment="Center" />
@@ -334,7 +334,7 @@
                             </Grid>
                             <Grid Margin="0,0,0,6">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="124" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="WidthCmHmdLabel" Text="Width (cm):" VerticalAlignment="Center" />
@@ -343,7 +343,7 @@
                             </Grid>
                             <Grid Margin="0,0,0,6">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="124" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="OpacityHmdLabel" Text="Opacity %:" VerticalAlignment="Center" />
@@ -358,7 +358,7 @@
                             </Grid>
                             <Grid Margin="0,0,0,6">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="124" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="DisplaySecHmdLabel" Text="Display sec (0=always):" VerticalAlignment="Center" TextWrapping="Wrap" />
@@ -367,7 +367,7 @@
                             </Grid>
                             <Grid Margin="0,0,0,6">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="124" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="FadeoutSecHmdLabel" Text="Fadeout sec:" VerticalAlignment="Center" />
@@ -399,7 +399,7 @@
                             </Grid>
                             <Grid Margin="0,0,0,6">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="124" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="PosXLeftLabel" Text="Pos X (m):" VerticalAlignment="Center" />
@@ -408,7 +408,7 @@
                             </Grid>
                             <Grid Margin="0,0,0,6">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="124" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="PosYLeftLabel" Text="Pos Y (m):" VerticalAlignment="Center" />
@@ -417,7 +417,7 @@
                             </Grid>
                             <Grid Margin="0,0,0,6">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="124" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="PosZLeftLabel" Text="Pos Z (m):" VerticalAlignment="Center" />
@@ -426,7 +426,7 @@
                             </Grid>
                             <Grid Margin="0,0,0,6">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="124" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="MaxEntriesLeftLabel" Text="Max entries:" VerticalAlignment="Center" />
@@ -435,7 +435,7 @@
                             </Grid>
                             <Grid Margin="0,0,0,6">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="124" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="OverlayFontSizeLeftLabel" Text="Font size:" VerticalAlignment="Center" />
@@ -444,7 +444,7 @@
                             </Grid>
                             <Grid Margin="0,0,0,6">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="124" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="WidthCmLeftLabel" Text="Width (cm):" VerticalAlignment="Center" />
@@ -453,7 +453,7 @@
                             </Grid>
                             <Grid Margin="0,0,0,6">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="124" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="OpacityLeftLabel" Text="Opacity %:" VerticalAlignment="Center" />
@@ -468,7 +468,7 @@
                             </Grid>
                             <Grid Margin="0,0,0,6">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="124" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="DisplaySecLeftLabel" Text="Display sec (0=always):" VerticalAlignment="Center" TextWrapping="Wrap" />
@@ -477,7 +477,7 @@
                             </Grid>
                             <Grid Margin="0,0,0,6">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="124" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="FadeoutSecLeftLabel" Text="Fadeout sec:" VerticalAlignment="Center" />
@@ -509,7 +509,7 @@
                             </Grid>
                             <Grid Margin="0,0,0,6">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="124" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="PosXRightLabel" Text="Pos X (m):" VerticalAlignment="Center" />
@@ -518,7 +518,7 @@
                             </Grid>
                             <Grid Margin="0,0,0,6">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="124" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="PosYRightLabel" Text="Pos Y (m):" VerticalAlignment="Center" />
@@ -527,7 +527,7 @@
                             </Grid>
                             <Grid Margin="0,0,0,6">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="124" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="PosZRightLabel" Text="Pos Z (m):" VerticalAlignment="Center" />
@@ -536,7 +536,7 @@
                             </Grid>
                             <Grid Margin="0,0,0,6">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="124" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="MaxEntriesRightLabel" Text="Max entries:" VerticalAlignment="Center" />
@@ -545,7 +545,7 @@
                             </Grid>
                             <Grid Margin="0,0,0,6">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="124" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="OverlayFontSizeRightLabel" Text="Font size:" VerticalAlignment="Center" />
@@ -554,7 +554,7 @@
                             </Grid>
                             <Grid Margin="0,0,0,6">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="124" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="WidthCmRightLabel" Text="Width (cm):" VerticalAlignment="Center" />
@@ -563,7 +563,7 @@
                             </Grid>
                             <Grid Margin="0,0,0,6">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="124" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="OpacityRightLabel" Text="Opacity %:" VerticalAlignment="Center" />
@@ -578,7 +578,7 @@
                             </Grid>
                             <Grid Margin="0,0,0,6">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="124" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="DisplaySecRightLabel" Text="Display sec (0=always):" VerticalAlignment="Center" TextWrapping="Wrap" />
@@ -587,7 +587,7 @@
                             </Grid>
                             <Grid Margin="0,0,0,6">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="124" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="FadeoutSecRightLabel" Text="Fadeout sec:" VerticalAlignment="Center" />
@@ -694,7 +694,7 @@
                     <StackPanel>
                         <Grid Margin="0,0,0,6">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="100" />
+                                <ColumnDefinition Width="124" />
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
@@ -710,7 +710,7 @@
                         </Grid>
                         <Grid Margin="0,0,0,6">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="100" />
+                                <ColumnDefinition Width="124" />
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
@@ -726,7 +726,7 @@
                         </Grid>
                         <Grid Margin="0,0,0,6">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="100" />
+                                <ColumnDefinition Width="124" />
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
@@ -742,7 +742,7 @@
                         </Grid>
                         <Grid>
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="100" />
+                                <ColumnDefinition Width="124" />
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
@@ -765,7 +765,7 @@
                     <StackPanel>
                         <Grid Margin="0,0,0,6">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="100" />
+                                <ColumnDefinition Width="124" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <TextBlock x:Name="LogSizeLabel" Text="Log font size:" VerticalAlignment="Center" />
@@ -774,7 +774,7 @@
                         </Grid>
                         <Grid Margin="0,0,0,6">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="100" />
+                                <ColumnDefinition Width="124" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <TextBlock x:Name="LogSubtextLabel" Text="Subtext size %:" VerticalAlignment="Center" />
@@ -783,7 +783,7 @@
                         </Grid>
                         <Grid Margin="0,0,0,6">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="100" />
+                                <ColumnDefinition Width="124" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <TextBlock x:Name="LogEntriesLabel" Text="Max log entries:" VerticalAlignment="Center" />
@@ -792,7 +792,7 @@
                         </Grid>
                         <Grid>
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="100" />
+                                <ColumnDefinition Width="124" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <TextBlock x:Name="UiSizeLabel" Text="UI size %:" VerticalAlignment="Center" />
@@ -885,21 +885,21 @@
                     Background="Transparent"
                     PointerPressed="CollapseButton_PointerPressed" PointerMoved="CollapseButton_PointerMoved"
                     PointerReleased="CollapseButton_PointerReleased" PointerCanceled="CollapseButton_PointerCanceled">
-                <TextBlock x:Name="CollapseGlyph" Text="›" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <TextBlock x:Name="CollapseGlyph" Text="‹" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center" />
             </Border>
         </Grid>
 
-        <!-- FORK: the chatbox send box lives at the top of the feed
+        <!-- FORK: the chatbox send box lives at the bottom of the feed
              (not in the Main pivot) so it is always visible next to
              the log. ManualBox/SendButton keep their names, so the
              code-behind wiring is unchanged. -->
         <Grid Grid.Column="2">
             <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
-            <Grid x:Name="ManualInputGrid" HorizontalAlignment="Stretch" Margin="0,8,8,8">
+            <Grid x:Name="ManualInputGrid" Grid.Row="2" HorizontalAlignment="Stretch" Margin="0,8,8,8">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" MinWidth="0" />
                     <ColumnDefinition Width="Auto" />
@@ -926,7 +926,7 @@
                  chat list guidance): panel anchors last item at bottom,
                  scrolled-up position holds. ItemsRepeater+ScrollViewer
                  anchoring lost follow on short entries. -->
-            <ListView x:Name="FeedList" Grid.Row="2" SelectionMode="None"
+            <ListView x:Name="FeedList" Grid.Row="0" SelectionMode="None"
                       HorizontalAlignment="Stretch"
                       ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                       ScrollViewer.HorizontalScrollMode="Disabled"

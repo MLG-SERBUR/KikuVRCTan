@@ -79,13 +79,6 @@ public partial class App : Application
             rootFrame.NavigationFailed += OnNavigationFailed;
         }
 
-        if (rootFrame.Content == null)
-        {
-            // When the navigation stack isn't restored navigate to the first page,
-            // configuring the new page by passing required information as a navigation
-            // parameter
-            rootFrame.Navigate(typeof(MainPage), args.Arguments);
-        }
 
         MainWindow.SetWindowIcon();
         // FORK: title bar shows the short build SHA, like the WinForms host.
@@ -98,13 +91,18 @@ public partial class App : Application
         // before Environment.Exit.
         if (MainWindow.AppWindow != null)
             MainWindow.AppWindow.Closing += (_, _) => SaveWindowState();
-        // Ensure the current window is active
+        // Window first: show the empty frame and start engine init
+        // before MainPage construction (full XAML tree + config load)
+        // blocks the UI thread. Page builds on the next dispatcher
+        // turn; engine init runs parallel on a background thread.
         MainWindow.Activate();
-
-        // FORK: window first. Engine init (OSC watcher, overlay launch,
-        // feed pipe) runs on a background thread; MainPage keeps Start
-        // disabled until AppEngine.Initialized fires.
         _ = Task.Run(() => Engine?.Initialize());
+        if (rootFrame.Content == null)
+        {
+            var arguments = args.Arguments;
+            MainWindow.DispatcherQueue.TryEnqueue(
+                () => rootFrame.Navigate(typeof(MainPage), arguments));
+        }
 
         // Desktop overlay hosted in-process (trial): poll once a second
         // for running/enabled/SteamVR state; feed events refresh sooner.
