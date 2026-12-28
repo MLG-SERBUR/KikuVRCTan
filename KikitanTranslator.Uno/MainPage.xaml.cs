@@ -215,8 +215,8 @@ public sealed partial class MainPage : Page
     private string _lastStatus = "Stopped";
     private string _lastUpdateStatus = "";
     private double _uiFactor = 1;
-    private double _settingsWidth = 320;
-    private double _lastExpandedSettingsWidth = 320;
+    private double _settingsWidth = 360;
+    private double _lastExpandedSettingsWidth = 360;
     private bool _feedCollapsed = false;
     private bool _menuCollapsed = false;
     // FORK: the divider button is both a drag handle and a tap target.
@@ -226,6 +226,7 @@ public sealed partial class MainPage : Page
     private double _collapseStartX;
     private double _collapseStartWidth;
     private bool _loading = true;
+    private bool _startupDeferred = true;
     // FORK: Start/Stop in flight on a background thread; the button is
     // disabled and shows _startStopBusyLabel until it lands.
     private bool _startStopBusy;
@@ -267,10 +268,8 @@ public sealed partial class MainPage : Page
         _sourceCombos.Add(FromComboMain);
         _sourceCombos.Add(FromComboSettings);
 
-        AddonPacks.MigrateLegacySenseVoiceModel();
         ApplyUiScale();
         UpdateRootSize();
-        BuildLangMenu();
         WireControls();
         ApplyUiLanguage();
         LoadFromConfig();
@@ -278,6 +277,18 @@ public sealed partial class MainPage : Page
         RepopulateFeed();
         WireEngine();
         _loading = false;
+        // Deferred past first frame: device enumeration (MiniAudio +
+        // WASAPI), addon disk scan, language menu flags, legacy model
+        // migration. None block first paint or Start.
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            _startupDeferred = false;
+            AddonPacks.MigrateLegacySenseVoiceModel();
+            BuildLangMenu();
+            RefreshMics();
+            RefreshDesktopAudio();
+            RefreshAddonUi();
+        });
     }
 
     private string T(string key) => UiLanguage.T(_uiLang, key);
@@ -534,10 +545,9 @@ public sealed partial class MainPage : Page
         ((UIElement)sender).ReleasePointerCapture(e.Pointer);
         if (_collapsePressed && !_collapseDragging)
         {
-            // Tap re-shows whichever pane is hidden; from normal it
-            // hides the feed (menu hides by dragging left).
-            if (_menuCollapsed) SetMenuCollapsed(false);
-            else SetFeedCollapsed(!_collapseStartedCollapsed);
+            // Tap toggles the menu; feed hides by dragging right.
+            if (_feedCollapsed) SetFeedCollapsed(false);
+            else SetMenuCollapsed(!_menuCollapsed);
         }
         _collapsePressed = false;
         _collapseDragging = false;
@@ -566,7 +576,7 @@ public sealed partial class MainPage : Page
         SettingsColumn.Width = collapsed
             ? new GridLength(1, GridUnitType.Star)
             : new GridLength(EffectiveSettingsWidth());
-        CollapseGlyph.Text = collapsed ? "‹" : "›";
+        CollapseGlyph.Text = "‹";
         UpdateSettingsContentWidth();
         UpdateSplitterAlignment();
     }
@@ -583,7 +593,7 @@ public sealed partial class MainPage : Page
         SettingsColumn.Width = collapsed
             ? new GridLength(0)
             : new GridLength(EffectiveSettingsWidth());
-        CollapseGlyph.Text = "›";
+        CollapseGlyph.Text = collapsed ? "›" : "‹";
         UpdateSettingsContentWidth();
         UpdateSplitterAlignment();
     }
@@ -1163,12 +1173,15 @@ public sealed partial class MainPage : Page
             OpacityRightSlider.Value = Math.Clamp(_cfg.OverlayOpacityRight, 10, 100);
             OpacityRightValueLabel.Text = ((int)OpacityRightSlider.Value) + "%";
 
-            RefreshMics();
-            RefreshDesktopAudio();
+            if (!_startupDeferred)
+            {
+                RefreshMics();
+                RefreshDesktopAudio();
+            }
             RefreshTargetQuickButtons();
             UpdateSenseVoiceNote();
             UpdateEngineKeyWarnings();
-            RefreshAddonUi();
+            if (!_startupDeferred) RefreshAddonUi();
         }
         finally { _loading = false; }
     }
@@ -1387,6 +1400,7 @@ public sealed partial class MainPage : Page
         // until it is ready; an init failure leaves Start disabled and
         // puts the error in the status line instead of dying pre-window.
         StartStopButton.IsEnabled = _engine.IsInitialized;
+        StartStopButton.Content = _engine.IsInitialized ? T("Start") : "Loading...";
         if (!_engine.IsInitialized)
         {
             _lastStatus = "Starting…";
