@@ -274,10 +274,10 @@ public sealed class DesktopOverlayWindow
                 // IPropertyStore: IUnknown(3) GetCount GetAt GetValue SetValue Commit
                 var setValue = Marshal.GetDelegateForFunctionPointer<SetValueDelegate>(Marshal.ReadIntPtr(vtable, 6 * IntPtr.Size));
                 var commit = Marshal.GetDelegateForFunctionPointer<CommitDelegate>(Marshal.ReadIntPtr(vtable, 7 * IntPtr.Size));
-                // Docs: explicit ID alone grouped anyway on Win11;
-                // relaunch props visually define window as its own
-                // app. PreventPinning must precede ID (docs), and
-                // overlay button shouldn't be pinnable.
+                // Relaunch props visually define window as its own
+                // app. No PreventPinning: docs say RelaunchCommand
+                // is ignored when PreventPinning is set — that may
+                // be why grouping persisted.
                 var fmt = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5E3");
                 void SetStr(uint pid, string text)
                 {
@@ -286,13 +286,10 @@ public sealed class DesktopOverlayWindow
                     try { setValue(store, ref k, ref v); } finally { PropVariantClear(ref v); }
                 }
                 var exe = Environment.ProcessPath ?? "";
-                var pinKey = new PropertyKey { FmtId = fmt, Pid = 9 }; // PreventPinning
-                var pinVal = new PropVariant { Vt = 11, Ptr = (IntPtr)(-1) }; // VT_BOOL true
-                setValue(store, ref pinKey, ref pinVal);
                 SetStr(5, "MLG-SERBUR.KikuVRCTan.Overlay"); // ID
                 if (exe.Length > 0)
                 {
-                    SetStr(2, $"\"{exe}\""); // RelaunchCommand
+                    SetStr(2, $"\"{exe}\" --desktop-overlay"); // RelaunchCommand, distinct arg
                     SetStr(3, exe + ",0"); // RelaunchIconResource
                 }
                 SetStr(4, "KikuVRCTan Overlay"); // RelaunchDisplayNameResource

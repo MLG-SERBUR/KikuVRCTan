@@ -915,25 +915,39 @@
                 <Button x:Name="CancelSelectionButton" Content="Cancel" ContentTemplate="{StaticResource ButtonTextTemplate}"
                         MinHeight="36" Padding="8,4" Click="CancelSelectionButton_Click" />
             </StackPanel>
-            <ItemsRepeaterScrollHost Grid.Row="2" VerticalAnchorRatio="1">
-            <ScrollViewer x:Name="FeedScroll" VerticalAnchorRatio="1"
-                          HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled"
-                          Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
-                <ScrollViewer.ContextFlyout>
+            <!-- FORK: ListView + KeepLastItemInView (Microsoft inverted/
+                 chat list guidance): panel anchors last item at bottom,
+                 scrolled-up position holds. ItemsRepeater+ScrollViewer
+                 anchoring lost follow on short entries. -->
+            <ListView x:Name="FeedList" Grid.Row="2" SelectionMode="None"
+                      HorizontalAlignment="Stretch"
+                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                      ScrollViewer.HorizontalScrollMode="Disabled"
+                      Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
+                      ItemTemplate="{StaticResource FeedItemTemplate}">
+                <ListView.ContextFlyout>
                     <MenuFlyout>
                         <MenuFlyoutItem x:Name="CopyAllMenuItem" Text="Copy all" Click="CopyAllMenuItem_Click" />
                         <MenuFlyoutItem x:Name="AdvancedCopyMenuItem" Text="Advanced copy..." Click="AdvancedCopyMenuItem_Click" />
                         <MenuFlyoutItem x:Name="SelectMessagesMenuItem" Text="Select messages" Click="SelectMessagesMenuItem_Click" />
                     </MenuFlyout>
-                </ScrollViewer.ContextFlyout>
-                <ItemsRepeater x:Name="FeedList" HorizontalAlignment="Stretch"
-                               ItemTemplate="{StaticResource FeedItemTemplate}">
-                    <ItemsRepeater.Layout>
-                        <StackLayout Orientation="Vertical" />
-                    </ItemsRepeater.Layout>
-                </ItemsRepeater>
-            </ScrollViewer>
-            </ItemsRepeaterScrollHost>
+                </ListView.ContextFlyout>
+                <ListView.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <ItemsStackPanel VerticalAlignment="Bottom"
+                                         ItemsUpdatingScrollMode="KeepLastItemInView" />
+                    </ItemsPanelTemplate>
+                </ListView.ItemsPanel>
+                <ListView.ItemContainerStyle>
+                    <Style TargetType="ListViewItem">
+                        <Setter Property="Padding" Value="0" />
+                        <Setter Property="Margin" Value="0" />
+                        <Setter Property="MinHeight" Value="0" />
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        <Setter Property="Background" Value="Transparent" />
+                    </Style>
+                </ListView.ItemContainerStyle>
+            </ListView>
         </Grid>
 
       </Grid>

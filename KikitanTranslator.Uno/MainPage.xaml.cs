@@ -236,12 +236,10 @@ public sealed partial class MainPage : Page
 
         _manualTypingTimer = new System.Threading.Timer(_ => CheckManualTypingClear(), null, 500, 500);
         FeedList.ItemsSource = _feedItems;
-        FeedScroll.SizeChanged += (_, _) => UpdateFeedViewportWidth();
         SettingsPane.SizeChanged += (_, _) => UpdateSettingsContentWidth();
         ViewportGrid.SizeChanged += (_, _) =>
         {
             UpdateRootSize();
-            UpdateFeedViewportWidth();
         };
         this.Unloaded += (_, _) =>
         {
@@ -444,12 +442,6 @@ public sealed partial class MainPage : Page
         UpdateSplitterAlignment();
     }
 
-    private void UpdateFeedViewportWidth()
-    {
-        if (FeedScroll.ViewportWidth > 0)
-            FeedList.Width = FeedScroll.ViewportWidth;
-    }
-
     private void UpdateSettingsContentWidth()
     {
         // FORK: cap from the column width, not SettingsPane.ActualWidth.
@@ -558,7 +550,7 @@ public sealed partial class MainPage : Page
             _settingsWidth = _lastExpandedSettingsWidth;
 
         _feedCollapsed = collapsed;
-        FeedScroll.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
+        FeedList.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
         FeedColumn.Width = collapsed ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
         // Move the divider to the window edge when hiding the feed. The view
         // content keeps its splitter-sized maximum width so controls do not
@@ -1269,10 +1261,9 @@ public sealed partial class MainPage : Page
 
     private void ApplyLogFont()
     {
-        // FORK: the feed font size lives on the ScrollViewer (ItemsRepeater
-        // has no FontSize); template TextBlocks inherit it, except the
-        // timestamp header, which keeps its own smaller size.
-        FeedScroll.FontSize = LogFont();
+        // FORK: feed font size on ListView; template TextBlocks
+        // inherit it, except timestamp header (own smaller size).
+        FeedList.FontSize = LogFont();
         // FORK: the per-item transcription size follows the log font too.
         var transcriptionSize = TranscriptionFontSize();
         foreach (var item in _feedItems) item.TranscriptionFontSize = transcriptionSize;
@@ -1283,20 +1274,19 @@ public sealed partial class MainPage : Page
     // FORK: the original text is the secondary line — 0.8x the log font.
     private double TranscriptionFontSize() => Math.Round(LogFont() * 0.8, 1);
 
-    // FORK: chronological feed, newest at bottom.
-    // ScrollViewer VerticalAnchorRatio=1 (XAML): built-in chat
-    // anchoring — at end, viewport tracks growing end; scrolled up,
-    // anchor holds position. Manual pin/stick logic fought wheel
-    // input and dropped follow; do not re-add.
+    // FORK: chronological feed, newest at bottom. ListView
+    // ItemsStackPanel KeepLastItemInView + VerticalAlignment Bottom
+    // (XAML) anchors; manual pin/stick and ScrollViewer anchor ratio
+    // both lost follow. Do not re-add.
     private void RepopulateFeed()
     {
         _feedItems.Clear();
         _liveMicItem = _liveDesktopItem = null;
         foreach (var e in _engine.Feed.GetSnapshot().TakeLast(LogCap()))
             _feedItems.Add(ToView(e));
-        // Anchor only tracks end once at end; land there first.
-        DispatcherQueue.TryEnqueue(() =>
-            FeedScroll.ChangeView(null, FeedScroll.ScrollableHeight, null, disableAnimation: true));
+        if (_feedItems.Count > 0)
+            DispatcherQueue.TryEnqueue(() =>
+                FeedList.ScrollIntoView(_feedItems[^1]));
     }
 
     // FORK: the log cap is a setting (Max log entries); the engine feed
