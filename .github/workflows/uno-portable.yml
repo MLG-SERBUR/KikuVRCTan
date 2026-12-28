@@ -83,13 +83,6 @@ jobs:
           $build = git rev-list --count HEAD
           dotnet publish KikitanTranslator.Uno/KikitanTranslator.Uno.csproj -f net10.0-windows10.0.19041 -c Release -r win-x64 --self-contained true -p:InformationalVersion="$build+$env:GITHUB_SHA" -o KikitanTranslator.Uno/publish/app
           if ($LASTEXITCODE -ne 0) { throw "Uno publish failed" }
-          # The main app build stages overlay files into publish/app/overlay;
-          # clear them so the framework-dependent single-file publish below
-          # does not bundle the staged runtime copies.
-          Remove-Item KikitanTranslator.Uno\publish\app\overlay -Recurse -Force -ErrorAction SilentlyContinue
-          Remove-Item KikitanTranslator.Overlay\obj, KikitanTranslator.Overlay\bin -Recurse -Force -ErrorAction SilentlyContinue
-          dotnet publish KikitanTranslator.Overlay/KikitanTranslator.Overlay.csproj -c Release -r win-x64 -p:InformationalVersion="$build+$env:GITHUB_SHA" -o KikitanTranslator.Uno/publish/app/overlay
-          if ($LASTEXITCODE -ne 0) { throw "Overlay publish failed" }
           "$build $env:GITHUB_SHA" | Out-File -FilePath KikitanTranslator.Uno/publish/app/version.txt -NoNewline
           $env:GITHUB_REF_NAME | Out-File -FilePath KikitanTranslator.Uno/publish/app/channel.txt -NoNewline
           # Runtime stamp: every non-project library version from
@@ -138,9 +131,6 @@ jobs:
               Where-Object { $_.Name -like 'KikuVRCTan.*' -or $_.Name -like 'KikitanTranslator.*' -or
                 $_.Name -in 'version.txt','manifest.txt','channel.txt' }) {
             [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $file.FullName, $file.Name)
-          }
-          foreach ($file in Get-ChildItem "$app\overlay" -File) {
-            [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $file.FullName, "overlay/$($file.Name)")
           }
           $zip.Dispose()
           Get-Item KikuVRCTan-portable.zip, KikuVRCTan-update.zip |

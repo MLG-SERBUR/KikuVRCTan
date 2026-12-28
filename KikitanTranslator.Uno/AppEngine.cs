@@ -176,22 +176,35 @@ public sealed class AppEngine : IDisposable
     {
         if (_overlayProcess is { HasExited: false }) return;
 
-        // The overlay lives in its own subfolder so its files never
-        // collide with anything the main app ships. It is published
-        // framework-dependent and borrows the main app's .NET 10
-        // runtime via DOTNET_ROOT.
-        var overlayExe = Path.Combine(AppContext.BaseDirectory, "overlay", "KikuVRCTan.Overlay.exe");
-        if (!File.Exists(overlayExe))
-        {
-            Log.Warning("[FORK] KikuVRCTan.Overlay.exe not found in overlay/ next to the app; overlay disabled");
-            return;
-        }
-
+        // Same exe, second process: shares the self-contained
+        // runtime, keeps crash isolation. The old separate
+        // framework-dependent overlay exe borrowing the flat runtime
+        // via DOTNET_ROOT died at launch (shared/ layout required).
         try
         {
-            var startInfo = new ProcessStartInfo(overlayExe) { CreateNoWindow = true, UseShellExecute = false };
-            startInfo.Environment["DOTNET_ROOT"] = AppContext.BaseDirectory;
+            var startInfo = new ProcessStartInfo(Environment.ProcessPath!)
+            {
+                CreateNoWindow = true,
+                UseShellExecute = false,
+                RedirectStandardError = true,
+            };
+            startInfo.ArgumentList.Add("--overlay");
+            startInfo.ArgumentList.Add("--parent-pid");
+            startInfo.ArgumentList.Add(Environment.ProcessId.ToString());
             _overlayProcess = Process.Start(startInfo);
+            var proc = _overlayProcess!;
+            proc.ErrorDataReceived += (_, e) =>
+            {
+                if (!string.IsNullOrEmpty(e.Data))
+                    Log.Warning("[FORK] Overlay stderr: {Line}", e.Data);
+            };
+            proc.BeginErrorReadLine();
+            // Exit check: a dead-on-launch overlay was silent before.
+            _ = Task.Run(async () =>
+            {
+                await proc.WaitForExitAsync();
+                Log.Warning("[FORK] Overlay process exited, code {Code}", proc.ExitCode);
+            });
             Log.Information("[FORK] Overlay process launched");
         }
         catch (Exception e)
