@@ -43,7 +43,7 @@
                     <TextBlock Text="{x:Bind Header}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                FontSize="11" TextWrapping="WrapWholeWords" />
                     <TextBlock Text="{x:Bind Transcription}" TextWrapping="WrapWholeWords" Visibility="{x:Bind TranscriptionVisibility}" FontSize="{x:Bind TranscriptionFontSize, Mode=OneWay}" />
-                    <TextBlock Text="{x:Bind MainText}" TextWrapping="WrapWholeWords" />
+                    <TextBlock Text="{x:Bind MainText}" TextWrapping="WrapWholeWords" FontSize="{x:Bind MainFontSize, Mode=OneWay}" />
                 </StackPanel>
             </Border>
             </Grid>

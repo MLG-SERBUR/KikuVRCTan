@@ -148,7 +148,16 @@ public sealed class FeedItemView : INotifyPropertyChanged
 
     public Visibility CheckBoxVisibility => SelectionMode && !IsLive ? Visibility.Visible : Visibility.Collapsed;
 
-    // FORK: the original text renders smaller than the translation (0.8x
+    // Main text size bound per item: ListViewItem container resets
+    // inherited FontSize, so template inheritance shrank the feed.
+    private double _mainFontSize;
+    public double MainFontSize
+    {
+        get => _mainFontSize;
+        set { if (_mainFontSize != value) { _mainFontSize = value; OnPropertyChanged(); } }
+    }
+
+    // FORK: the original text renders smaller than the translation (0.65x
     // the log font size), so the translation is the primary line. Settable
     // (not init) so ApplyLogFont can re-size existing entries when the
     // log font size changes.
@@ -1264,15 +1273,18 @@ public sealed partial class MainPage : Page
         // FORK: feed font size on ListView; template TextBlocks
         // inherit it, except timestamp header (own smaller size).
         FeedList.FontSize = LogFont();
-        // FORK: the per-item transcription size follows the log font too.
         var transcriptionSize = TranscriptionFontSize();
-        foreach (var item in _feedItems) item.TranscriptionFontSize = transcriptionSize;
+        foreach (var item in _feedItems)
+        {
+            item.MainFontSize = LogFont();
+            item.TranscriptionFontSize = transcriptionSize;
+        }
     }
 
     private double LogFont() => Math.Clamp(_cfg.LogFontSize, 8, 24);
 
-    // FORK: the original text is the secondary line — 0.8x the log font.
-    private double TranscriptionFontSize() => Math.Round(LogFont() * 0.8, 1);
+    // FORK: the original text is the secondary line — 0.65x the log font.
+    private double TranscriptionFontSize() => Math.Round(LogFont() * 0.65, 1);
 
     // FORK: chronological feed, newest at bottom. ListView
     // ItemsStackPanel KeepLastItemInView + VerticalAlignment Bottom
@@ -1314,6 +1326,7 @@ public sealed partial class MainPage : Page
             TranscriptionVisibility = hasTranslation && e.Original.Length > 0
                 ? Visibility.Visible : Visibility.Collapsed,
             IsLive = live,
+            MainFontSize = LogFont(),
             TranscriptionFontSize = TranscriptionFontSize(),
             SelectionMode = _selectionMode,
         };
