@@ -76,8 +76,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Silero VAD model, shared with the upstream Photino host. -->
-    <Content Include="..\KikitanTranslator.Photino\Resources\wwwroot\silero_vad.onnx">
+    <!-- Silero VAD model. -->
+    <Content Include="silero_vad.onnx">
       <Link>silero_vad.onnx</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>

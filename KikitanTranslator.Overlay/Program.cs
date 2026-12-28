@@ -16,8 +16,7 @@ static class Program
         Task.Run(() =>
         {
             while (true)
-                if (Process.GetProcessesByName("KikitanTranslator.Photino").Length == 0
-                    && Process.GetProcessesByName("KikuVRCTan").Length == 0)
+                if (Process.GetProcessesByName("KikuVRCTan").Length == 0)
                 {
                     Console.WriteLine("Kikitan is not running!");
 
