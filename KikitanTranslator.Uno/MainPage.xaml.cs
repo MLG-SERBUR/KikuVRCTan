@@ -958,7 +958,24 @@ public sealed partial class MainPage : Page
                 _cfg.AutoUpdateMode = int.Parse(o.Code);
         };
         WireCheck(SendUserDataBox, v => _cfg.SendUserData = v);
-        WireCheck(UseDevBuildsBox, v => _cfg.UseDevBuilds = v);
+        UseDevBuildsBox.Checked += async (_, _) =>
+        {
+            if (_loading || _cfg.UseDevBuilds) return;
+            var dialog = new ContentDialog
+            {
+                Title = T("Enroll in dev builds"),
+                Content = T("Dev builds are untested and may be unstable or broken. Enroll anyway?"),
+                PrimaryButtonText = T("Enroll"),
+                CloseButtonText = T("Cancel"),
+                DefaultButton = ContentDialogButton.Close,
+                XamlRoot = this.XamlRoot,
+            };
+            if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+                _cfg.UseDevBuilds = true;
+            else
+                UseDevBuildsBox.IsChecked = false;
+        };
+        UseDevBuildsBox.Unchecked += (_, _) => { if (!_loading) _cfg.UseDevBuilds = false; };
         WireCheck(DesktopOverlayBox, v => _cfg.DesktopOverlayEnabled = v);
         WireCheck(DesktopOverlayHideWhenSteamVrBox, v => _cfg.DesktopOverlayHideWhenSteamVr = v);
         WireCheck(HmdEnabledBox, v => _cfg.OverlayHmdEnabled = v);
