@@ -139,7 +139,7 @@ public sealed class DesktopOverlayWindow
         RegisterClassEx(ref wc);
         _hwnd = CreateWindowEx(0x80000 | 0x8 | 0x40000, className, "KikuVRCTan Overlay", // LAYERED|TOPMOST|APPWINDOW: own taskbar button, close from there
             0x80000000, _x, _y, _w, _h, IntPtr.Zero, IntPtr.Zero, wc.hInstance, IntPtr.Zero); // POPUP
-        SetOverlayAppId(_hwnd);
+        TaskbarIdentity.Set(_hwnd, "MLG-SERBUR.KikuVRCTan.Overlay", "KikuVRCTan Overlay", "--desktop-overlay");
         Render();
         while (GetMessage(out var msg, IntPtr.Zero, 0, 0) > 0)
         {
@@ -256,62 +256,6 @@ public sealed class DesktopOverlayWindow
             }
         }
     }
-
-    // Distinct AppUserModelID on this HWND only, so the taskbar does
-    // not group the overlay under the main window. Per-window
-    // System.AppUserModel.ID via SHGetPropertyStoreForWindow;
-    // process-wide SetCurrentProcessExplicitAppUserModelID would
-    // regroup the main window too.
-    private static void SetOverlayAppId(IntPtr hwnd)
-    {
-        try
-        {
-            var iid = new Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"); // IPropertyStore
-            if (SHGetPropertyStoreForWindow(hwnd, ref iid, out var store) != 0 || store == IntPtr.Zero) return;
-            try
-            {
-                var vtable = Marshal.ReadIntPtr(store);
-                // IPropertyStore: IUnknown(3) GetCount GetAt GetValue SetValue Commit
-                var setValue = Marshal.GetDelegateForFunctionPointer<SetValueDelegate>(Marshal.ReadIntPtr(vtable, 6 * IntPtr.Size));
-                var commit = Marshal.GetDelegateForFunctionPointer<CommitDelegate>(Marshal.ReadIntPtr(vtable, 7 * IntPtr.Size));
-                // Relaunch props visually define window as its own
-                // app. No PreventPinning: docs say RelaunchCommand
-                // is ignored when PreventPinning is set — that may
-                // be why grouping persisted.
-                var fmt = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5E3");
-                void SetStr(uint pid, string text)
-                {
-                    var k = new PropertyKey { FmtId = fmt, Pid = pid };
-                    var v = new PropVariant { Vt = 31, Ptr = Marshal.StringToCoTaskMemUni(text) }; // VT_LPWSTR
-                    try { setValue(store, ref k, ref v); } finally { PropVariantClear(ref v); }
-                }
-                var exe = Environment.ProcessPath ?? "";
-                SetStr(5, "MLG-SERBUR.KikuVRCTan.Overlay"); // ID
-                if (exe.Length > 0)
-                {
-                    SetStr(2, $"\"{exe}\" --desktop-overlay"); // RelaunchCommand, distinct arg
-                    SetStr(3, exe + ",0"); // RelaunchIconResource
-                }
-                SetStr(4, "KikuVRCTan Overlay"); // RelaunchDisplayNameResource
-                commit(store);
-            }
-            finally { Marshal.Release(store); }
-        }
-        catch { /* grouping cosmetic; never break overlay */ }
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct PropertyKey { public Guid FmtId; public uint Pid; }
-    [StructLayout(LayoutKind.Explicit)]
-    private struct PropVariant
-    {
-        [FieldOffset(0)] public ushort Vt;
-        [FieldOffset(8)] public IntPtr Ptr;
-    }
-    private delegate int SetValueDelegate(IntPtr store, ref PropertyKey key, ref PropVariant value);
-    private delegate int CommitDelegate(IntPtr store);
-    [DllImport("shell32.dll")] private static extern int SHGetPropertyStoreForWindow(IntPtr hwnd, ref Guid iid, out IntPtr store);
-    [DllImport("ole32.dll")] private static extern int PropVariantClear(ref PropVariant value);
 
     private static string PositionPath => Path.Combine(AppContext.BaseDirectory, "desktop-overlay-window.json");
     private void RestorePosition()
