@@ -1232,6 +1232,22 @@ public class ConfigObject : INotifyPropertyChanged
             }
         }
     }
+    // FORK: original-text (subtext) size as percent of log font. Default 65.
+    [JsonProperty("log_subtext_percent")] private int _logSubtextPercent = 65;
+
+    [JsonIgnore]
+    public int LogSubtextPercent
+    {
+        get => _logSubtextPercent;
+        set
+        {
+            if (_logSubtextPercent != value)
+            {
+                _logSubtextPercent = value;
+                OnPropertyChanged();
+            }
+        }
+    }
     // FORK: how many entries the app log keeps (engine feed + log view).
     // Default 200, the previous engine cap.
     [JsonProperty("log_max_entries")] private int _logMaxEntries = 200;

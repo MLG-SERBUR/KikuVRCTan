@@ -111,7 +111,6 @@ public sealed class LeftWrapPanel : Panel
 public sealed class FeedItemView : INotifyPropertyChanged
 {
     public required FeedEntry Entry { get; init; }
-    public required string Header { get; init; }
     public required string Transcription { get; init; }
     public required string MainText { get; init; }
     public required Brush Accent { get; init; }
@@ -706,6 +705,7 @@ public sealed partial class MainPage : Page
         DesktopAudioLabel.Text = T("Incoming:");
         CustomAppBox.PlaceholderText = T("Process name, e.g. Discord");
         LogSizeLabel.Text = T("Log font size:");
+        LogSubtextLabel.Text = T("Subtext size %:");
         LogEntriesLabel.Text = T("Max log entries:");
         UiSizeLabel.Text = T("UI size %:");
         GroqLabel.Text = T("Groq:");
@@ -959,6 +959,7 @@ public sealed partial class MainPage : Page
         WireCheck(ShowOriginalLeftBox, v => _cfg.OverlayShowOriginalLeft = v);
         WireCheck(ShowOriginalRightBox, v => _cfg.OverlayShowOriginalRight = v);
         WireNum(LogSizeBox, v => { _cfg.LogFontSize = v; ApplyLogFont(); });
+        WireNum(LogSubtextBox, v => { _cfg.LogSubtextPercent = v; ApplyLogFont(); });
         WireNum(LogEntriesBox, v => _cfg.LogMaxEntries = v);
         WireNum(UiScaleBox, v =>
         {
@@ -1114,6 +1115,7 @@ public sealed partial class MainPage : Page
             ShowOriginalRightBox.IsOn = _cfg.OverlayShowOriginalRight;
 
             LogSizeBox.Value = Math.Clamp(_cfg.LogFontSize, 8, 24);
+            LogSubtextBox.Value = Math.Clamp(_cfg.LogSubtextPercent, 30, 100);
             LogEntriesBox.Value = Math.Clamp(_cfg.LogMaxEntries, 10, 1000);
             UiScaleBox.Value = Math.Clamp(_cfg.UiScale, 80, 250);
             MaxEntriesDesktopBox.Value = Math.Clamp(_cfg.OverlayMaxEntriesDesktop, 1, 12);
@@ -1283,8 +1285,10 @@ public sealed partial class MainPage : Page
 
     private double LogFont() => Math.Clamp(_cfg.LogFontSize, 8, 24);
 
-    // FORK: the original text is the secondary line — 0.65x the log font.
-    private double TranscriptionFontSize() => Math.Round(LogFont() * 0.65, 1);
+    // FORK: the original text is the secondary line, sized as a
+    // configurable percent of the log font (default 65%).
+    private double TranscriptionFontSize() =>
+        Math.Round(LogFont() * Math.Clamp(_cfg.LogSubtextPercent, 30, 100) / 100.0, 1);
 
     // FORK: chronological feed, newest at bottom. ListView
     // ItemsStackPanel KeepLastItemInView + VerticalAlignment Bottom
@@ -1309,21 +1313,36 @@ public sealed partial class MainPage : Page
     {
         // Chronological: oldest at front. Never trim live items (they
         // sit at the end, excess comes off the front).
+        // Trim in chunks: add-at-bottom + remove-at-top on every
+        // entry gives the panel two collection changes to track per
+        // message, which intermittently left the new container
+        // unrealized (blank space until the next entry). Removing
+        // 20 at once makes trimming 20x rarer; cap is a soft max.
         var excess = _feedItems.Count - LogCap();
-        for (var i = 0; i < excess; i++) _feedItems.RemoveAt(0);
+        if (excess < 20) return;
+        var remove = Math.Min(excess + 19, _feedItems.Count);
+        for (var i = 0; i < remove; i++) _feedItems.RemoveAt(0);
     }
 
     private FeedItemView ToView(FeedEntry e, bool live = false)
     {
         var hasTranslation = e.Translation.Length > 0;
+        var showSubtext = hasTranslation && e.Original.Length > 0;
+        // FORK: timestamp inline with subtext (or main text when no
+        // subtext); direction by accent color only, no header line.
+        var stamp = $"[{e.Timestamp:HH:mm:ss}] ";
+        var liveSuffix = live ? " …" : "";
         return new FeedItemView
         {
             Entry = e,
-            Header = $"[{e.Timestamp:HH:mm:ss}] {(e.FromDesktop ? T("FeedIncoming") : T("FeedYou"))}" + (live ? " …" : ""),
-            Transcription = FeedEntry.Bidi(e.Original),
-            MainText = FeedEntry.Bidi(hasTranslation ? e.Translation : e.Original),
+            Transcription = showSubtext
+                ? stamp + FeedEntry.Bidi(e.Original) + liveSuffix
+                : FeedEntry.Bidi(e.Original),
+            MainText = showSubtext
+                ? FeedEntry.Bidi(e.Translation)
+                : stamp + FeedEntry.Bidi(e.Original) + liveSuffix,
             Accent = e.FromDesktop ? IncomingAccent : OwnAccent,
-            TranscriptionVisibility = hasTranslation && e.Original.Length > 0
+            TranscriptionVisibility = showSubtext
                 ? Visibility.Visible : Visibility.Collapsed,
             IsLive = live,
             MainFontSize = LogFont(),

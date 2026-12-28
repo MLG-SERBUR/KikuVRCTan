@@ -40,8 +40,6 @@
                 <Border Grid.Column="1" BorderThickness="3,0,0,0" BorderBrush="{x:Bind Accent}" Padding="6,4,6,4" Opacity="{x:Bind Opacity}"
                     HorizontalAlignment="Stretch" Background="{ThemeResource LayerFillColorDefaultBrush}">
                 <StackPanel HorizontalAlignment="Stretch">
-                    <TextBlock Text="{x:Bind Header}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                               FontSize="11" TextWrapping="WrapWholeWords" />
                     <TextBlock Text="{x:Bind Transcription}" TextWrapping="WrapWholeWords" Visibility="{x:Bind TranscriptionVisibility}" FontSize="{x:Bind TranscriptionFontSize, Mode=OneWay}" />
                     <TextBlock Text="{x:Bind MainText}" TextWrapping="WrapWholeWords" FontSize="{x:Bind MainFontSize, Mode=OneWay}" />
                 </StackPanel>
@@ -779,6 +777,15 @@
                                 <ColumnDefinition Width="100" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="LogSubtextLabel" Text="Subtext size %:" VerticalAlignment="Center" />
+                            <NumberBox x:Name="LogSubtextBox" Grid.Column="1" Minimum="30" Maximum="100" SmallChange="5"
+                                       SpinButtonPlacementMode="Inline" />
+                        </Grid>
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="100" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
                             <TextBlock x:Name="LogEntriesLabel" Text="Max log entries:" VerticalAlignment="Center" />
                             <NumberBox x:Name="LogEntriesBox" Grid.Column="1" Minimum="10" Maximum="1000" SmallChange="10"
                                        SpinButtonPlacementMode="Inline" />
@@ -932,6 +939,9 @@
                         <MenuFlyoutItem x:Name="SelectMessagesMenuItem" Text="Select messages" Click="SelectMessagesMenuItem_Click" />
                     </MenuFlyout>
                 </ListView.ContextFlyout>
+                <ListView.ItemContainerTransitions>
+                    <TransitionCollection />
+                </ListView.ItemContainerTransitions>
                 <ListView.ItemsPanel>
                     <ItemsPanelTemplate>
                         <ItemsStackPanel VerticalAlignment="Bottom"
