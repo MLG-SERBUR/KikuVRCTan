@@ -1313,15 +1313,8 @@ public sealed partial class MainPage : Page
     {
         // Chronological: oldest at front. Never trim live items (they
         // sit at the end, excess comes off the front).
-        // Trim in chunks: add-at-bottom + remove-at-top on every
-        // entry gives the panel two collection changes to track per
-        // message, which intermittently left the new container
-        // unrealized (blank space until the next entry). Removing
-        // 20 at once makes trimming 20x rarer; cap is a soft max.
         var excess = _feedItems.Count - LogCap();
-        if (excess < 20) return;
-        var remove = Math.Min(excess + 19, _feedItems.Count);
-        for (var i = 0; i < remove; i++) _feedItems.RemoveAt(0);
+        for (var i = 0; i < excess; i++) _feedItems.RemoveAt(0);
     }
 
     private FeedItemView ToView(FeedEntry e, bool live = false)
