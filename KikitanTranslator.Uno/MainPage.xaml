@@ -82,6 +82,9 @@
                             <Button x:Name="StartStopButton" Content="Loading..." IsEnabled="False" ContentTemplate="{StaticResource ButtonTextTemplate}"
                                     Style="{StaticResource AccentButtonStyle}"
                                     HorizontalAlignment="Left" MinHeight="36" Padding="8,4" Click="StartStopButton_Click" />
+                            <Button x:Name="UpdateButton" Grid.Column="1" Content="Download update" ContentTemplate="{StaticResource ButtonTextTemplate}"
+                                    HorizontalAlignment="Right" MinHeight="36" Padding="8,4"
+                                    Visibility="Collapsed" Click="UpdateButton_Click" />
                             <Button x:Name="LangButton" Grid.Column="2" MinHeight="36" Padding="8,4" Click="LangButton_Click"
                                     HorizontalAlignment="Right">
                                 <Grid ColumnSpacing="6">
@@ -99,10 +102,6 @@
                              progress never interrupts engine status. -->
                         <TextBlock x:Name="UpdateStatusText" Margin="0,2,0,0" Visibility="Collapsed" Tapped="UpdateStatusText_Tapped" />
                         <TextBlock x:Name="MutedText" Foreground="{ThemeResource SystemFillColorCriticalBrush}" Margin="0,2,0,0" />
-                        <Button x:Name="UpdateButton" Content="Restart to update" ContentTemplate="{StaticResource ButtonTextTemplate}"
-                                Style="{StaticResource AccentButtonStyle}"
-                                HorizontalAlignment="Stretch" MinHeight="36" Padding="8,4" Margin="0,6,0,0"
-                                Visibility="Collapsed" Click="UpdateButton_Click" />
                     </StackPanel>
                     <StackPanel HorizontalAlignment="Stretch" Spacing="6">
                         <Grid Margin="0,0,0,6">

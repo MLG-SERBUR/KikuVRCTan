@@ -1469,10 +1469,9 @@ public sealed partial class MainPage : Page
         });
         _updater.UpdateAvailable += () => DispatcherQueue.TryEnqueue(() =>
         {
-            // Notify only: status line only, no main-pane button.
-            // Status text links to Maintenance in Settings.
             _updateDownloaded = false;
-            UpdateButton.Visibility = Visibility.Collapsed;
+            UpdateButton.Content = T("Download update");
+            UpdateButton.Visibility = Visibility.Visible;
             ShowUpdateStatus("Update available");
         });
         // FORK: startup behavior per Auto-update setting; the manual
