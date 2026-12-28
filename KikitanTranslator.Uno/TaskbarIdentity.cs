@@ -4,12 +4,19 @@ using System.Runtime.InteropServices;
 
 namespace KikitanTranslator.Uno;
 
-// Per-window AppUserModelID so taskbar groups main and overlay
-// separately. Microsoft sample: each separate ID = separate taskbar
-// button; windows without ID group under main process. Both windows
-// get explicit distinct IDs.
+// AppUserModelID so taskbar groups main and overlay separately:
+// process-level ID for main (set before any window), per-window
+// override for overlay. Microsoft's documented separation pattern
+// for windows within one process.
 internal static class TaskbarIdentity
 {
+    public static void SetProcess(string id)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        try { Log(id, $"SetCurrentProcessExplicitAppUserModelID hr=0x{SetCurrentProcessExplicitAppUserModelID(id):X8}"); }
+        catch (Exception ex) { Log(id, $"exception {ex.GetType().Name}: {ex.Message}"); }
+    }
+
     public static void Set(IntPtr hwnd, string id, string displayName, string? relaunchArg = null)
     {
         if (!OperatingSystem.IsWindows() || hwnd == IntPtr.Zero) return;
@@ -84,6 +91,7 @@ internal static class TaskbarIdentity
     private delegate int GetValueDelegate(IntPtr store, ref PropertyKey key, out PropVariant value);
     private delegate int SetValueDelegate(IntPtr store, ref PropertyKey key, ref PropVariant value);
     private delegate int CommitDelegate(IntPtr store);
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)] private static extern int SetCurrentProcessExplicitAppUserModelID(string appId);
     [DllImport("shell32.dll")] private static extern int SHGetPropertyStoreForWindow(IntPtr hwnd, ref Guid iid, out IntPtr store);
     [DllImport("ole32.dll")] private static extern int PropVariantClear(ref PropVariant value);
 }

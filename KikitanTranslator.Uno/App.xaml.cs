@@ -35,11 +35,10 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
+        // Process taskbar identity before any window; overlay window
+        // overrides with its own ID for a separate taskbar button.
+        TaskbarIdentity.SetProcess("Kiku.Main");
         MainWindow = new Window();
-        // Distinct taskbar identity from overlay window; both explicit.
-        if (OperatingSystem.IsWindows())
-            TaskbarIdentity.Set(WinRT.Interop.WindowNative.GetWindowHandle(MainWindow),
-                "Kiku.Main", "KikuVRCTan");
         MainWindow.Closed += (_, _) => Engine?.Dispose();
         // FORK: Startup + Shutdown auto-update: on close, if no update
         // is queued, check and download invisibly — window hides and
