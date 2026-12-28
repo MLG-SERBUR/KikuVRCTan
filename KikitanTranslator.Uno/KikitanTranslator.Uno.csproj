@@ -85,14 +85,13 @@
 
   <!-- Build the overlay and stage it in the overlay/ subfolder,
        where AppEngine launches it from. Staging into the output root
-       leaked the overlay's WinForms/WPF libraries into the publish
-       zip (~20 MB the main app never loads). -->
+       leaked the overlay's libraries into the publish zip. -->
   <Target Name="BuildAndStageOverlay" AfterTargets="Build">
     <!-- Restore first: the overlay is built via a raw MSBuild task (not a
          ProjectReference), so a plain `dotnet build` on a fresh checkout
          would otherwise fail with NETSDK1004. TargetFramework(s) are
          removed from the child build: this project is
-         net10.0-windows10.0.19041 and the overlay is net10.0-windows —
+         net10.0-windows10.0.19041 and the overlay is net10.0 —
          inheriting ours fails with NETSDK1139. -->
     <MSBuild Projects="..\KikitanTranslator.Overlay\KikitanTranslator.Overlay.csproj"
              Properties="Configuration=$(Configuration);EnableWindowsTargeting=true"
@@ -103,7 +102,7 @@
              RemoveProperties="RuntimeIdentifier;TargetFramework;TargetFrameworks;SelfContained;PublishSingleFile"
              Targets="Build" />
     <ItemGroup>
-      <OverlayFiles Include="..\KikitanTranslator.Overlay\bin\$(Configuration)\net10.0-windows\**\*" />
+      <OverlayFiles Include="..\KikitanTranslator.Overlay\bin\$(Configuration)\net10.0\**\*" />
     </ItemGroup>
     <Copy SourceFiles="@(OverlayFiles)"
           DestinationFiles="@(OverlayFiles->'$(OutputPath)overlay\%(RecursiveDir)%(Filename)%(Extension)')"

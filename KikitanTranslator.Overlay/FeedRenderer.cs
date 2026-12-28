@@ -5,8 +5,8 @@
 // does shaping, bidi, and font fallback natively, and the only natives
 // are Windows system DLLs (dwrite/d2d1/windowscodecs).
 
-using System.IO.Compression;
 using System.Drawing;
+using System.IO.Compression;
 using System.Numerics;
 using Vortice.DCommon;
 using Vortice.Direct2D1;
@@ -184,11 +184,11 @@ internal static class FeedRenderer
         Flush();
         return lines;
     }
-    // FORK: the frame's default max canvas width. Form1 scales from this
-    // (half the screen per MaxCanvasWidth), so the text stays the same
-    // on-screen size when the canvas shrinks to content. The per-anchor
-    // max width (render.MaxWidthPx) overrides it for wrapping/canvas
-    // sizing; Form1 keeps this as the scale reference.
+    // The frame's default max canvas width. Display scaling references
+    // this (half the screen per MaxCanvasWidth), so the text stays the
+    // same on-screen size when the canvas shrinks to content. The
+    // per-anchor max width (render.MaxWidthPx) overrides it for
+    // wrapping/canvas sizing.
     internal const int MaxCanvasWidth = 2000;
 
 
@@ -267,8 +267,7 @@ internal static class FeedRenderer
         // FORK: no placeholder. An empty feed renders fully transparent, so
         // the overlay shows nothing until the first message arrives — never
         // a "Waiting for speech…" box at startup or before anything is
-        // enabled. (A 1x1 image would divide by zero in Form1's scaler, so
-        // this keeps the normal canvas size, just blank.)
+        // enabled. (This keeps the normal canvas size, just blank.)
         if (lines.Count == 0)
         {
             int blankWidth = shrinkToContent ? (int)(240 * scale) : maxWidthPx;
