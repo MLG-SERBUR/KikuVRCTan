@@ -456,7 +456,7 @@ public class ConfigObject : INotifyPropertyChanged
     // FORK (feed-overlay): overlay/feed settings. Additive only; unknown to
     // upstream builds, which ignore extra JSON members on load.
     // FORK: per-anchor (was a single shared overlay_max_entries).
-    [JsonProperty("overlay_max_entries_desktop")] private int _overlayMaxEntriesDesktop = 6;
+    [JsonProperty("overlay_max_entries_desktop")] private int _overlayMaxEntriesDesktop = 5;
 
     [JsonIgnore]
     public int OverlayMaxEntriesDesktop
@@ -488,7 +488,7 @@ public class ConfigObject : INotifyPropertyChanged
         }
     }
 
-    [JsonProperty("overlay_max_entries_left")] private int _overlayMaxEntriesLeft = 6;
+    [JsonProperty("overlay_max_entries_left")] private int _overlayMaxEntriesLeft = 5;
 
     [JsonIgnore]
     public int OverlayMaxEntriesLeft
@@ -504,7 +504,7 @@ public class ConfigObject : INotifyPropertyChanged
         }
     }
 
-    [JsonProperty("overlay_max_entries_right")] private int _overlayMaxEntriesRight = 6;
+    [JsonProperty("overlay_max_entries_right")] private int _overlayMaxEntriesRight = 5;
 
     [JsonIgnore]
     public int OverlayMaxEntriesRight
@@ -604,7 +604,7 @@ public class ConfigObject : INotifyPropertyChanged
     }
 
     // FORK: per-anchor (was a single shared overlay_opacity).
-    [JsonProperty("overlay_opacity_desktop")] private int _overlayOpacityDesktop = 85;
+    [JsonProperty("overlay_opacity_desktop")] private int _overlayOpacityDesktop = 60;
 
     [JsonIgnore]
     public int OverlayOpacityDesktop
@@ -639,7 +639,7 @@ public class ConfigObject : INotifyPropertyChanged
     }
 
     // Desktop overlay corner radius, display px (0 = square).
-    [JsonProperty("overlay_corner_radius_desktop")] private int _overlayCornerRadiusDesktop = 20;
+    [JsonProperty("overlay_corner_radius_desktop")] private int _overlayCornerRadiusDesktop = 7;
 
     [JsonIgnore]
     public int OverlayCornerRadiusDesktop

@@ -11,11 +11,9 @@ namespace KikitanTranslator.Uno;
 // (color-key only took on the title-bar strip), so no Uno window.
 //
 // Text renders through the old overlay's FeedRenderer (DirectWrite
-// Arial, grayscale AA, no shadow, rounded #141414 panel) at canvas
-// size — config font size, max-width wrap, shrink-to-content — then
-// downscales to display size at the old Form1 scale (half the screen
-// per 2000px canvas). Rendering large and shrinking is part of why
-// the old text read better than GDI+ at display size with a shadow.
+// Arial, grayscale AA, no shadow, rounded #141414 panel), scaled to
+// display size (old Form1 scale: half the screen per 2000px canvas)
+// inside the renderer, so glyph AA lands at final pixel size.
 public sealed class DesktopOverlayWindow
 {
     private const uint WM_RENDER = 0x8001;
@@ -25,7 +23,7 @@ public sealed class DesktopOverlayWindow
     private FeedPipeAnchorConfig _anchor = new();
     private byte _panelAlpha = 120;
     private byte _textAlpha = 255;
-    private int _cornerRadius = 20; // display px
+    private int _cornerRadius = 7; // display px
     private bool _visible;
     private bool _hiddenByUser;
     private bool _wasEnabled;
@@ -167,7 +165,7 @@ public sealed class DesktopOverlayWindow
             case 0x0201: // WM_LBUTTONDOWN
                 var mx = (short)(lParam.ToInt64() & 0xFFFF);
                 var my = (short)((lParam.ToInt64() >> 16) & 0xFFFF);
-                if (mx > _w - 16 && my < 16) { _hiddenByUser = true; SetVisible(false); Render(); return IntPtr.Zero; }
+                if (_cornerRadius <= 10 && mx > _w - 16 && my < 16) { _hiddenByUser = true; SetVisible(false); Render(); return IntPtr.Zero; }
                 ReleaseCapture(); SendMessage(hwnd, 0x00A1, (IntPtr)2, IntPtr.Zero); // drag by caption
                 return IntPtr.Zero;
             case 0x0010: // WM_CLOSE (taskbar): hide until next enable cycle
@@ -192,15 +190,14 @@ public sealed class DesktopOverlayWindow
         int screenW = Math.Max(640, GetSystemMetrics(0)); // SM_CXSCREEN
         double baseScale = screenW / 2.0 / FeedRenderer.MaxCanvasWidth;
         FeedFrame frame;
-        try { frame = FeedRenderer.DrawFeedToFrame(_state, _anchor, shrinkToContent: true, backgroundAlpha: _panelAlpha, textAlpha: _textAlpha, cornerRadius: (float)(_cornerRadius / baseScale)); }
+        // Render directly at display scale: DirectWrite AA at final
+        // size, no bilinear downscale breaking up glyph edges.
+        try { frame = FeedRenderer.DrawFeedToFrame(_state, _anchor, shrinkToContent: true, backgroundAlpha: _panelAlpha, textAlpha: _textAlpha, cornerRadius: _cornerRadius, scale: (float)baseScale); }
         catch { return; } // absurd sizes etc: keep last frame
-        double scale = Math.Min(baseScale, (double)screenW / frame.Width);
-        int newW = Math.Max(1, (int)Math.Round(frame.Width * scale));
-        int newH = Math.Max(1, (int)Math.Round(frame.Height * scale));
-        _y += _h - newH; // bottom edge stays put, grows upward
-        _w = newW; _h = newH;
-        var pixels = DownscalePremultiplied(frame, _w, _h);
-        DrawCloseGlyph(pixels, _w, _h);
+        _y += _h - frame.Height; // bottom edge stays put, grows upward
+        _w = frame.Width; _h = frame.Height;
+        var pixels = Premultiply(frame);
+        if (_cornerRadius <= 10) DrawCloseGlyph(pixels, _w, _h);
         _cachedPixels = pixels;
         ApplyPixels(pixels);
     }
@@ -231,42 +228,17 @@ public sealed class DesktopOverlayWindow
         ReleaseDC(IntPtr.Zero, screenDc);
     }
 
-    // Bilinear downscale of straight RGBA into premultiplied BGRA
-    // (UpdateLayeredWindow's format). Premultiply before averaging so
-    // transparent pixels don't bleed their RGB into edges.
-    private static byte[] DownscalePremultiplied(FeedFrame frame, int w, int h)
+    // Straight RGBA -> premultiplied BGRA (UpdateLayeredWindow).
+    private static byte[] Premultiply(FeedFrame frame)
     {
-        var dst = new byte[w * h * 4];
-        double sx = (double)frame.Width / w, sy = (double)frame.Height / h;
-        for (int y = 0; y < h; y++)
+        var dst = new byte[frame.Pixels.Length];
+        for (int i = 0; i < frame.Pixels.Length; i += 4)
         {
-            double fy = Math.Clamp((y + 0.5) * sy - 0.5, 0, frame.Height - 1);
-            int y0 = (int)fy, y1 = Math.Min(y0 + 1, frame.Height - 1);
-            double ty = fy - y0;
-            for (int x = 0; x < w; x++)
-            {
-                double fx = Math.Clamp((x + 0.5) * sx - 0.5, 0, frame.Width - 1);
-                int x0 = (int)fx, x1 = Math.Min(x0 + 1, frame.Width - 1);
-                double tx = fx - x0;
-                double b = 0, g = 0, r = 0, a = 0;
-                for (int j = 0; j < 2; j++)
-                for (int i = 0; i < 2; i++)
-                {
-                    double weight = (i == 0 ? 1 - tx : tx) * (j == 0 ? 1 - ty : ty);
-                    if (weight == 0) continue;
-                    int s = ((j == 0 ? y0 : y1) * frame.Width + (i == 0 ? x0 : x1)) * 4;
-                    double alpha = frame.Pixels[s + 3] / 255.0;
-                    r += frame.Pixels[s] * alpha * weight;
-                    g += frame.Pixels[s + 1] * alpha * weight;
-                    b += frame.Pixels[s + 2] * alpha * weight;
-                    a += frame.Pixels[s + 3] * weight;
-                }
-                int d = (y * w + x) * 4;
-                dst[d] = (byte)Math.Round(b);
-                dst[d + 1] = (byte)Math.Round(g);
-                dst[d + 2] = (byte)Math.Round(r);
-                dst[d + 3] = (byte)Math.Round(a);
-            }
+            double a = frame.Pixels[i + 3] / 255.0;
+            dst[i] = (byte)Math.Round(frame.Pixels[i + 2] * a);
+            dst[i + 1] = (byte)Math.Round(frame.Pixels[i + 1] * a);
+            dst[i + 2] = (byte)Math.Round(frame.Pixels[i] * a);
+            dst[i + 3] = frame.Pixels[i + 3];
         }
         return dst;
     }
@@ -302,10 +274,29 @@ public sealed class DesktopOverlayWindow
                 // IPropertyStore: IUnknown(3) GetCount GetAt GetValue SetValue Commit
                 var setValue = Marshal.GetDelegateForFunctionPointer<SetValueDelegate>(Marshal.ReadIntPtr(vtable, 6 * IntPtr.Size));
                 var commit = Marshal.GetDelegateForFunctionPointer<CommitDelegate>(Marshal.ReadIntPtr(vtable, 7 * IntPtr.Size));
-                var key = new PropertyKey { FmtId = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5E3"), Pid = 5 }; // PKEY_AppUserModel_ID
-                var value = new PropVariant { Vt = 31, Ptr = Marshal.StringToCoTaskMemUni("MLG-SERBUR.KikuVRCTan.Overlay") }; // VT_LPWSTR
-                try { setValue(store, ref key, ref value); commit(store); }
-                finally { PropVariantClear(ref value); }
+                // Docs: explicit ID alone grouped anyway on Win11;
+                // relaunch props visually define window as its own
+                // app. PreventPinning must precede ID (docs), and
+                // overlay button shouldn't be pinnable.
+                var fmt = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5E3");
+                void SetStr(uint pid, string text)
+                {
+                    var k = new PropertyKey { FmtId = fmt, Pid = pid };
+                    var v = new PropVariant { Vt = 31, Ptr = Marshal.StringToCoTaskMemUni(text) }; // VT_LPWSTR
+                    try { setValue(store, ref k, ref v); } finally { PropVariantClear(ref v); }
+                }
+                var exe = Environment.ProcessPath ?? "";
+                var pinKey = new PropertyKey { FmtId = fmt, Pid = 9 }; // PreventPinning
+                var pinVal = new PropVariant { Vt = 11, Ptr = (IntPtr)(-1) }; // VT_BOOL true
+                setValue(store, ref pinKey, ref pinVal);
+                SetStr(5, "MLG-SERBUR.KikuVRCTan.Overlay"); // ID
+                if (exe.Length > 0)
+                {
+                    SetStr(2, $"\"{exe}\""); // RelaunchCommand
+                    SetStr(3, exe + ",0"); // RelaunchIconResource
+                }
+                SetStr(4, "KikuVRCTan Overlay"); // RelaunchDisplayNameResource
+                commit(store);
             }
             finally { Marshal.Release(store); }
         }

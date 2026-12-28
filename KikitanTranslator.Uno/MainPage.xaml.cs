@@ -731,7 +731,7 @@ public sealed partial class MainPage : Page
         WidthCmRightLabel.Text = T("Width (cm):");
         OpacityDesktopLabel.Text = T("Opacity");
         LiveDimDesktopLabel.Text = T("Brightness");
-        CornerRadiusDesktopLabel.Text = T("Corner radius");
+        CornerRadiusDesktopLabel.Text = T("Rounded Corners");
         OpacityHmdLabel.Text = T("Opacity %:");
         OpacityLeftLabel.Text = T("Opacity %:");
         OpacityRightLabel.Text = T("Opacity %:");

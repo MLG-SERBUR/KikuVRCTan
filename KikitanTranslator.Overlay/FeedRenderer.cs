@@ -205,15 +205,18 @@ internal static class FeedRenderer
     /// see-through — the layered window blends it per-pixel — while the
     /// text stays opaque and readable. VR keeps the near-opaque 235.
     /// </summary>
-    internal static FeedFrame DrawFeedToFrame(FeedPipeState state, FeedPipeAnchorConfig render, bool shrinkToContent = false, byte backgroundAlpha = 235, byte textAlpha = 255, float cornerRadius = 40)
+    internal static FeedFrame DrawFeedToFrame(FeedPipeState state, FeedPipeAnchorConfig render, bool shrinkToContent = false, byte backgroundAlpha = 235, byte textAlpha = 255, float cornerRadius = 40, float scale = 1)
     {
-        const int padding = 32;
+        // scale < 1 renders directly at display size (desktop):
+        // DirectWrite AA at final size beats rendering large then
+        // bilinear-downscaling, which broke up glyph edges.
+        float padding = 32 * scale;
 
-        float fontSize = Math.Max(1, render.FontSize);
+        float fontSize = Math.Max(1, render.FontSize * scale);
         float lineHeight = fontSize * 1.42f;
         float entryGap = fontSize * 0.5f;
         // FORK: the text wraps at this anchor's max width (px).
-        int maxWidthPx = Math.Clamp(render.MaxWidthPx, 400, 4000);
+        int maxWidthPx = Math.Max(1, (int)Math.Round(Math.Clamp(render.MaxWidthPx, 400, 4000) * scale));
         float maxTextWidth = maxWidthPx - padding * 2f;
 
         using var measurer = new TextMeasurer(fontSize);
@@ -268,8 +271,9 @@ internal static class FeedRenderer
         // this keeps the normal canvas size, just blank.)
         if (lines.Count == 0)
         {
-            int blankWidth = shrinkToContent ? 240 : maxWidthPx;
-            return new FeedFrame(new byte[blankWidth * 240 * 4], blankWidth, 240);
+            int blankWidth = shrinkToContent ? (int)(240 * scale) : maxWidthPx;
+            int blankHeight = Math.Max(1, (int)(240 * scale));
+            return new FeedFrame(new byte[blankWidth * blankHeight * 4], blankWidth, blankHeight);
         }
 
         float TotalHeight()
@@ -294,13 +298,13 @@ internal static class FeedRenderer
                 w += measurer.Measure(line.Body);
                 contentWidth = Math.Max(contentWidth, w);
             }
-            canvasWidth = Math.Clamp((int)Math.Ceiling(contentWidth), 240, maxWidthPx);
+            canvasWidth = Math.Clamp((int)Math.Ceiling(contentWidth), (int)(240 * scale), maxWidthPx);
         }
 
         // FORK: no height cap — frame height follows the user's font
         // size, max entries, and wrapped line count. A render failure
         // at absurd sizes is caught by the feed loop, not pre-clamped.
-        int canvasHeight = Math.Max(240, (int)Math.Ceiling(TotalHeight()));
+        int canvasHeight = Math.Max((int)(240 * scale), (int)Math.Ceiling(TotalHeight()));
 
         using var wicBitmap = WicFactory.Value.CreateBitmap(
             (uint)canvasWidth, (uint)canvasHeight,
@@ -349,7 +353,7 @@ internal static class FeedRenderer
                     float sepY = y - ascent - entryGap * 0.5f;
                     rt.DrawLine(new Vector2(padding, sepY),
                         new Vector2(canvasWidth - padding, sepY),
-                        Brush(0x3A, 0x3A, 0x3A, textAlpha), 2); // separator follows brightness
+                        Brush(0x3A, 0x3A, 0x3A, textAlpha), 2 * scale); // separator follows brightness
                 }
 
                 float x = padding;
