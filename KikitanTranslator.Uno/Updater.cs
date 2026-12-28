@@ -291,19 +291,6 @@ public sealed class Updater
             }
         }
 
-        // FORK: one-time cleanup for the pre-manifest layout — the overlay
-        // used to ship beside the exe; installs updated before manifests
-        // existed still carry the stale root copy.
-        var staleRootOverlay = Path.Combine(appDir, "KikitanTranslator.Overlay.exe");
-        var newOverlay = Path.Combine(stageDir, "overlay", "KikuVRCTan.Overlay.exe");
-        if (File.Exists(newOverlay) && File.Exists(staleRootOverlay))
-        {
-            try { File.Delete(staleRootOverlay); }
-            catch (Exception e)
-            {
-                Log.Debug(e, "[FORK] Could not delete stale root overlay exe");
-            }
-        }
     }
 
     // FORK: version.txt inside a downloaded zip, or null if absent.

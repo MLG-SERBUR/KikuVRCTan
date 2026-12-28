@@ -17,6 +17,10 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UnoSingleProject>true</UnoSingleProject>
+    <!-- Custom Main in Platforms/Windows/Program.cs branches overlay switch
+         before Uno/singleton. Windows head only; desktop head keeps
+         its own Program.cs. -->
+    <DefineConstants Condition="'$(TargetFramework)' != 'net10.0-desktop'">$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
 
     <!-- Display name -->
     <ApplicationTitle>KikuVRCTan</ApplicationTitle>
@@ -47,6 +51,10 @@
     <!-- Desktop overlay text: same DirectWrite/Direct2D renderer as the
          overlay process (linked below), natives are Windows system DLLs. -->
     <PackageReference Include="Vortice.Direct2D1" Version="3.8.3" />
+    <!-- VR overlay runs as second process of this exe (overlay switch),
+         sharing the self-contained runtime; no separate overlay exe. -->
+    <PackageReference Include="OVRSharp" Version="1.2.0" Condition="'$(TargetFramework)' != 'net10.0-desktop'" />
+    <PackageReference Include="Vortice.Direct3D11" Version="3.8.3" Condition="'$(TargetFramework)' != 'net10.0-desktop'" />
   </ItemGroup>
 
   <ItemGroup>
@@ -54,6 +62,11 @@
          overlay in this process draws identical frames. -->
     <Compile Include="..\KikitanTranslator.Overlay\FeedRenderer.cs" Link="FeedRenderer.cs" />
     <Compile Include="..\KikitanTranslator.Overlay\FeedPipe.cs" Link="FeedPipe.cs" />
+    <Compile Include="..\KikitanTranslator.Overlay\D3D11OverlayTexture.cs" Link="D3D11OverlayTexture.cs" Condition="'$(TargetFramework)' != 'net10.0-desktop'" />
+    <Compile Include="..\KikitanTranslator.Overlay\OpenVROverlay.cs" Link="OpenVROverlay.cs" Condition="'$(TargetFramework)' != 'net10.0-desktop'" />
+    <Compile Include="..\KikitanTranslator.Overlay\OverlayLog.cs" Link="OverlayLog.cs" Condition="'$(TargetFramework)' != 'net10.0-desktop'" />
+    <Compile Include="..\KikitanTranslator.Overlay\OverlayProgram.cs" Link="OverlayProgram.cs" Condition="'$(TargetFramework)' != 'net10.0-desktop'" />
+    <Compile Include="..\KikitanTranslator.Overlay\OverlayServer.cs" Link="OverlayServer.cs" Condition="'$(TargetFramework)' != 'net10.0-desktop'" />
   </ItemGroup>
 
   <ItemGroup>
@@ -83,31 +96,6 @@
     </Content>
   </ItemGroup>
 
-  <!-- Build the overlay and stage it in the overlay/ subfolder,
-       where AppEngine launches it from. Staging into the output root
-       leaked the overlay's libraries into the publish zip. -->
-  <Target Name="BuildAndStageOverlay" AfterTargets="Build">
-    <!-- Restore first: the overlay is built via a raw MSBuild task (not a
-         ProjectReference), so a plain `dotnet build` on a fresh checkout
-         would otherwise fail with NETSDK1004. TargetFramework(s) are
-         removed from the child build: this project is
-         net10.0-windows10.0.19041 and the overlay is net10.0 —
-         inheriting ours fails with NETSDK1139. -->
-    <MSBuild Projects="..\KikitanTranslator.Overlay\KikitanTranslator.Overlay.csproj"
-             Properties="Configuration=$(Configuration);EnableWindowsTargeting=true"
-             RemoveProperties="RuntimeIdentifier;TargetFramework;TargetFrameworks;SelfContained;PublishSingleFile"
-             Targets="Restore" />
-    <MSBuild Projects="..\KikitanTranslator.Overlay\KikitanTranslator.Overlay.csproj"
-             Properties="Configuration=$(Configuration);EnableWindowsTargeting=true"
-             RemoveProperties="RuntimeIdentifier;TargetFramework;TargetFrameworks;SelfContained;PublishSingleFile"
-             Targets="Build" />
-    <ItemGroup>
-      <OverlayFiles Include="..\KikitanTranslator.Overlay\bin\$(Configuration)\net10.0\**\*" />
-    </ItemGroup>
-    <Copy SourceFiles="@(OverlayFiles)"
-          DestinationFiles="@(OverlayFiles->'$(OutputPath)overlay\%(RecursiveDir)%(Filename)%(Extension)')"
-          SkipUnchangedFiles="true" />
-  </Target>
 
   <!-- FORK (feed-overlay): distribution is a portable zip built by
        .github/workflows/uno-portable.yml. No installer. -->
