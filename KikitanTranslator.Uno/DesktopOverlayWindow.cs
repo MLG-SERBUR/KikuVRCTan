@@ -139,7 +139,7 @@ public sealed class DesktopOverlayWindow
         RegisterClassEx(ref wc);
         _hwnd = CreateWindowEx(0x80000 | 0x8 | 0x40000, className, "KikuVRCTan Overlay", // LAYERED|TOPMOST|APPWINDOW: own taskbar button, close from there
             0x80000000, _x, _y, _w, _h, IntPtr.Zero, IntPtr.Zero, wc.hInstance, IntPtr.Zero); // POPUP
-        TaskbarIdentity.Set(_hwnd, "MLG-SERBUR.KikuVRCTan.Overlay", "KikuVRCTan Overlay", "--desktop-overlay");
+        TaskbarIdentity.Set(_hwnd, "Kiku.Overlay", "KikuVRCTan Overlay", "--desktop-overlay");
         Render();
         while (GetMessage(out var msg, IntPtr.Zero, 0, 0) > 0)
         {

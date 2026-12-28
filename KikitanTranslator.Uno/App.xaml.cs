@@ -39,7 +39,7 @@ public partial class App : Application
         // Distinct taskbar identity from overlay window; both explicit.
         if (OperatingSystem.IsWindows())
             TaskbarIdentity.Set(WinRT.Interop.WindowNative.GetWindowHandle(MainWindow),
-                "MLG-SERBUR.KikuVRCTan.Main", "KikuVRCTan");
+                "Kiku.Main", "KikuVRCTan");
         MainWindow.Closed += (_, _) => Engine?.Dispose();
         // FORK: Startup + Shutdown auto-update: on close, if no update
         // is queued, check and download invisibly — window hides and
