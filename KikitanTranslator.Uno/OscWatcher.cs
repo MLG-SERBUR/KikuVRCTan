@@ -37,6 +37,7 @@ public class OscWatcher : IDisposable
             if (m.ElementCount > 0)
             {
                 var muted = m.ReadBooleanElement(0);
+                Log.Information("[FORK] Mute received via OSC: muted={Muted}", muted);
                 if (IsMuted != muted)
                     MuteStatusChanged?.Invoke(muted);
                     
@@ -47,6 +48,17 @@ public class OscWatcher : IDisposable
         _oscServer.Start();
 
         _running = true;
+        Log.Information("[FORK] OscWatcher started: tcp={TcpPort} udp={UdpPort}", tcpPort, udpPort);
+        // VRChat may start after us: pull mute state whenever its
+        // OSCQuery service appears, not only in the 5s startup window.
+        _oscQuery.OnOscQueryServiceAdded += profile =>
+        {
+            if (profile.name?.StartsWith("VRChat-Client", StringComparison.Ordinal) == true)
+            {
+                Log.Information("[FORK] VRChat OSCQuery service found: {Name}", profile.name);
+                _ = Task.Run(() => PullMuteAsync(profile));
+            }
+        };
         _listenThread = new Thread(ListenLoop) { IsBackground = true };
         _listenThread.Start();
 
@@ -65,20 +77,39 @@ public class OscWatcher : IDisposable
         try
         {
             var service = await FindVrChatServiceAsync().ConfigureAwait(false);
-            if (service == null || !_running || IsMuted != null) return;
-
-            var tree = await Extensions.GetOSCTree(service.address, service.port).ConfigureAwait(false);
-            var node = tree?.GetNodeWithPath("/avatar/parameters/MuteSelf");
-            if (node?.Value == null || node.Value.Length == 0 || node.Value[0] is not bool muted) return;
-            if (!_running || IsMuted == muted) return;
-
-            MuteStatusChanged?.Invoke(muted);
-            IsMuted = muted;
-            Log.Debug($"[FORK] Startup mute pull: muted={muted}");
+            if (service == null)
+            {
+                Log.Information("[FORK] Mute pull: VRChat OSCQuery service not found yet");
+                return;
+            }
+            await PullMuteAsync(service).ConfigureAwait(false);
         }
         catch (Exception e)
         {
-            Log.Debug(e, "[FORK] Startup mute pull failed; mute stays unknown until first toggle");
+            Log.Information(e, "[FORK] Mute pull failed; mute stays unknown until first toggle");
+        }
+    }
+
+    private async Task PullMuteAsync(OSCQueryServiceProfile service)
+    {
+        try
+        {
+            if (!_running) return;
+            var tree = await Extensions.GetOSCTree(service.address, service.port).ConfigureAwait(false);
+            var node = tree?.GetNodeWithPath("/avatar/parameters/MuteSelf");
+            if (node?.Value == null || node.Value.Length == 0 || node.Value[0] is not bool muted)
+            {
+                Log.Information("[FORK] Mute pull: MuteSelf node missing or not bool");
+                return;
+            }
+            Log.Information("[FORK] Mute pull result: muted={Muted}", muted);
+            if (!_running || IsMuted == muted) return;
+            MuteStatusChanged?.Invoke(muted);
+            IsMuted = muted;
+        }
+        catch (Exception e)
+        {
+            Log.Information(e, "[FORK] Mute pull failed");
         }
     }
 
