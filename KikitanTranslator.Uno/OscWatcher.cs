@@ -29,12 +29,7 @@ public class OscWatcher : IDisposable
             .WithDefaults()
             .Build();
         
-        // ReadWrite, not ReadOnly: ACCESS describes what others may do
-        // with our endpoint, and VRChat must write mute toggles to it.
-        // ReadOnly told VRChat it could only read us, so no UDP push
-        // ever arrived (startup pull still worked). VRCT advertises
-        // READWRITE for the same MuteSelf endpoint.
-        _oscQuery.AddEndpoint<bool>("/avatar/parameters/MuteSelf", Attributes.AccessValues.ReadWrite, ["Muted status"]);
+        _oscQuery.AddEndpoint<bool>("/avatar/parameters/MuteSelf", Attributes.AccessValues.ReadOnly, ["Muted status"]);
 
         _oscServer = new OscServer(udpPort);
         _oscServer.TryAddMethod("/avatar/parameters/MuteSelf", m =>
