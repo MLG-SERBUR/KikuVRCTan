@@ -450,7 +450,11 @@ public class Bing : IRecognizer
 
     public void Dispose()
     {
+        // Unsubscribe like the other recognizers: the capture outlives
+        // this recognizer across config restarts, and a stale
+        // subscriber keeps sending every frame to its dead client.
+        _capture.OnDataReceived -= OnAudioData;
         Stop();
-        _client.Dispose();
+        _client?.Dispose();
     }
 }

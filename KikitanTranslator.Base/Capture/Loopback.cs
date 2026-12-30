@@ -203,6 +203,55 @@ public class Loopback : ICapture
 
     private static Process? FindProcess(string processName)
     {
+        // The process that owns an audio session is the one actually
+        // rendering (e.g. Discord's voice renderer), which is not
+        // necessarily in the tree of the lowest-PID process with that
+        // name — loopbacking that tree delivered silent frames while
+        // the render device heard the speech. Prefer an active
+        // session owner; fall back to the name scan below.
+        try
+        {
+            using var enumerator = new MMDeviceEnumerator();
+            Process? inactive = null;
+            foreach (var device in enumerator.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active))
+            {
+                var sessions = device.AudioSessionManager.Sessions;
+                for (var s = 0; s < sessions.Count; s++)
+                {
+                    var session = sessions[s];
+                    if (session.IsSystemSoundsSession) continue;
+                    Process candidate;
+                    try { candidate = Process.GetProcessById((int)session.GetProcessID); }
+                    catch { continue; }
+                    if (!string.Equals(candidate.ProcessName, processName,
+                            StringComparison.OrdinalIgnoreCase) || candidate.HasExited)
+                    {
+                        candidate.Dispose();
+                        continue;
+                    }
+                    if (session.State == AudioSessionState.AudioSessionStateActive)
+                    {
+                        inactive?.Dispose();
+                        Log.Information("[LOOP] {ProcessName} audio session owner: pid={ProcessId}",
+                            processName, candidate.Id);
+                        return candidate;
+                    }
+                    inactive ??= candidate;
+                    if (!ReferenceEquals(inactive, candidate)) candidate.Dispose();
+                }
+            }
+            if (inactive != null)
+            {
+                Log.Information("[LOOP] {ProcessName} audio session owner (inactive): pid={ProcessId}",
+                    processName, inactive.Id);
+                return inactive;
+            }
+        }
+        catch (Exception e)
+        {
+            Log.Warning(e, "[LOOP] Audio session scan failed for {ProcessName}; falling back to process scan", processName);
+        }
+
         using var currentProcess = Process.GetCurrentProcess();
         var windowsSession = currentProcess.SessionId;
         var candidates = Process.GetProcessesByName(processName);
@@ -307,6 +356,12 @@ public class Loopback : ICapture
         var frameOffset = 0;
         var generation = Volatile.Read(ref session.FrameGeneration);
         var processCheck = Stopwatch.StartNew();
+        // Level meter so a silent capture (wrong process tree, muted
+        // app) is separable from a dead recognizer in the log: frames
+        // flowing with peak 0 means the audio itself is silence.
+        var levelCheck = Stopwatch.StartNew();
+        var peak = 0;
+        var speechFrames = 0;
 
         while (!token.IsCancellationRequested)
         {
@@ -351,6 +406,12 @@ public class Loopback : ICapture
 
                 for (var i = 0; i < sampleCount; i++)
                 {
+                    var level = Math.Abs((int)pcm[i]);
+                    if (level > peak) peak = level;
+                }
+
+                for (var i = 0; i < sampleCount; i++)
+                {
                     if (token.IsCancellationRequested || session.Paused ||
                         generation != Volatile.Read(ref session.FrameGeneration))
                         break;
@@ -360,6 +421,15 @@ public class Loopback : ICapture
                     
                     var firstSpeech = vad.SpeechDetection(frame.AsSpan(0, VadFrameSamples));
                     var secondSpeech = vad.SpeechDetection(frame.AsSpan(VadFrameSamples, VadFrameSamples));
+                    if (firstSpeech || secondSpeech) speechFrames++;
+                    if (levelCheck.ElapsedMilliseconds >= 5000)
+                    {
+                        Log.Debug("[LOOP] Capture level: source={Source}, peak={Peak}/32768, speechFrames={SpeechFrames}",
+                            session.ProcessName ?? session.DeviceName, peak, speechFrames);
+                        peak = 0;
+                        speechFrames = 0;
+                        levelCheck.Restart();
+                    }
                     frameOffset = 0;
                     if (!token.IsCancellationRequested && !session.Paused &&
                         generation == Volatile.Read(ref session.FrameGeneration))
