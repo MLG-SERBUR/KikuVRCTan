@@ -40,8 +40,8 @@
                 <Border Grid.Column="1" BorderThickness="3,0,0,0" BorderBrush="{x:Bind Accent}" Padding="6,4,6,4" Opacity="{x:Bind Opacity}"
                     HorizontalAlignment="Stretch" Background="{ThemeResource LayerFillColorDefaultBrush}">
                 <StackPanel HorizontalAlignment="Stretch">
-                    <TextBlock Text="{x:Bind Transcription}" TextWrapping="WrapWholeWords" Visibility="{x:Bind TranscriptionVisibility}" FontSize="{x:Bind TranscriptionFontSize, Mode=OneWay}" />
-                    <TextBlock Text="{x:Bind MainText}" TextWrapping="WrapWholeWords" FontSize="{x:Bind MainFontSize, Mode=OneWay}" />
+                    <TextBlock Foreground="{x:Bind TextBrush}" Text="{x:Bind Transcription}" TextWrapping="WrapWholeWords" Visibility="{x:Bind TranscriptionVisibility}" FontSize="{x:Bind TranscriptionFontSize, Mode=OneWay}" />
+                    <TextBlock Foreground="{x:Bind TextBrush}" Text="{x:Bind MainText}" TextWrapping="WrapWholeWords" FontSize="{x:Bind MainFontSize, Mode=OneWay}" />
                 </StackPanel>
             </Border>
             </Grid>
@@ -163,6 +163,11 @@
                     <ScrollViewer x:Name="OverlayScroll" HorizontalAlignment="Stretch"
                                   HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled">
                 <StackPanel x:Name="OverlayContent" Spacing="12" HorizontalAlignment="Left">
+                                        <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <TextBlock x:Name="InterimEllipsisLabel" Text="Interim ellipsis instead of dimming" VerticalAlignment="Center" TextWrapping="Wrap" />
+                        <ToggleSwitch x:Name="InterimEllipsisBox" Grid.Column="1" OnContent="" OffContent="" MinWidth="0" />
+                    </Grid>
                     <Expander HorizontalAlignment="Stretch" Margin="0,0,0,8">
                         <Expander.Header>
                             <TextBlock x:Name="DesktopSectionHeader" FontWeight="SemiBold" Text="Desktop" />
@@ -904,6 +909,12 @@
                             <TextBox x:Name="SecondAppBox" PlaceholderText="App name" />
                             <Button x:Name="SecondAppPickButton" Grid.Column="1" Content="Pick..."
                                     MinHeight="36" Padding="8,4" Click="SecondAppPickButton_Click" />
+                        </Grid>
+                        <TextBlock x:Name="SecondSourceColorLabel" Text="Second source color:" Margin="0,0,0,2" />
+                        <Grid ColumnSpacing="6">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="36" /></Grid.ColumnDefinitions>
+                            <TextBox x:Name="SecondSourceColorBox" PlaceholderText="#FFA726" />
+                            <Border x:Name="SecondSourceColorPreview" Grid.Column="1" CornerRadius="4" />
                         </Grid>
                         <TextBlock x:Name="SecondIncomingNote" TextWrapping="Wrap" Opacity="0.7" FontSize="12" Margin="0,4,0,0"
                                    Text="Overrides voice settings while on: mic off, second app transcription only." />

@@ -190,6 +190,11 @@ public class ConfigObject : INotifyPropertyChanged
         }
     }
 
+    [JsonProperty("second_source_color")] private string _secondSourceColor = "#FFA726";
+    [JsonIgnore] public string SecondSourceColor { get=>_secondSourceColor; set{ if(_secondSourceColor!=value){_secondSourceColor=value;OnPropertyChanged();} } }
+    [JsonProperty("overlay_interim_ellipsis")] private bool _overlayInterimEllipsis;
+    [JsonIgnore] public bool OverlayInterimEllipsis { get=>_overlayInterimEllipsis; set{ if(_overlayInterimEllipsis!=value){_overlayInterimEllipsis=value;OnPropertyChanged();} } }
+
     [JsonProperty("translation_only")] private bool _translationOnly = false;
 
     [JsonIgnore]

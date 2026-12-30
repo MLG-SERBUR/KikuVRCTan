@@ -124,6 +124,7 @@ public sealed class FeedItemView : INotifyPropertyChanged
         set { if (_mainText != value) { _mainText = value; OnPropertyChanged(); } }
     }
     public required Brush Accent { get; init; }
+    public Brush? TextBrush { get; init; }
     private Visibility _transcriptionVisibility;
     public required Visibility TranscriptionVisibility
     {
@@ -736,6 +737,8 @@ public sealed partial class MainPage : Page
         SecondIncomingLabel.Text = T("Second incoming app:");
         SecondAppBox.PlaceholderText = T("App name");
         SecondAppPickButton.Content = T("Pick...");
+        SecondSourceColorLabel.Text = T("Second source color:");
+        InterimEllipsisLabel.Text = T("Interim ellipsis instead of dimming");
         SecondIncomingNote.Text = T("Overrides voice settings while on: mic off, second app transcription only.");
         CustomAppBox.PlaceholderText = T("Process name, e.g. Discord");
         LogSizeLabel.Text = T("Log font size:");
@@ -1024,6 +1027,9 @@ public sealed partial class MainPage : Page
         WireCheck(HmdEnabledBox, v => _cfg.OverlayHmdEnabled = v);
         WireCheck(LeftEnabledBox, v => _cfg.OverlayLeftEnabled = v);
         WireCheck(RightEnabledBox, v => _cfg.OverlayRightEnabled = v);
+        WireCheck(InterimEllipsisBox, v => _cfg.OverlayInterimEllipsis = v);
+        SecondSourceColorBox.LostFocus += (_, _) => CommitSecondSourceColor();
+        SecondSourceColorBox.KeyDown += (_, e) => { if (e.Key == VirtualKey.Enter) { CommitSecondSourceColor(); e.Handled = true; } };
         WireCheck(ShowOriginalDesktopBox, v => _cfg.OverlayShowOriginalDesktop = v);
         WireCheck(ShowOriginalHmdBox, v => _cfg.OverlayShowOriginalHmd = v);
         WireCheck(ShowOriginalLeftBox, v => _cfg.OverlayShowOriginalLeft = v);
@@ -1171,6 +1177,9 @@ public sealed partial class MainPage : Page
             FirstAppBox.Text = _cfg.DesktopAudioDevice.StartsWith(Loopback.ProcessPrefix)
                 ? _cfg.DesktopAudioDevice[Loopback.ProcessPrefix.Length..]
                 : _cfg.DesktopAudioDevice.Length == 0 ? "VRChat" : "";
+            SecondSourceColorBox.Text = _cfg.SecondSourceColor;
+            UpdateSecondSourceColorPreview();
+            InterimEllipsisBox.IsOn = _cfg.OverlayInterimEllipsis;
             SecondAppBox.Text = _cfg.SecondDesktopAudioDevice.StartsWith(Loopback.ProcessPrefix)
                 ? _cfg.SecondDesktopAudioDevice[Loopback.ProcessPrefix.Length..] : "";
             UpdateSecondIncomingUi();
@@ -1331,6 +1340,28 @@ public sealed partial class MainPage : Page
     private async void SecondAppPickButton_Click(object sender, RoutedEventArgs e) =>
         await PickAppAsync(app => { SecondAppBox.Text = app; CommitSecondApp(); });
 
+    private SolidColorBrush SecondSourceBrush() =>
+        new(ParseHexColor(_cfg.SecondSourceColor));
+    private static Windows.UI.Color ParseHexColor(string s)
+    {
+        s = s.Trim().TrimStart('#');
+        return s.Length == 6 && uint.TryParse(s, System.Globalization.NumberStyles.HexNumber, null, out var v)
+            ? Windows.UI.Color.FromArgb(0xFF, (byte)(v >> 16), (byte)(v >> 8), (byte)v)
+            : Windows.UI.Color.FromArgb(0xFF, 0xFF, 0xA7, 0x26);
+    }
+    private void UpdateSecondSourceColorPreview() =>
+        SecondSourceColorPreview.Background = SecondSourceBrush();
+    private void CommitSecondSourceColor()
+    {
+        if (_loading) return;
+        var s = SecondSourceColorBox.Text.Trim();
+        if (!s.StartsWith('#')) s = "#" + s;
+        _cfg.SecondSourceColor = s.ToUpperInvariant();
+        SecondSourceColorBox.Text = _cfg.SecondSourceColor;
+        UpdateSecondSourceColorPreview();
+        RepopulateFeed();
+    }
+
     private void CommitSecondApp()
     {
         if (_loading) return;
@@ -1486,7 +1517,8 @@ public sealed partial class MainPage : Page
             MainText = showSubtext
                 ? (hasTranslation ? FeedEntry.Bidi(e.Translation) : "…")
                 : stamp + FeedEntry.Bidi(e.Original) + liveSuffix,
-            Accent = e.FromDesktop ? IncomingAccent : OwnAccent,
+            Accent = e.Source.Length > 0 ? SecondSourceBrush() : e.FromDesktop ? IncomingAccent : OwnAccent,
+            TextBrush = e.Source.Length > 0 ? SecondSourceBrush() : null,
             TranscriptionVisibility = showSubtext
                 ? Visibility.Visible : Visibility.Collapsed,
             IsLive = live,

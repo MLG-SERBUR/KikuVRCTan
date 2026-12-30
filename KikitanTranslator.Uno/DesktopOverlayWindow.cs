@@ -85,14 +85,14 @@ public sealed class DesktopOverlayWindow
         if (entries.Count == 0 || _hiddenByUser) { SetVisible(false); return; }
         _displaySec = Math.Max(0, cfg.OverlayDisplayDurationSecDesktop);
         _fadeSec = Math.Max(0, cfg.OverlayFadeoutDurationSecDesktop);
-        var signature = string.Join("|", entries.Select(e =>
+        var signature = cfg.SecondSourceColor + cfg.OverlayInterimEllipsis + string.Join("|", entries.Select(e =>
             $"{e.Timestamp.Ticks}:{e.Source}:{e.Original}:{e.Translation}:{e.IsLive}"));
         if (signature != _signature) { _signature = signature; _lastChange = DateTime.Now; }
         if (Expired()) { SetVisible(false); return; }
         _state = new FeedPipeState
         {
             // Overlay messages carry no timestamp (log feed still has them).
-            Config = new FeedPipeConfig { TranscriptionOnly = cfg.SpeechToTextOnly, ShowTimestamps = false },
+            Config = new FeedPipeConfig { TranscriptionOnly = cfg.SpeechToTextOnly, ShowTimestamps = false, SecondSourceColor = cfg.SecondSourceColor, InterimEllipsis = cfg.OverlayInterimEllipsis },
             Entries = entries,
         };
         _anchor = new FeedPipeAnchorConfig

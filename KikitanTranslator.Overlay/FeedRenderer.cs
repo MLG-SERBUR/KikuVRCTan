@@ -192,6 +192,13 @@ internal static class FeedRenderer
     internal const int MaxCanvasWidth = 2000;
 
 
+    private static (byte,byte,byte) ParseHex(string s)
+    {
+        s = s.Trim().TrimStart('#');
+        return s.Length == 6 && uint.TryParse(s, System.Globalization.NumberStyles.HexNumber, null, out var v)
+            ? ((byte)(v >> 16), (byte)(v >> 8), (byte)v) : ((byte)0xFF, (byte)0xA7, (byte)0x26);
+    }
+
     /// <summary>
     /// FORK: renders one anchor's frame — font/max-entries/show-original
     /// come from that anchor's settings, timestamps stay shared.
@@ -229,7 +236,7 @@ internal static class FeedRenderer
         {
             var ts = (state.Config.ShowTimestamps ? $"[{e.Timestamp:HH:mm:ss}] " : "")
                 + (e.Source.Length > 0 ? $"[{e.Source}] " : "");
-            (byte, byte, byte) color = e.FromDesktop ? ((byte)0xFF, (byte)0xFF, (byte)0xFF) : ((byte)0x9E, (byte)0xCB, (byte)0xFF); // incoming white, outgoing light blue
+            (byte, byte, byte) color = e.Source.Length > 0 ? ParseHex(state.Config.SecondSourceColor) : e.FromDesktop ? ((byte)0xFF, (byte)0xFF, (byte)0xFF) : ((byte)0x9E, (byte)0xCB, (byte)0xFF);
             // FORK: transcription and translation on separate lines.
             // Live entries may have a translation when an interim provider
             // is selected. Show the original when this anchor requests it,
@@ -242,19 +249,22 @@ internal static class FeedRenderer
             bool showOrig = render.ShowOriginal || e.Source.Length > 0
                 || (e.Translation.Length == 0 && (!e.IsLive || state.Config.TranscriptionOnly));
 
+            var orig = e.Original; var trans = e.Translation;
+            if (e.IsLive && state.Config.InterimEllipsis)
+            { if (trans.Trim().Length > 0) trans += " \u2026"; else orig += " \u2026"; }
             bool firstLine = true;
-            if (showOrig && e.Original.Trim().Length > 0)
+            if (showOrig && orig.Trim().Length > 0)
             {
-                foreach (var (lts, lbody) in WrapFeedLine(ts, e.Original, maxTextWidth, measurer))
+                foreach (var (lts, lbody) in WrapFeedLine(ts, orig, maxTextWidth, measurer))
                 {
                     lines.Add(new FeedLine { Ts = lts, Body = lbody, Color = color, FirstOfEntry = firstLine, IsLive = e.IsLive });
                     firstLine = false;
                 }
             }
-            if (e.Translation.Trim().Length > 0)
+            if (trans.Trim().Length > 0)
             {
                 var tts = firstLine ? ts : "";
-                foreach (var (lts, lbody) in WrapFeedLine(tts, e.Translation, maxTextWidth, measurer))
+                foreach (var (lts, lbody) in WrapFeedLine(tts, trans, maxTextWidth, measurer))
                 {
                     lines.Add(new FeedLine { Ts = lts, Body = lbody, Color = color, FirstOfEntry = firstLine, IsLive = e.IsLive });
                     firstLine = false;
@@ -363,13 +373,13 @@ internal static class FeedRenderer
                     // opacity, like the host feed's live entry) so they
                     // read as provisional.
                     DrawText(rt, dc, measurer, line.Ts, x, y,
-                        Brush(0x99, 0x99, 0x99, line.IsLive ? (byte)(textAlpha * 153 / 255) : textAlpha));
+                        Brush(0x99, 0x99, 0x99, line.IsLive && !state.Config.InterimEllipsis ? (byte)(textAlpha * 153 / 255) : textAlpha));
                     x += measurer.Measure(line.Ts);
                 }
 
                 DrawText(rt, dc, measurer, line.Body, x, y,
                     Brush(line.Color.R, line.Color.G, line.Color.B,
-                        line.IsLive ? (byte)(textAlpha * 153 / 255) : textAlpha));
+                        line.IsLive && !state.Config.InterimEllipsis ? (byte)(textAlpha * 153 / 255) : textAlpha));
 
                 y += lineHeight;
                 bool entryEnds = i + 1 >= lines.Count || lines[i + 1].FirstOfEntry;

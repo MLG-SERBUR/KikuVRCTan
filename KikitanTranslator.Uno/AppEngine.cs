@@ -310,7 +310,7 @@ public sealed class AppEngine : IDisposable
                 || name.StartsWith("Log") || name.StartsWith("Copy")
                 || name.StartsWith("Ui") || name is "Language" or "LightMode"
                 or "QuickstartViewed" or "LastVersion" or "BergamotAutoDownload"
-                or "AutoUpdateMode")
+                or "AutoUpdateMode" or "SecondSourceColor")
                 continue;
             parts.Add(name + "=" + Convert.ToString(
                 prop.GetValue(cfg), System.Globalization.CultureInfo.InvariantCulture));
@@ -353,7 +353,7 @@ public sealed class AppEngine : IDisposable
             // process only renders the VR anchors.
             DesktopOverlay = false,
             Running = _running,
-            TranscriptionOnly = cfg.SpeechToTextOnly,
+            TranscriptionOnly = cfg.SpeechToTextOnly, SecondSourceColor = cfg.SecondSourceColor, InterimEllipsis = cfg.OverlayInterimEllipsis,
             Desktop = AnchorConfig(cfg.OverlayFontSizeDesktop, cfg.OverlayMaxEntriesDesktop, cfg.OverlayWidthCmDesktop, cfg.OverlayOpacityDesktop, cfg.OverlayDisplayDurationSecDesktop, cfg.OverlayFadeoutDurationSecDesktop, cfg.OverlayShowOriginalDesktop, cfg.OverlayMaxWidthPx),
             // FORK: VR texture width is derived from the panel width, not
             // a setting — panel width plus font size dictate wrapping.

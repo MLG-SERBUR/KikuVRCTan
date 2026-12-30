@@ -43,6 +43,8 @@ public sealed class FeedPipeConfig
     // FORK: transcription-only mode (mirrors FeedPipeWriter.cs). The live
     // transcription is the content, so it shows regardless of show-original.
     [JsonProperty("transcriptionOnly")] public bool TranscriptionOnly { get; set; }
+    [JsonProperty("secondSourceColor")] public string SecondSourceColor { get; set; } = "#FFA726";
+    [JsonProperty("interimEllipsis")] public bool InterimEllipsis { get; set; }
     // FORK: the engine is running (mirrors FeedPipeWriter.cs). False hides
     // everything — the host pushes a false frame on Stop.
     [JsonProperty("running")] public bool Running { get; set; } = true;
