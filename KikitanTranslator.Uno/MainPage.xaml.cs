@@ -729,12 +729,11 @@ public sealed partial class MainPage : Page
         InterimTranslatorLabel.Text = T("Interim translator:");
         MicLabel.Text = T("Mic:");
         DesktopAudioLabel.Text = T("Incoming:");
-        AdvancedGroupHeader.Text = T("Advanced");
+        SecondIncomingModeLabel.Text = T("Second incoming mode");
         SecondIncomingLabel.Text = T("Second incoming app:");
-        SecondAppBox.PlaceholderText = T("Off");
+        SecondAppBox.PlaceholderText = T("App name");
         SecondAppPickButton.Content = T("Pick...");
-        SecondAppOffButton.Content = T("Off");
-        SecondIncomingNote.Text = T("Mic off while second incoming on.");
+        SecondIncomingNote.Text = T("Overrides voice settings while on: mic off, second app transcription only.");
         CustomAppBox.PlaceholderText = T("Process name, e.g. Discord");
         LogSizeLabel.Text = T("Log font size:");
         LogSubtextLabel.Text = T("Subtext size %:");
@@ -959,6 +958,12 @@ public sealed partial class MainPage : Page
         {
             if (e.Key == VirtualKey.Enter) CommitCustomApp();
         };
+        SecondIncomingEnabledBox.Toggled += (_, _) =>
+        {
+            if (_loading) return;
+            _cfg.SecondIncomingEnabled = SecondIncomingEnabledBox.IsOn;
+            UpdateSecondIncomingUi();
+        };
         SecondAppBox.LostFocus += (_, _) => CommitSecondApp();
         SecondAppBox.KeyDown += (_, e) =>
         {
@@ -1154,6 +1159,7 @@ public sealed partial class MainPage : Page
             BergamotAutoDownloadBox.IsChecked = _cfg.BergamotAutoDownload;
             SendToChatboxBox.IsChecked = _cfg.SendToChatbox;
             TranslateMySpeechBox.IsOn = _cfg.MicTranslation;
+            SecondIncomingEnabledBox.IsOn = _cfg.SecondIncomingEnabled;
             SecondAppBox.Text = _cfg.SecondDesktopAudioDevice.StartsWith(Loopback.ProcessPrefix)
                 ? _cfg.SecondDesktopAudioDevice[Loopback.ProcessPrefix.Length..] : "";
             UpdateSecondIncomingUi();
@@ -1301,12 +1307,6 @@ public sealed partial class MainPage : Page
     private async void SecondAppPickButton_Click(object sender, RoutedEventArgs e) =>
         await PickAppAsync(app => { SecondAppBox.Text = app; CommitSecondApp(); });
 
-    private void SecondAppOffButton_Click(object sender, RoutedEventArgs e)
-    {
-        SecondAppBox.Text = "";
-        CommitSecondApp();
-    }
-
     private void CommitSecondApp()
     {
         if (_loading) return;
@@ -1320,7 +1320,8 @@ public sealed partial class MainPage : Page
     // MicTranslation config untouched, restored when second turns off.
     private void UpdateSecondIncomingUi()
     {
-        var secondOn = _cfg.SecondDesktopAudioDevice.Length > 0;
+        var secondOn = _cfg.SecondIncomingEnabled
+            && _cfg.SecondDesktopAudioDevice.Length > 0;
         TranslateMySpeechBox.IsEnabled = !secondOn;
         var wasLoading = _loading;
         _loading = true;

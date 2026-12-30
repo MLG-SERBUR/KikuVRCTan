@@ -461,7 +461,8 @@ public sealed class AppEngine : IDisposable
         var errorHandler = new WinErrorHandler(msg => StatusChanged?.Invoke(msg));
 
         // Second incoming app on = duo incoming, mic pipeline skipped.
-        var secondDesktop = cfg.SecondDesktopAudioDevice.Length > 0
+        var secondDesktop = cfg.SecondIncomingEnabled
+            && cfg.SecondDesktopAudioDevice.Length > 0
             && _secondLoopback != null;
         if (cfg.MicTranslation && !secondDesktop)
         {

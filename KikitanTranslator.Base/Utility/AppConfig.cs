@@ -161,8 +161,19 @@ public class ConfigObject : INotifyPropertyChanged
         }
     }
 
-    // Second incoming app: empty = off, "process:<name>" = that
-    // process. While set, the mic pipeline is skipped (duo incoming).
+    // Second incoming mode: enable switch separate from app setting,
+    // preserved while disabled. Enabled overrides voice settings:
+    // mic skipped, second transcription-only.
+    [JsonProperty("second_incoming_enabled")] private bool _secondIncomingEnabled;
+
+    [JsonIgnore]
+    public bool SecondIncomingEnabled
+    {
+        get => _secondIncomingEnabled;
+        set { if (_secondIncomingEnabled != value) { _secondIncomingEnabled = value; OnPropertyChanged(); } }
+    }
+
+    // Second incoming app: "process:<name>" = that process.
     [JsonProperty("second_desktop_audio_device")] private string _secondDesktopAudioDevice = string.Empty;
 
     [JsonIgnore]
