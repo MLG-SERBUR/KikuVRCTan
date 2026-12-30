@@ -176,7 +176,7 @@ public sealed class DesktopOverlayWindow
             case 0x0201: // WM_LBUTTONDOWN
                 var mx = (short)(lParam.ToInt64() & 0xFFFF);
                 var my = (short)((lParam.ToInt64() >> 16) & 0xFFFF);
-                if (_cornerRadius <= 10 && mx > _w - 16 && my < 16) { _hiddenByUser = true; SetVisible(false); Render(); return IntPtr.Zero; }
+                if (!_ccStyle && _cornerRadius <= 10 && mx > _w - 16 && my < 16) { _hiddenByUser = true; SetVisible(false); Render(); return IntPtr.Zero; }
                 ReleaseCapture(); SendMessage(hwnd, 0x00A1, (IntPtr)2, IntPtr.Zero); // drag by caption
                 return IntPtr.Zero;
             case 0x0010: // WM_CLOSE (taskbar): hide until next enable cycle
@@ -208,7 +208,7 @@ public sealed class DesktopOverlayWindow
         _y += _h - frame.Height; // bottom edge stays put, grows upward
         _w = frame.Width; _h = frame.Height;
         var pixels = Premultiply(frame);
-        if (_cornerRadius <= 10) DrawCloseGlyph(pixels, _w, _h);
+        if (!_ccStyle && _cornerRadius <= 10) DrawCloseGlyph(pixels, _w, _h);
         _cachedPixels = pixels;
         ApplyPixels(pixels);
     }
