@@ -30,7 +30,7 @@ public sealed class AppEngine : IDisposable
     // the in-progress utterance here; its final clears it. The desktop live
     // entry also reaches the overlay separately from TranslationFeed.
     // Entry null = that side's utterance finished.
-    public sealed record LiveFeedUpdate(bool FromDesktop, FeedEntry? Entry);
+    public sealed record LiveFeedUpdate(bool FromDesktop, FeedEntry? Entry, bool SecondDesktop = false);
     public event Action<LiveFeedUpdate>? LiveFeedUpdated;
 
     public event Action<string>? StatusChanged;
@@ -47,11 +47,15 @@ public sealed class AppEngine : IDisposable
 
     private Kikitan? _microphoneKikitan;
     private Kikitan? _desktopKikitan;
+    private Kikitan? _secondDesktopKikitan;
     // FORK: the current desktop (incoming) interim, for the overlay's
     // realtime transcription. Null when no utterance is in progress.
     // The mic interim is not tracked here — the overlay is incoming-only.
     private FeedEntry? _liveDesktopEntry;
-    public FeedEntry? LiveDesktopEntry => _liveDesktopEntry;
+    private FeedEntry? _liveSecondDesktopEntry;
+    public FeedEntry[] LiveDesktopEntries =>
+        new[] { _liveDesktopEntry, _liveSecondDesktopEntry }
+            .Where(e => e != null).Cast<FeedEntry>().ToArray();
     // FORK: last forwarded recognizer status per pipeline, for the dedupe
     // in ForwardRecognizerStatus.
     private RecognizerStatus _lastMicStatus = RecognizerStatus.NotStarted;
@@ -59,6 +63,7 @@ public sealed class AppEngine : IDisposable
     private ITranslator? _translator;
     private Microphone? _mic;
     private Loopback? _loopback;
+    private Loopback? _secondLoopback;
     private FeedPipeWriter? _feedWriter;
     private OscWatcher? _oscWatcher;
     private Process? _overlayProcess;
@@ -141,6 +146,8 @@ public sealed class AppEngine : IDisposable
 
         _mic = new Microphone(silero, errorHandler);
         _loopback = new Loopback(silero);
+        _secondLoopback = new Loopback(silero,
+            () => AppConfig.ConfigObject.SecondDesktopAudioDevice);
 
         _oscWatcher = new OscWatcher();
         _oscWatcher.MuteStatusChanged += muted =>
@@ -385,7 +392,7 @@ public sealed class AppEngine : IDisposable
                 .Where(e => e.FromDesktop)
                 .TakeLast(cap)
                 .ToArray();
-            _feedWriter?.Write(entries, CurrentOverlayConfig(), _liveDesktopEntry);
+            _feedWriter?.Write(entries, CurrentOverlayConfig(), LiveDesktopEntries);
         }
         catch (Exception e)
         {
@@ -453,9 +460,10 @@ public sealed class AppEngine : IDisposable
 
         var errorHandler = new WinErrorHandler(msg => StatusChanged?.Invoke(msg));
 
-        // FORK: "Translate my speech" off = skip the mic pipeline entirely;
-        // the incoming (desktop) pipeline below still runs.
-        if (cfg.MicTranslation)
+        // Second incoming app on = duo incoming, mic pipeline skipped.
+        var secondDesktop = cfg.SecondDesktopAudioDevice.Length > 0
+            && _secondLoopback != null;
+        if (cfg.MicTranslation && !secondDesktop)
         {
             Func<bool> silenceMicAudio = () => AppConfig.ConfigObject.DisableWhenMuted && _isMuted;
             IRecognizer rMic = CreateRecognizer(_mic, silenceMicAudio);
@@ -509,34 +517,41 @@ public sealed class AppEngine : IDisposable
             _microphoneKikitan.Start();
         }
 
-        if (cfg.DesktopTranslation)
+        Kikitan StartDesktopPipeline(Loopback loopback, bool second)
         {
-            IRecognizer rDesktop = CreateRecognizer(_loopback, null);
-
-            _desktopKikitan = new Kikitan(rDesktop, _translator, errorHandler, true,
+            IRecognizer rDesktop = CreateRecognizer(loopback, null);
+            var kikitan = new Kikitan(rDesktop, _translator, errorHandler, true,
                 interimTranslator: CreateInterimTranslatorForPipeline());
-            _desktopKikitan.OnRecognizerStatusChanged += status => ForwardRecognizerStatus(true, status);
-            // FORK: same live/final split as the mic side (see above).
-            // The desktop interim is also tracked for the overlay's
-            // realtime transcription and pushed on every update.
-            _desktopKikitan.AddOutput(new Custom((r, t, f) =>
+            kikitan.OnRecognizerStatusChanged += status => ForwardRecognizerStatus(true, status);
+            // Same live/final split as the mic side. Each incoming
+            // source keeps its own live entry for feed and overlay.
+            kikitan.AddOutput(new Custom((r, t, f) =>
             {
                 if (f)
                 {
-                    _liveDesktopEntry = null;
-                    LiveFeedUpdated?.Invoke(new LiveFeedUpdate(true, null));
+                    if (second) _liveSecondDesktopEntry = null;
+                    else _liveDesktopEntry = null;
+                    LiveFeedUpdated?.Invoke(new LiveFeedUpdate(true, null, second));
                     Feed.Add(true, r, t);
                 }
                 else
                 {
-                    _liveDesktopEntry = new FeedEntry { Timestamp = DateTime.Now, FromDesktop = true, Original = r, Translation = t };
-                    LiveFeedUpdated?.Invoke(new LiveFeedUpdate(true, _liveDesktopEntry));
+                    var entry = new FeedEntry { Timestamp = DateTime.Now, FromDesktop = true, Original = r, Translation = t };
+                    if (second) _liveSecondDesktopEntry = entry;
+                    else _liveDesktopEntry = entry;
+                    LiveFeedUpdated?.Invoke(new LiveFeedUpdate(true, entry, second));
                     PushFeedToOverlay();
                 }
             }, false));
-            if (cfg.SendUserData) _desktopKikitan.AddOutput(new OSC("/desktop"));
-            _desktopKikitan.Start();
+            if (cfg.SendUserData) kikitan.AddOutput(new OSC("/desktop"));
+            kikitan.Start();
+            return kikitan;
         }
+
+        if (cfg.DesktopTranslation)
+            _desktopKikitan = StartDesktopPipeline(_loopback, second: false);
+        if (secondDesktop)
+            _secondDesktopKikitan = StartDesktopPipeline(_secondLoopback!, second: true);
 
         _running = true;
         StatusChanged?.Invoke("Running");
@@ -696,6 +711,10 @@ public sealed class AppEngine : IDisposable
         _micChatbox = null;
         _desktopKikitan?.Dispose();
         _desktopKikitan = null;
+        _secondDesktopKikitan?.Dispose();
+        _secondDesktopKikitan = null;
+        _liveDesktopEntry = null;
+        _liveSecondDesktopEntry = null;
         _running = false;
         StatusChanged?.Invoke("Stopped");
         // FORK: the overlay is only active while started — push the

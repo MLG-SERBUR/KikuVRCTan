@@ -208,6 +208,7 @@ public sealed partial class MainPage : Page
     // FORK: the provisional live entries (one per side); see UpdateLiveFeedItem.
     private FeedItemView? _liveMicItem;
     private FeedItemView? _liveDesktopItem;
+    private FeedItemView? _liveSecondDesktopItem;
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? _devFeedTimer;
     // FORK: manual (typed) typing indicator state. The idle clear runs on
     // a thread-pool timer. Sends hold typing during translation and clear
@@ -728,6 +729,12 @@ public sealed partial class MainPage : Page
         InterimTranslatorLabel.Text = T("Interim translator:");
         MicLabel.Text = T("Mic:");
         DesktopAudioLabel.Text = T("Incoming:");
+        AdvancedGroupHeader.Text = T("Advanced");
+        SecondIncomingLabel.Text = T("Second incoming app:");
+        SecondAppBox.PlaceholderText = T("Off");
+        SecondAppPickButton.Content = T("Pick...");
+        SecondAppOffButton.Content = T("Off");
+        SecondIncomingNote.Text = T("Mic off while second incoming on.");
         CustomAppBox.PlaceholderText = T("Process name, e.g. Discord");
         LogSizeLabel.Text = T("Log font size:");
         LogSubtextLabel.Text = T("Subtext size %:");
@@ -952,6 +959,11 @@ public sealed partial class MainPage : Page
         {
             if (e.Key == VirtualKey.Enter) CommitCustomApp();
         };
+        SecondAppBox.LostFocus += (_, _) => CommitSecondApp();
+        SecondAppBox.KeyDown += (_, e) =>
+        {
+            if (e.Key == VirtualKey.Enter) CommitSecondApp();
+        };
 
         WireCheck(BergamotAutoDownloadBox, v =>
         {
@@ -1142,6 +1154,9 @@ public sealed partial class MainPage : Page
             BergamotAutoDownloadBox.IsChecked = _cfg.BergamotAutoDownload;
             SendToChatboxBox.IsChecked = _cfg.SendToChatbox;
             TranslateMySpeechBox.IsOn = _cfg.MicTranslation;
+            SecondAppBox.Text = _cfg.SecondDesktopAudioDevice.StartsWith(Loopback.ProcessPrefix)
+                ? _cfg.SecondDesktopAudioDevice[Loopback.ProcessPrefix.Length..] : "";
+            UpdateSecondIncomingUi();
             TranslateIncomingBox.IsOn = _cfg.DesktopTranslation;
             TranslationOnlyBox.IsChecked = _cfg.TranslationOnly;
             SendWithoutWaitingBox.IsChecked = _cfg.SendWithoutWaitingForFinish;
@@ -1280,7 +1295,40 @@ public sealed partial class MainPage : Page
     private string _customAppItem = "";
     private string _defaultOutputItem = "";
 
-    private async Task PickCustomAppAsync()
+    private async Task PickCustomAppAsync() =>
+        await PickAppAsync(app => { CustomAppBox.Text = app; CommitCustomApp(); });
+
+    private async void SecondAppPickButton_Click(object sender, RoutedEventArgs e) =>
+        await PickAppAsync(app => { SecondAppBox.Text = app; CommitSecondApp(); });
+
+    private void SecondAppOffButton_Click(object sender, RoutedEventArgs e)
+    {
+        SecondAppBox.Text = "";
+        CommitSecondApp();
+    }
+
+    private void CommitSecondApp()
+    {
+        if (_loading) return;
+        var name = SecondAppBox.Text.Trim();
+        _cfg.SecondDesktopAudioDevice = name.Length == 0
+            ? "" : Loopback.ProcessPrefix + name;
+        UpdateSecondIncomingUi();
+    }
+
+    // Second incoming on: mic toggle disabled and shown off.
+    // MicTranslation config untouched, restored when second turns off.
+    private void UpdateSecondIncomingUi()
+    {
+        var secondOn = _cfg.SecondDesktopAudioDevice.Length > 0;
+        TranslateMySpeechBox.IsEnabled = !secondOn;
+        var wasLoading = _loading;
+        _loading = true;
+        TranslateMySpeechBox.IsOn = _cfg.MicTranslation && !secondOn;
+        _loading = wasLoading;
+    }
+
+    private async Task PickAppAsync(Action<string> onPick)
     {
         var apps = System.Diagnostics.Process.GetProcesses()
             .Where(p => p.MainWindowHandle != IntPtr.Zero)
@@ -1301,10 +1349,7 @@ public sealed partial class MainPage : Page
         list.DoubleTapped += (_, _) => dialog.Hide();
         if (await dialog.ShowAsync() == ContentDialogResult.Primary
             && list.SelectedItem is string app)
-        {
-            CustomAppBox.Text = app;
-            CommitCustomApp();
-        }
+            onPick(app);
     }
 
     private void CommitCustomApp()
@@ -1373,7 +1418,7 @@ public sealed partial class MainPage : Page
     private void RepopulateFeed()
     {
         _feedItems.Clear();
-        _liveMicItem = _liveDesktopItem = null;
+        _liveMicItem = _liveDesktopItem = _liveSecondDesktopItem = null;
         foreach (var e in _engine.Feed.GetSnapshot().TakeLast(LogCap()))
             _feedItems.Add(ToView(e));
         if (_feedItems.Count > 0)
@@ -1434,7 +1479,8 @@ public sealed partial class MainPage : Page
     // progress; its final clears it and lands as a normal entry.
     private void UpdateLiveFeedItem(AppEngine.LiveFeedUpdate update)
     {
-        var slot = update.FromDesktop ? _liveDesktopItem : _liveMicItem;
+        var slot = update.SecondDesktop ? _liveSecondDesktopItem
+            : update.FromDesktop ? _liveDesktopItem : _liveMicItem;
         if (update.Entry == null)
         {
             if (slot != null) _feedItems.Remove(slot);
@@ -1464,7 +1510,9 @@ public sealed partial class MainPage : Page
                 slot = view;
             }
             }
-        if (update.FromDesktop) _liveDesktopItem = slot; else _liveMicItem = slot;
+        if (update.SecondDesktop) _liveSecondDesktopItem = slot;
+        else if (update.FromDesktop) _liveDesktopItem = slot;
+        else _liveMicItem = slot;
     }
 
     private void WireEngine()

@@ -17,8 +17,7 @@ public sealed class FeedPipeEntryDto
     [JsonProperty("translation")] public string Translation { get; set; } = "";
     // FORK: live (interim) transcription with an optional translation — a
     // provisional entry, rendered dimmed by the overlay like the host feed's
-    // live entry. Not counted against max-entries; the writer appends at
-    // most one (desktop only).
+    // live entry. Writer appends one per incoming source (desktop only).
     [JsonProperty("live")] public bool IsLive { get; set; }
 }
 
@@ -105,11 +104,10 @@ public sealed class FeedPipeWriter : IDisposable
         _accessor = _mmf.CreateViewAccessor();
     }
 
-    // FORK: liveEntry is the current desktop interim (null when none).
-    // It rides along after the finalized entries, marked live, so the
-    // overlay shows realtime text dimmed like the host feed.
-    // It is extra — it does not count against the caller's entry cap.
-    public void Write(FeedEntry[] entries, FeedPipeConfigDto config, FeedEntry? liveEntry = null)
+    // Live entries are the current desktop interims, one per
+    // incoming source. They ride after the finals, marked live.
+    public void Write(FeedEntry[] entries, FeedPipeConfigDto config,
+        IReadOnlyList<FeedEntry>? liveEntries = null)
     {
         var dtos = entries.Select(e => new FeedPipeEntryDto
         {
@@ -118,17 +116,15 @@ public sealed class FeedPipeWriter : IDisposable
             Original = e.Original,
             Translation = e.Translation,
         }).ToList();
-        if (liveEntry != null)
-        {
-            dtos.Add(new FeedPipeEntryDto
+        if (liveEntries != null)
+            dtos.AddRange(liveEntries.Select(liveEntry => new FeedPipeEntryDto
             {
                 Timestamp = liveEntry.Timestamp,
                 FromDesktop = liveEntry.FromDesktop,
                 Original = liveEntry.Original,
                 Translation = liveEntry.Translation,
                 IsLive = true,
-            });
-        }
+            }));
 
         var state = new FeedPipeStateDto
         {

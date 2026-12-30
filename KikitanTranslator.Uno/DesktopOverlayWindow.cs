@@ -70,9 +70,8 @@ public sealed class DesktopOverlayWindow
                 Original = e.Original,
                 Translation = e.Translation,
             }).ToList();
-        // Live interim rides after the finals; FeedRenderer keeps it
-        // extra (not counted against max-entries) and dimmed.
-        if (engine.LiveDesktopEntry is { } live)
+        // Live interims ride after the finals, one per incoming source.
+        foreach (var live in engine.LiveDesktopEntries)
             entries.Add(new FeedPipeEntry
             {
                 Timestamp = live.Timestamp,
@@ -84,8 +83,8 @@ public sealed class DesktopOverlayWindow
         if (entries.Count == 0 || _hiddenByUser) { SetVisible(false); return; }
         _displaySec = Math.Max(0, cfg.OverlayDisplayDurationSecDesktop);
         _fadeSec = Math.Max(0, cfg.OverlayFadeoutDurationSecDesktop);
-        var last = entries[^1];
-        var signature = $"{entries.Count}|{last.Timestamp.Ticks}|{last.Original}|{last.Translation}|{last.IsLive}";
+        var signature = string.Join("|", entries.Select(e =>
+            $"{e.Timestamp.Ticks}:{e.Original}:{e.Translation}:{e.IsLive}"));
         if (signature != _signature) { _signature = signature; _lastChange = DateTime.Now; }
         if (Expired()) { SetVisible(false); return; }
         _state = new FeedPipeState

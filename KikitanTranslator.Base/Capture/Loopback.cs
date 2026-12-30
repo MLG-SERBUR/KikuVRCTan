@@ -19,12 +19,17 @@ public class Loopback : ICapture
     private const string ProcessLoopbackDevice = "VAD\\Process_Loopback";
 
     private readonly string _sileroModelPath;
+    private readonly Func<string>? _deviceOverride;
     private readonly object _lifecycleLock = new();
     private CaptureSession? _session;
 
     public event OnData? OnDataReceived;
 
-    public Loopback(string sileroModelPath) => _sileroModelPath = sileroModelPath;
+    public Loopback(string sileroModelPath, Func<string>? deviceOverride = null)
+    {
+        _sileroModelPath = sileroModelPath;
+        _deviceOverride = deviceOverride;
+    }
     public uint GetSampleRate() => SampleRate;
 
     // FORK: render (playback) devices available for incoming loopback
@@ -92,7 +97,8 @@ public class Loopback : ICapture
                 // process, the Default Output sentinel follows the
                 // system default render device, anything else is a
                 // fixed render device FriendlyName.
-                var deviceName = AppConfig.ConfigObject.DesktopAudioDevice;
+                var deviceName = _deviceOverride?.Invoke()
+                    ?? AppConfig.ConfigObject.DesktopAudioDevice;
                 string? processName = null;
                 if (deviceName.Length == 0)
                     processName = "VRChat";

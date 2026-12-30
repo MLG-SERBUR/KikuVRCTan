@@ -161,6 +161,24 @@ public class ConfigObject : INotifyPropertyChanged
         }
     }
 
+    // Second incoming app: empty = off, "process:<name>" = that
+    // process. While set, the mic pipeline is skipped (duo incoming).
+    [JsonProperty("second_desktop_audio_device")] private string _secondDesktopAudioDevice = string.Empty;
+
+    [JsonIgnore]
+    public string SecondDesktopAudioDevice
+    {
+        get => _secondDesktopAudioDevice;
+        set
+        {
+            if (_secondDesktopAudioDevice != value)
+            {
+                _secondDesktopAudioDevice = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
     [JsonProperty("translation_only")] private bool _translationOnly = false;
 
     [JsonIgnore]
