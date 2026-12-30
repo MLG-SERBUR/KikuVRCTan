@@ -38,6 +38,7 @@ public sealed class DesktopOverlayWindow
     private string _signature = "";
     private DateTime _lastChange = DateTime.Now;
     private byte[]? _cachedPixels;
+    private bool _dragging;
 
     public DesktopOverlayWindow()
     {
@@ -154,10 +155,18 @@ public sealed class DesktopOverlayWindow
             case 0x0020: // WM_SETCURSOR
                 SetCursor(LoadCursor(IntPtr.Zero, (IntPtr)32512)); // IDC_ARROW
                 return (IntPtr)1;
-            case WM_RENDER:
+            case 0x0231: // WM_ENTERSIZEMOVE
+                _dragging = true;
+                return IntPtr.Zero;
+            case 0x0232: // WM_EXITSIZEMOVE
+                _dragging = false;
                 Render();
                 return IntPtr.Zero;
+            case WM_RENDER:
+                if (!_dragging) Render();
+                return IntPtr.Zero;
             case WM_FADE:
+                if (_dragging) return IntPtr.Zero;
                 if (Expired()) { _visible = false; ShowWindow(hwnd, 0); }
                 else if (_visible && _cachedPixels != null) ApplyPixels(_cachedPixels);
                 return IntPtr.Zero;
