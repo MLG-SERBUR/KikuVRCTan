@@ -389,9 +389,12 @@ public class Kikitan : IDisposable
                 string currentText;
                 lock (_interimLock)
                 {
+                    // A newer interim arriving mid-translation does
+                    // not kill this result; showing the slightly stale
+                    // translation beats showing nothing. Only a final
+                    // (new generation) discards it.
                     if (_interimFinalized ||
-                        request.Generation != _interimGeneration ||
-                        request.Version != _interimRequestVersion)
+                        request.Generation != _interimGeneration)
                         continue;
 
                     _lastInterimTranslation = translated;
