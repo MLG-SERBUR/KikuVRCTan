@@ -31,9 +31,25 @@ namespace KikitanTranslator.DeskBand
         private readonly BandControl _control = new BandControl();
         private object? _site;
 
+        public KikuDeskBand() => Log("ctor");
+
+        // Prototype diagnostics: which COM calls Explorer makes, and
+        // where it stops. Remove once the band is proven.
+        internal static void Log(string message)
+        {
+            try
+            {
+                System.IO.File.AppendAllText(
+                    System.IO.Path.Combine(System.IO.Path.GetTempPath(), "kiku-deskband.log"),
+                    DateTime.Now.ToString("HH:mm:ss.fff") + " " + message + Environment.NewLine);
+            }
+            catch { }
+        }
+
         // IOleWindow
         public int GetWindow(out IntPtr phwnd)
         {
+            Log("GetWindow");
             phwnd = _control.Handle;
             return 0; // S_OK
         }
@@ -43,12 +59,14 @@ namespace KikitanTranslator.DeskBand
         // IDockingWindow
         public int ShowDW(bool fShow)
         {
+            Log("ShowDW " + fShow);
             try { _control.Visible = fShow; } catch { }
             return 0;
         }
 
         public int CloseDW(uint dwReserved)
         {
+            Log("CloseDW");
             try { _control.Dispose(); } catch { }
             return 0;
         }
@@ -58,6 +76,7 @@ namespace KikitanTranslator.DeskBand
         // IDeskBand
         public int GetBandInfo(uint dwBandID, uint dwViewMode, ref DESKBANDINFO pdbi)
         {
+            Log("GetBandInfo band=" + dwBandID + " mode=" + dwViewMode + " mask=0x" + pdbi.dwMask.ToString("X"));
             const uint DBIM_MINSIZE = 0x0001, DBIM_MAXSIZE = 0x0002,
                 DBIM_INTEGRAL = 0x0004, DBIM_ACTUAL = 0x0008,
                 DBIM_TITLE = 0x0010, DBIM_MODEFLAGS = 0x0020;
@@ -73,6 +92,7 @@ namespace KikitanTranslator.DeskBand
         // IObjectWithSite
         public void SetSite(object pUnkSite)
         {
+            Log("SetSite " + (pUnkSite == null ? "null" : pUnkSite.GetType().FullName));
             if (_site != null && Marshal.IsComObject(_site))
             {
                 try { Marshal.ReleaseComObject(_site); } catch { }
@@ -265,7 +285,7 @@ namespace KikitanTranslator.DeskBand
 
     [ComImport, Guid("00000114-0000-0000-C000-000000000046"),
      InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    internal interface IOleWindow
+    public interface IOleWindow
     {
         [PreserveSig] int GetWindow(out IntPtr phwnd);
         [PreserveSig] int ContextSensitiveHelp([MarshalAs(UnmanagedType.Bool)] bool fEnterMode);
@@ -273,7 +293,7 @@ namespace KikitanTranslator.DeskBand
 
     [ComImport, Guid("012DD920-7B26-11D0-8CA9-00C04FD918B4"),
      InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    internal interface IDockingWindow : IOleWindow
+    public interface IDockingWindow : IOleWindow
     {
         [PreserveSig] int ShowDW([MarshalAs(UnmanagedType.Bool)] bool fShow);
         [PreserveSig] int CloseDW(uint dwReserved);
@@ -283,14 +303,14 @@ namespace KikitanTranslator.DeskBand
 
     [ComImport, Guid("EB0FE172-1A3A-11D0-89B3-00A0C90A90AC"),
      InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    internal interface IDeskBand : IDockingWindow
+    public interface IDeskBand : IDockingWindow
     {
         [PreserveSig] int GetBandInfo(uint dwBandID, uint dwViewMode, ref DESKBANDINFO pdbi);
     }
 
     [ComImport, Guid("FC4801A3-2BA9-11CF-A229-00AA003D7352"),
      InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    internal interface IObjectWithSite
+    public interface IObjectWithSite
     {
         void SetSite([MarshalAs(UnmanagedType.IUnknown)] object pUnkSite);
         void GetSite(ref Guid riid, out IntPtr ppvSite);
@@ -298,14 +318,14 @@ namespace KikitanTranslator.DeskBand
 
     [ComImport, Guid("0000010C-0000-0000-C000-000000000046"),
      InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    internal interface IPersist
+    public interface IPersist
     {
         [PreserveSig] int GetClassID(out Guid pClassID);
     }
 
     [ComImport, Guid("00000109-0000-0000-C000-000000000046"),
      InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    internal interface IPersistStream : IPersist
+    public interface IPersistStream : IPersist
     {
         [PreserveSig] int IsDirty();
         [PreserveSig] int Load(IStream pStm);
