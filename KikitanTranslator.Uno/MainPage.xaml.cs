@@ -976,6 +976,8 @@ public sealed partial class MainPage : Page
                 UseDevBuildsBox.IsChecked = false;
         };
         UseDevBuildsBox.Unchecked += (_, _) => { if (!_loading) _cfg.UseDevBuilds = false; };
+        WireCheck(DevOverlaySeedBox, v => _cfg.DevOverlaySeed = v);
+        if (Updater.IsDevBuild) DevOverlaySeedBox.Visibility = Visibility.Visible;
         WireCheck(DesktopOverlayBox, v => _cfg.DesktopOverlayEnabled = v);
         WireCheck(DesktopOverlayHideWhenSteamVrBox, v => _cfg.DesktopOverlayHideWhenSteamVr = v);
         WireCheck(HmdEnabledBox, v => _cfg.OverlayHmdEnabled = v);
@@ -1131,6 +1133,7 @@ public sealed partial class MainPage : Page
             SelectByCode(AutoUpdateCombo, _cfg.AutoUpdateMode.ToString());
             SendUserDataBox.IsChecked = _cfg.SendUserData;
             UseDevBuildsBox.IsChecked = _cfg.UseDevBuilds;
+            DevOverlaySeedBox.IsChecked = _cfg.DevOverlaySeed;
             DesktopOverlayBox.IsOn = _cfg.DesktopOverlayEnabled;
             DesktopOverlayHideWhenSteamVrBox.IsOn = _cfg.DesktopOverlayHideWhenSteamVr;
             HmdEnabledBox.IsOn = _cfg.OverlayHmdEnabled;
@@ -1482,7 +1485,7 @@ public sealed partial class MainPage : Page
         App.ShouldShutdownUpdateCheck = () =>
             _cfg.AutoUpdateMode == 3 && !_updateDownloaded;
         App.ShutdownUpdateCheck = async () => await _updater.CheckAsync();
-        if (Updater.IsDevBuild)
+        if (Updater.IsDevBuild && _cfg.DevOverlaySeed)
         {
             _engine.Feed.Add(true, "Dev build overlay test seed.", "Dev build overlay test seed.");
             // Dev feed-scroll test: continuous numbered entries.
