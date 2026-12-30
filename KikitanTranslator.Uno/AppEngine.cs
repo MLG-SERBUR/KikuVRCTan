@@ -519,6 +519,11 @@ public sealed class AppEngine : IDisposable
 
         Kikitan StartDesktopPipeline(Loopback loopback, bool second)
         {
+            var source = second
+                ? cfg.SecondDesktopAudioDevice.StartsWith(Loopback.ProcessPrefix)
+                    ? cfg.SecondDesktopAudioDevice[Loopback.ProcessPrefix.Length..]
+                    : cfg.SecondDesktopAudioDevice
+                : "";
             IRecognizer rDesktop = CreateRecognizer(loopback, null);
             var kikitan = new Kikitan(rDesktop, _translator, errorHandler, true,
                 interimTranslator: second ? null : CreateInterimTranslatorForPipeline(),
@@ -533,11 +538,11 @@ public sealed class AppEngine : IDisposable
                     if (second) _liveSecondDesktopEntry = null;
                     else _liveDesktopEntry = null;
                     LiveFeedUpdated?.Invoke(new LiveFeedUpdate(true, null, second));
-                    Feed.Add(true, r, t);
+                    Feed.Add(true, r, t, source);
                 }
                 else
                 {
-                    var entry = new FeedEntry { Timestamp = DateTime.Now, FromDesktop = true, Original = r, Translation = t };
+                    var entry = new FeedEntry { Timestamp = DateTime.Now, FromDesktop = true, Original = r, Translation = t, Source = source };
                     if (second) _liveSecondDesktopEntry = entry;
                     else _liveDesktopEntry = entry;
                     LiveFeedUpdated?.Invoke(new LiveFeedUpdate(true, entry, second));

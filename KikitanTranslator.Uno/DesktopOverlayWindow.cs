@@ -69,6 +69,7 @@ public sealed class DesktopOverlayWindow
                 FromDesktop = true,
                 Original = e.Original,
                 Translation = e.Translation,
+                Source = e.Source,
             }).ToList();
         // Live interims ride after the finals, one per incoming source.
         foreach (var live in engine.LiveDesktopEntries)
@@ -78,13 +79,14 @@ public sealed class DesktopOverlayWindow
                 FromDesktop = true,
                 Original = live.Original,
                 Translation = live.Translation,
+                Source = live.Source,
                 IsLive = true,
             });
         if (entries.Count == 0 || _hiddenByUser) { SetVisible(false); return; }
         _displaySec = Math.Max(0, cfg.OverlayDisplayDurationSecDesktop);
         _fadeSec = Math.Max(0, cfg.OverlayFadeoutDurationSecDesktop);
         var signature = string.Join("|", entries.Select(e =>
-            $"{e.Timestamp.Ticks}:{e.Original}:{e.Translation}:{e.IsLive}"));
+            $"{e.Timestamp.Ticks}:{e.Source}:{e.Original}:{e.Translation}:{e.IsLive}"));
         if (signature != _signature) { _signature = signature; _lastChange = DateTime.Now; }
         if (Expired()) { SetVisible(false); return; }
         _state = new FeedPipeState

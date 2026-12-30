@@ -9,6 +9,8 @@ public sealed class FeedEntry
     public bool FromDesktop { get; init; }
     public string Original { get; init; } = "";
     public string Translation { get; init; } = "";
+    // Second incoming app name; empty for mic/first incoming.
+    public string Source { get; init; } = "";
 
     public string DisplayText(bool showTimestamps, bool showTranscription)
     {
@@ -46,7 +48,7 @@ public sealed class TranslationFeed
 
     public event Action<FeedEntry>? EntryAdded;
 
-    public void Add(bool fromDesktop, string original, string translation)
+    public void Add(bool fromDesktop, string original, string translation, string source = "")
     {
         if (string.IsNullOrWhiteSpace(original) && string.IsNullOrWhiteSpace(translation)) return;
 
@@ -56,6 +58,7 @@ public sealed class TranslationFeed
             FromDesktop = fromDesktop,
             Original = original,
             Translation = translation,
+            Source = source,
         };
 
         lock (_lock)

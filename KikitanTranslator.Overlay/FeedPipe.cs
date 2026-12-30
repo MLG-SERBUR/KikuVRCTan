@@ -17,6 +17,7 @@ public sealed class FeedPipeEntry
     // FORK: live (interim) transcription — provisional, rendered dimmed.
     // Mirrors FeedPipeEntryDto in the host writer; keep in sync.
     [JsonProperty("live")] public bool IsLive { get; set; }
+    [JsonProperty("source")] public string Source { get; set; } = "";
 }
 
 // FORK: per-anchor render/display settings (was 7 shared fields).

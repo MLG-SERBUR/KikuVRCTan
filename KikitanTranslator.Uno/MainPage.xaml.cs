@@ -1443,11 +1443,11 @@ public sealed partial class MainPage : Page
         var hasTranslation = e.Translation.Length > 0;
         // Live translation mode: transcription stays subtext even
         // before interim translation arrives, main line reserved.
-        var showSubtext = e.Original.Length > 0
+        var showSubtext = e.Original.Length > 0 && e.Source.Length == 0
             && (hasTranslation || (live && !_cfg.SpeechToTextOnly));
         // FORK: timestamp inline with subtext (or main text when no
         // subtext); direction by accent color only, no header line.
-        var stamp = $"[{e.Timestamp:HH:mm:ss}] ";
+        var stamp = $"[{e.Timestamp:HH:mm:ss}] " + (e.Source.Length > 0 ? $"[{e.Source}] " : "");
         var liveSuffix = live ? " …" : "";
         return new FeedItemView
         {

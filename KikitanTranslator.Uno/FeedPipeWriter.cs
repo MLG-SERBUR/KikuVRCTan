@@ -19,6 +19,7 @@ public sealed class FeedPipeEntryDto
     // provisional entry, rendered dimmed by the overlay like the host feed's
     // live entry. Writer appends one per incoming source (desktop only).
     [JsonProperty("live")] public bool IsLive { get; set; }
+    [JsonProperty("source")] public string Source { get; set; } = "";
 }
 
 // FORK: per-anchor render/display settings (was 7 shared fields).
@@ -115,6 +116,7 @@ public sealed class FeedPipeWriter : IDisposable
             FromDesktop = e.FromDesktop,
             Original = e.Original,
             Translation = e.Translation,
+            Source = e.Source,
         }).ToList();
         if (liveEntries != null)
             dtos.AddRange(liveEntries.Select(liveEntry => new FeedPipeEntryDto
@@ -123,6 +125,7 @@ public sealed class FeedPipeWriter : IDisposable
                 FromDesktop = liveEntry.FromDesktop,
                 Original = liveEntry.Original,
                 Translation = liveEntry.Translation,
+                Source = liveEntry.Source,
                 IsLive = true,
             }));
 

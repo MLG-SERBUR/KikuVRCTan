@@ -227,7 +227,8 @@ internal static class FeedRenderer
         var entries = state.Entries;
         foreach (var e in entries)
         {
-            var ts = state.Config.ShowTimestamps ? $"[{e.Timestamp:HH:mm:ss}] " : "";
+            var ts = (state.Config.ShowTimestamps ? $"[{e.Timestamp:HH:mm:ss}] " : "")
+                + (e.Source.Length > 0 ? $"[{e.Source}] " : "");
             (byte, byte, byte) color = e.FromDesktop ? ((byte)0xFF, (byte)0xFF, (byte)0xFF) : ((byte)0x9E, (byte)0xCB, (byte)0xFF); // incoming white, outgoing light blue
             // FORK: transcription and translation on separate lines.
             // Live entries may have a translation when an interim provider
@@ -238,7 +239,7 @@ internal static class FeedRenderer
             // before switching to transcription-only keep honoring the
             // anchor switch — the mode flag alone must not resurrect
             // their originals.
-            bool showOrig = render.ShowOriginal
+            bool showOrig = render.ShowOriginal || e.Source.Length > 0
                 || (e.Translation.Length == 0 && (!e.IsLive || state.Config.TranscriptionOnly));
 
             bool firstLine = true;
