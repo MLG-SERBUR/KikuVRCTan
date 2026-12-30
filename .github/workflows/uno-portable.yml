@@ -5,7 +5,7 @@ name: Build KikuVRCTan portable (fork)
 
 on:
   push:
-    branches: [master, dev]
+    branches: [master, dev, taskbar-deskband]
   workflow_dispatch:
 
 permissions:
@@ -41,6 +41,8 @@ jobs:
 
   build-portable:
     name: Build portable zip
+    # Prototype branches must not publish over the master/dev releases.
+    if: github.ref_name == 'master' || github.ref_name == 'dev'
     runs-on: windows-latest
     steps:
       - name: Checkout repository
@@ -177,3 +179,32 @@ jobs:
           }
           if (-not $uploaded) { throw "Portable zip upload failed after 4 attempts" }
           gh release upload $tag version.txt KikuVRCTan-update.zip --clobber
+
+  build-deskband:
+    name: Build DeskBand prototype
+    if: github.ref_name == 'taskbar-deskband'
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build DeskBand
+        env:
+          DOTNET_CLI_TELEMETRY_OPTOUT: 1
+        run: |
+          dotnet build KikitanTranslator.DeskBand/KikitanTranslator.DeskBand.csproj -c Release
+          if ($LASTEXITCODE -ne 0) { throw "DeskBand build failed" }
+          Copy-Item KikitanTranslator.DeskBand/install-deskband.ps1, KikitanTranslator.DeskBand/uninstall-deskband.ps1, KikitanTranslator.DeskBand/README.md KikitanTranslator.DeskBand/bin/Release/net48/
+
+      - name: Upload DeskBand
+        uses: actions/upload-artifact@v4
+        with:
+          name: KikuVRCTan-DeskBand
+          path: KikitanTranslator.DeskBand/bin/Release/net48/
