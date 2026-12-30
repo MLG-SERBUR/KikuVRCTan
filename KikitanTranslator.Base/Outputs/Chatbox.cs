@@ -135,7 +135,7 @@ public class Chatbox : IOutput, IDisposable
                 if (ready.Translated == null) continue;
 
                 var hasNewerPreview = _previewVersion > ready.PreviewVersion;
-                EnqueueFinalLocked(ready.Recognized, ready.Translated, keepOriginal: !hasNewerPreview);
+                EnqueueFinalLocked(ready.Recognized, ready.Translated);
                 if (!ready.Manual && !hasNewerPreview)
                     _preview = null;
                 if (ready.Manual) manualCompletions++;
@@ -185,9 +185,6 @@ public class Chatbox : IOutput, IDisposable
         lock (_rollingLock)
         {
             ExpireHistoryLocked();
-            if (!AppConfig.ConfigObject.SpeechToTextOnly)
-                foreach (var segment in _committed) segment.Original = null;
-
             _previewVersion++;
             _preview = new Preview(recognized, translated);
             var now = DateTime.UtcNow;
@@ -198,7 +195,7 @@ public class Chatbox : IOutput, IDisposable
         }
     }
 
-    private void EnqueueFinalLocked(string recognized, string translated, bool keepOriginal = true)
+    private void EnqueueFinalLocked(string recognized, string translated)
     {
         var config = AppConfig.ConfigObject;
         string primary;
@@ -218,7 +215,7 @@ public class Chatbox : IOutput, IDisposable
         else
         {
             primary = translated;
-            original = keepOriginal ? recognized : null;
+            original = recognized;
         }
 
         var pages = SplitPages(primary);
@@ -236,7 +233,6 @@ public class Chatbox : IOutput, IDisposable
 
     private void AppendSegmentLocked(string primary, string? original)
     {
-        foreach (var segment in _committed) segment.Original = null;
         _committed.Add(new RollingSegment(primary, original));
         if (_committed.Count > RetainedSegmentLimit)
             _committed.RemoveRange(0, _committed.Count - RetainedSegmentLimit);
