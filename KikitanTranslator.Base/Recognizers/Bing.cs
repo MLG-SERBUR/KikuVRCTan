@@ -28,6 +28,7 @@ public class Bing : IRecognizer
     private uint _streamIdCounter = 1;
     private string? _currentStreamTag;
     private string _language;
+    private string? _lastInterim;
 
     private long _bytesSend;
     
@@ -178,6 +179,7 @@ public class Bing : IRecognizer
                     break;
                 case "turn.end":
                     Log.Debug($"[BING] Turn ended: connection={_connectionId}, request={_currentRequestId}, stream={_streamIdCounter}, audioBytesSent={_bytesSend}");
+                    PromoteOrphanInterim("turn end");
                     RestartTurn();
                     
                     break;
@@ -190,6 +192,7 @@ public class Bing : IRecognizer
                         // Kikitan now queues final translation off this callback.
                         if (data?.Text != null)
                         {
+                            _lastInterim = data.Text;
                             try { OnRecognitionReceived?.Invoke(data.Text, false); }
                             catch (Exception e) { Log.Error(e, "[BING] Recognition callback failed"); }
                         }
@@ -201,6 +204,7 @@ public class Bing : IRecognizer
                     {
                         if (data?.DisplayText != null)
                         {
+                            _lastInterim = null;
                             try { OnRecognitionReceived?.Invoke(data.DisplayText, true); }
                             catch (Exception e) { Log.Error(e, "[BING] Recognition callback failed"); }
                         }
@@ -219,6 +223,7 @@ public class Bing : IRecognizer
             // FORK: a deliberate stop never restarts.
             if (info.Type is DisconnectionType.ByUser or DisconnectionType.Exit) return;
             if (_stopRequested) return;
+            PromoteOrphanInterim("disconnect");
             Log.Error("[BING] Websocket connection closed unexpectedly: {Reason}", info.Type);
             lock (_restartLock)
             {
@@ -261,6 +266,24 @@ public class Bing : IRecognizer
     }
     
     public RecognizerStatus Status() => _status;
+
+    // Turn can end (or connection drop) with hypothesis but no phrase:
+    // interim would vanish from feed and stale on overlay. Promote it
+    // as final, ellipsis marking it was never finalized. A real final
+    // clears _lastInterim, so normal turns never duplicate.
+    private void PromoteOrphanInterim(string reason)
+    {
+        var interim = _lastInterim?.Trim();
+        _lastInterim = null;
+        if (string.IsNullOrEmpty(interim)) return;
+        var promoted = interim.EndsWith('…') || interim.EndsWith("...")
+            ? interim
+            : interim + " …";
+        Log.Information("[BING] Promoting orphan interim to final ({Reason}): chars={Chars}, text={Text}",
+            reason, promoted.Length, promoted);
+        try { OnRecognitionReceived?.Invoke(promoted, true); }
+        catch (Exception e) { Log.Error(e, "[BING] Recognition callback failed"); }
+    }
 
     private void OnAudioData(float[] samples, bool speech)
     {
