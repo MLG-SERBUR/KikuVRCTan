@@ -401,8 +401,8 @@ public class Kikitan : IDisposable
                     _lastInterimTranslation = translated;
                     _lastTranslatedInterimSource = request.Source;
                     _interimFailureCount = 0;
-                    Log.Debug("[KKTN] Interim translation completed: desktop={Desktop}, elapsedMs={ElapsedMs}, sourceChars={SourceChars}, translationChars={TranslationChars}",
-                        _isLoopback, timer.ElapsedMilliseconds, request.Source.Length, translated.Length);
+                    Log.Debug("[KKTN] Interim translation completed: desktop={Desktop}, elapsedMs={ElapsedMs}, sourceChars={SourceChars}, translationChars={TranslationChars}, sourceText={SourceText}, translatedText={TranslatedText}",
+                        _isLoopback, timer.ElapsedMilliseconds, request.Source.Length, translated.Length, request.Source, translated);
                     currentText = _currentInterimText;
                 }
                 SendInterimToOutputs(currentText, translated, translationUpdate: true);
