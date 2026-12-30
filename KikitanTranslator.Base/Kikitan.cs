@@ -306,12 +306,9 @@ public class Kikitan : IDisposable
             }
 
             _currentInterimText = text;
-            if (_lastTranslatedInterimSource.Length > 0 &&
-                !text.StartsWith(_lastTranslatedInterimSource, StringComparison.Ordinal))
-            {
-                _lastTranslatedInterimSource = "";
-                _lastInterimTranslation = "";
-            }
+            // Keep the last interim translation until a newer one
+            // replaces it. Clearing on a source edit (punctuation,
+            // casing) blanked the live line until retranslation.
 
             var sourceText = text.Trim();
             if (!_interimFailedForUtterance && sourceText.Length >= 2
@@ -445,9 +442,7 @@ public class Kikitan : IDisposable
     {
         lock (_interimLock)
         {
-            var lastTranslation = finalText.Length > 0 &&
-                                  _lastTranslatedInterimSource.Length > 0 &&
-                                  finalText.StartsWith(_lastTranslatedInterimSource, StringComparison.Ordinal)
+            var lastTranslation = finalText.Length > 0
                 ? _lastInterimTranslation
                 : "";
             _interimGeneration++;
