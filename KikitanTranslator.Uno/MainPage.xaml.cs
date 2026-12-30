@@ -976,6 +976,8 @@ public sealed partial class MainPage : Page
                 UseDevBuildsBox.IsChecked = false;
         };
         UseDevBuildsBox.Unchecked += (_, _) => { if (!_loading) _cfg.UseDevBuilds = false; };
+        WireCheck(DevOverlaySeedBox, v => _cfg.DevOverlaySeed = v);
+        if (Updater.IsDevBuild) DevOverlaySeedBox.Visibility = Visibility.Visible;
         WireCheck(DesktopOverlayBox, v => _cfg.DesktopOverlayEnabled = v);
         WireCheck(DesktopOverlayHideWhenSteamVrBox, v => _cfg.DesktopOverlayHideWhenSteamVr = v);
         WireCheck(HmdEnabledBox, v => _cfg.OverlayHmdEnabled = v);
@@ -1131,6 +1133,7 @@ public sealed partial class MainPage : Page
             SelectByCode(AutoUpdateCombo, _cfg.AutoUpdateMode.ToString());
             SendUserDataBox.IsChecked = _cfg.SendUserData;
             UseDevBuildsBox.IsChecked = _cfg.UseDevBuilds;
+            DevOverlaySeedBox.IsChecked = _cfg.DevOverlaySeed;
             DesktopOverlayBox.IsOn = _cfg.DesktopOverlayEnabled;
             DesktopOverlayHideWhenSteamVrBox.IsOn = _cfg.DesktopOverlayHideWhenSteamVr;
             HmdEnabledBox.IsOn = _cfg.OverlayHmdEnabled;
@@ -1463,6 +1466,7 @@ public sealed partial class MainPage : Page
         _updater.UpdateReady += () => DispatcherQueue.TryEnqueue(() =>
         {
             _updateDownloaded = true;
+            UpdateButtonIcon.Glyph = "\uE896";
             ToolTipService.SetToolTip(UpdateButton, T("Restart to update"));
             UpdateButton.Visibility = Visibility.Visible;
             if (Updater.IsDevBuild) _updater.ApplyAndRestart();
@@ -1470,6 +1474,7 @@ public sealed partial class MainPage : Page
         _updater.UpdateAvailable += () => DispatcherQueue.TryEnqueue(() =>
         {
             _updateDownloaded = false;
+            UpdateButtonIcon.Glyph = "\uE896";
             ToolTipService.SetToolTip(UpdateButton, T("Download update"));
             UpdateButton.Visibility = Visibility.Visible;
             ShowUpdateStatus("Update available");
@@ -1477,12 +1482,18 @@ public sealed partial class MainPage : Page
         // FORK: startup behavior per Auto-update setting; the manual
         // button always checks and downloads. Startup + Shutdown also
         // checks on close when no update is already queued.
+        if (Updater.IsDevBuild)
+        {
+            UpdateButtonIcon.Glyph = "\uE72C";
+            ToolTipService.SetToolTip(UpdateButton, T("Check for updates"));
+            UpdateButton.Visibility = Visibility.Visible;
+        }
         if (_cfg.AutoUpdateMode != 0)
             _ = Task.Run(() => _updater.CheckAsync(download: _cfg.AutoUpdateMode >= 2));
         App.ShouldShutdownUpdateCheck = () =>
             _cfg.AutoUpdateMode == 3 && !_updateDownloaded;
         App.ShutdownUpdateCheck = async () => await _updater.CheckAsync();
-        if (Updater.IsDevBuild)
+        if (Updater.IsDevBuild && _cfg.DevOverlaySeed)
         {
             _engine.Feed.Add(true, "Dev build overlay test seed.", "Dev build overlay test seed.");
             // Dev feed-scroll test: continuous numbered entries.

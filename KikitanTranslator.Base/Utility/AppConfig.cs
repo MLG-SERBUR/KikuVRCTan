@@ -221,6 +221,15 @@ public class ConfigObject : INotifyPropertyChanged
         set { if (_useDevBuilds != value) { _useDevBuilds = value; OnPropertyChanged(); } }
     }
 
+    [JsonProperty("dev_overlay_seed")] private bool _devOverlaySeed = true;
+
+    [JsonIgnore]
+    public bool DevOverlaySeed
+    {
+        get => _devOverlaySeed;
+        set { if (_devOverlaySeed != value) { _devOverlaySeed = value; OnPropertyChanged(); } }
+    }
+
     [JsonProperty("chatbox_wait_per_char_ms")] private int _chatboxWaitPerCharMs = 30;
 
     [JsonIgnore]
