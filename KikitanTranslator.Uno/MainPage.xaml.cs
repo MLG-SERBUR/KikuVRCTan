@@ -1774,8 +1774,13 @@ public sealed partial class MainPage : Page
             return;
         }
         UpdateButton.IsEnabled = false;
-        await _updater.CheckAsync();
+        ShowUpdateStatus("Checking for updates...");
+        var result = await _updater.CheckAsync();
         UpdateButton.IsEnabled = true;
+        if (result == Updater.UpdateCheckResult.UpToDate)
+            ShowUpdateStatus("You're up to date");
+        else if (result == Updater.UpdateCheckResult.Failed)
+            ShowUpdateStatus("Update check failed");
     }
 
     // FORK: manual update check — the startup check stays silent when up
