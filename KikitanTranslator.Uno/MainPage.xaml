@@ -861,6 +861,7 @@
                         <TextBlock x:Name="AutoUpdateLabel" Text="Auto-update:" Margin="0,0,0,2" />
                         <ComboBox x:Name="AutoUpdateCombo" HorizontalAlignment="Stretch" Margin="0,0,0,6" DisplayMemberPath="Name" />
                         <CheckBox x:Name="UseDevBuildsBox" Content="Enroll in dev builds" Margin="0,0,0,6" />
+                        <CheckBox x:Name="DevOverlaySeedBox" Content="Dev overlay seed" Margin="0,0,0,6" Visibility="Collapsed" />
                         <Button x:Name="CheckUpdatesButton" Content="Check for updates" ContentTemplate="{StaticResource ButtonTextTemplate}"
                                 HorizontalAlignment="Left" MinHeight="36" Padding="8,4" Margin="0,0,0,6"
                                 Click="CheckUpdatesButton_Click" />
