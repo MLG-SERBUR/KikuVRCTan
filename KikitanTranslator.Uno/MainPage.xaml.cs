@@ -1466,6 +1466,7 @@ public sealed partial class MainPage : Page
         _updater.UpdateReady += () => DispatcherQueue.TryEnqueue(() =>
         {
             _updateDownloaded = true;
+            UpdateButtonIcon.Glyph = "\uE896";
             ToolTipService.SetToolTip(UpdateButton, T("Restart to update"));
             UpdateButton.Visibility = Visibility.Visible;
             if (Updater.IsDevBuild) _updater.ApplyAndRestart();
@@ -1473,6 +1474,7 @@ public sealed partial class MainPage : Page
         _updater.UpdateAvailable += () => DispatcherQueue.TryEnqueue(() =>
         {
             _updateDownloaded = false;
+            UpdateButtonIcon.Glyph = "\uE896";
             ToolTipService.SetToolTip(UpdateButton, T("Download update"));
             UpdateButton.Visibility = Visibility.Visible;
             ShowUpdateStatus("Update available");
@@ -1480,6 +1482,12 @@ public sealed partial class MainPage : Page
         // FORK: startup behavior per Auto-update setting; the manual
         // button always checks and downloads. Startup + Shutdown also
         // checks on close when no update is already queued.
+        if (Updater.IsDevBuild)
+        {
+            UpdateButtonIcon.Glyph = "\uE72C";
+            ToolTipService.SetToolTip(UpdateButton, T("Check for updates"));
+            UpdateButton.Visibility = Visibility.Visible;
+        }
         if (_cfg.AutoUpdateMode != 0)
             _ = Task.Run(() => _updater.CheckAsync(download: _cfg.AutoUpdateMode >= 2));
         App.ShouldShutdownUpdateCheck = () =>
