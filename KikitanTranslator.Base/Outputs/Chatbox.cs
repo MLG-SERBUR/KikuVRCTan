@@ -181,6 +181,9 @@ public class Chatbox : IOutput, IDisposable
     private void UpdatePreview(string recognized, string translated)
     {
         if (!AppConfig.ConfigObject.SendWithoutWaitingForFinish) return;
+        // Translation mode: interims show translation only, never the
+        // realtime transcription. Finals keep both.
+        if (!AppConfig.ConfigObject.SpeechToTextOnly && translated.Length == 0) return;
 
         lock (_rollingLock)
         {
@@ -218,14 +221,17 @@ public class Chatbox : IOutput, IDisposable
             original = recognized;
         }
 
-        var pages = SplitPages(primary);
-        if (pages.Count == 0) return;
-
-        if (pages.Count == 1)
+        // Paging only for a single final over the window; existing
+        // history phases out by truncation, never pages.
+        var formatted = original == null ? primary : FormatMessage(original, primary);
+        if (FitsWindow(formatted))
         {
-            _pendingPages.Enqueue(new PendingPage(pages[0], original, Notification: true, HoldAfterSend: false));
+            _pendingPages.Enqueue(new PendingPage(primary, original, Notification: true, HoldAfterSend: false));
             return;
         }
+
+        var pages = SplitPages(formatted);
+        if (pages.Count == 0) return;
 
         for (var i = 0; i < pages.Count; i++)
             _pendingPages.Enqueue(new PendingPage(pages[i], null, Notification: i == 0, HoldAfterSend: true));
@@ -368,20 +374,14 @@ public class Chatbox : IOutput, IDisposable
         {
             previewPart = config.SpeechToTextOnly
                 ? PrepareArabic(_preview.Recognized)
-                : config.TranslationOnly
-                    ? PrepareArabic(_preview.Translated)
-                    : FormatMessage(_preview.Recognized, _preview.Translated);
+                : PrepareArabic(_preview.Translated);
             if (previewPart.Length == 0)
             {
                 previewPart = null;
             }
             else if (!FitsWindow(previewPart))
             {
-                if (!config.SpeechToTextOnly && !config.TranslationOnly &&
-                    _preview.Translated.Length > 0 && _preview.Recognized.Length > 0)
-                    previewPart = PrepareArabic(_preview.Translated);
-                if (!FitsWindow(previewPart))
-                    return KeepLastWithinLimits(previewPart);
+                return KeepLastWithinLimits(previewPart);
             }
         }
 
