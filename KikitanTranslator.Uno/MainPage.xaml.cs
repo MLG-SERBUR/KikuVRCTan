@@ -1368,7 +1368,10 @@ public sealed partial class MainPage : Page
     private FeedItemView ToView(FeedEntry e, bool live = false)
     {
         var hasTranslation = e.Translation.Length > 0;
-        var showSubtext = hasTranslation && e.Original.Length > 0;
+        // Live translation mode: transcription stays subtext even
+        // before interim translation arrives, main line reserved.
+        var showSubtext = e.Original.Length > 0
+            && (hasTranslation || (live && !_cfg.SpeechToTextOnly));
         // FORK: timestamp inline with subtext (or main text when no
         // subtext); direction by accent color only, no header line.
         var stamp = $"[{e.Timestamp:HH:mm:ss}] ";
@@ -1380,7 +1383,7 @@ public sealed partial class MainPage : Page
                 ? stamp + FeedEntry.Bidi(e.Original) + liveSuffix
                 : FeedEntry.Bidi(e.Original),
             MainText = showSubtext
-                ? FeedEntry.Bidi(e.Translation)
+                ? (hasTranslation ? FeedEntry.Bidi(e.Translation) : "…")
                 : stamp + FeedEntry.Bidi(e.Original) + liveSuffix,
             Accent = e.FromDesktop ? IncomingAccent : OwnAccent,
             TranscriptionVisibility = showSubtext
