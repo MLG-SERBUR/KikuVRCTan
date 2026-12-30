@@ -222,12 +222,8 @@ internal static class FeedRenderer
         using var measurer = new TextMeasurer(fontSize);
 
         var lines = new List<FeedLine>();
-        // FORK: the live (interim) entry is extra — it does not count
-        // against max-entries, so it never pushes a finalized entry off
-        // the frame. It is the newest, so it renders last (bottom).
-        var live = state.Entries.LastOrDefault(e => e.IsLive);
-        var entries = state.Entries.Where(e => !e.IsLive).TakeLast(Math.Max(1, render.MaxEntries)).ToList();
-        if (live != null) entries.Add(live);
+        // Live entry counts against max-entries, newest last.
+        var entries = state.Entries.TakeLast(Math.Max(1, render.MaxEntries)).ToList();
         foreach (var e in entries)
         {
             var ts = state.Config.ShowTimestamps ? $"[{e.Timestamp:HH:mm:ss}] " : "";
