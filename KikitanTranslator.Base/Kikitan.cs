@@ -157,7 +157,8 @@ public class Kikitan : IDisposable
 
     private void OnRecognition(string text, bool final, bool manual = false)
     {
-        if (final) Log.Debug($"[KKTN] Final recognition received: desktop={_isLoopback}, chars={text.Length}, running={_running}");
+        Log.Debug("[KKTN] Recognition received: desktop={Desktop}, final={Final}, chars={Chars}, text={Text}",
+            _isLoopback, final, text.Length, text);
         // The recognizers receive silence while muted, so let an utterance
         // that began before mute reach its own final. Results for an
         // utterance that began while muted remain gated, including finals
