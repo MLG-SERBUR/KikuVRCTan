@@ -696,7 +696,7 @@ public sealed partial class MainPage : Page
         CopySelectedButton.Content = T("Copy");
         AdvancedCopySelectedButton.Content = T("Advanced copy...");
         CancelSelectionButton.Content = T("Cancel");
-        UpdateButton.Content = T(_updateDownloaded ? "Restart to update" : "Download update");
+        ToolTipService.SetToolTip(UpdateButton, T(_updateDownloaded ? "Restart to update" : "Download update"));
         StatusText.Text = TranslateStatus(_lastStatus);
         if (_lastUpdateStatus.Length > 0)
             UpdateStatusText.Text = TranslateStatus(_lastUpdateStatus);
@@ -1463,14 +1463,14 @@ public sealed partial class MainPage : Page
         _updater.UpdateReady += () => DispatcherQueue.TryEnqueue(() =>
         {
             _updateDownloaded = true;
-            UpdateButton.Content = T("Restart to update");
+            ToolTipService.SetToolTip(UpdateButton, T("Restart to update"));
             UpdateButton.Visibility = Visibility.Visible;
             if (Updater.IsDevBuild) _updater.ApplyAndRestart();
         });
         _updater.UpdateAvailable += () => DispatcherQueue.TryEnqueue(() =>
         {
             _updateDownloaded = false;
-            UpdateButton.Content = T("Download update");
+            ToolTipService.SetToolTip(UpdateButton, T("Download update"));
             UpdateButton.Visibility = Visibility.Visible;
             ShowUpdateStatus("Update available");
         });
