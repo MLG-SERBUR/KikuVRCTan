@@ -739,6 +739,7 @@ public sealed partial class MainPage : Page
         SecondAppPickButton.Content = T("Pick...");
         SecondSourceColorLabel.Text = T("Second source color:");
         InterimEllipsisLabel.Text = T("Interim ellipsis instead of dimming");
+        DesktopOverlayCcStyleLabel.Text = T("CC style (tight line boxes)");
         SecondIncomingNote.Text = T("Overrides voice settings while on: mic off, second app transcription only.");
         CustomAppBox.PlaceholderText = T("Process name, e.g. Discord");
         LogSizeLabel.Text = T("Log font size:");
@@ -1023,6 +1024,7 @@ public sealed partial class MainPage : Page
         WireCheck(DevOverlaySeedBox, v => _cfg.DevOverlaySeed = v);
         if (Updater.IsDevBuild) DevOverlaySeedBox.Visibility = Visibility.Visible;
         WireCheck(DesktopOverlayBox, v => _cfg.DesktopOverlayEnabled = v);
+        WireCheck(DesktopOverlayCcStyleBox, v => _cfg.DesktopOverlayCcStyle = v);
         WireCheck(DesktopOverlayHideWhenSteamVrBox, v => _cfg.DesktopOverlayHideWhenSteamVr = v);
         WireCheck(HmdEnabledBox, v => _cfg.OverlayHmdEnabled = v);
         WireCheck(LeftEnabledBox, v => _cfg.OverlayLeftEnabled = v);
@@ -1192,6 +1194,7 @@ public sealed partial class MainPage : Page
             UseDevBuildsBox.IsChecked = _cfg.UseDevBuilds;
             DevOverlaySeedBox.IsChecked = _cfg.DevOverlaySeed;
             DesktopOverlayBox.IsOn = _cfg.DesktopOverlayEnabled;
+            DesktopOverlayCcStyleBox.IsOn = _cfg.DesktopOverlayCcStyle;
             DesktopOverlayHideWhenSteamVrBox.IsOn = _cfg.DesktopOverlayHideWhenSteamVr;
             HmdEnabledBox.IsOn = _cfg.OverlayHmdEnabled;
             LeftEnabledBox.IsOn = _cfg.OverlayLeftEnabled;

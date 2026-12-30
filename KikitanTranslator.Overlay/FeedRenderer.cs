@@ -212,12 +212,16 @@ internal static class FeedRenderer
     /// see-through — the layered window blends it per-pixel — while the
     /// text stays opaque and readable. VR keeps the near-opaque 235.
     /// </summary>
-    internal static FeedFrame DrawFeedToFrame(FeedPipeState state, FeedPipeAnchorConfig render, bool shrinkToContent = false, byte backgroundAlpha = 235, byte textAlpha = 255, float cornerRadius = 40, float scale = 1)
+    internal static FeedFrame DrawFeedToFrame(FeedPipeState state, FeedPipeAnchorConfig render, bool shrinkToContent = false, byte backgroundAlpha = 235, byte textAlpha = 255, float cornerRadius = 40, float scale = 1, bool ccStyle = false)
     {
         // scale < 1 renders directly at display size (desktop):
         // DirectWrite AA at final size beats rendering large then
         // bilinear-downscaling, which broke up glyph edges.
         float padding = 32 * scale;
+        // CC style (desktop only): each line gets its own tight
+        // background box hugging its text, left-aligned stack, no
+        // panel filling the space beside short lines.
+        float ccPadX = 16 * scale;
 
         float fontSize = Math.Max(1, render.FontSize * scale);
         float lineHeight = fontSize * 1.42f;
@@ -288,6 +292,11 @@ internal static class FeedRenderer
 
         float TotalHeight()
         {
+            if (ccStyle)
+            {
+                int gaps = lines.Skip(1).Count(l => l.FirstOfEntry);
+                return lines.Count * lineHeight + gaps * entryGap;
+            }
             int entryCount = lines.Count(l => l.FirstOfEntry);
             return padding * 2 + lines.Count * lineHeight + Math.Max(0, entryCount - 1) * entryGap;
         }
@@ -298,23 +307,27 @@ internal static class FeedRenderer
         // Long text still wraps at maxTextWidth above, so this never
         // re-wraps, it just trims the empty space on the right.
         int canvasWidth = maxWidthPx;
-        if (shrinkToContent)
+        if (shrinkToContent || ccStyle)
         {
-            float contentWidth = padding * 2f;
+            float padX = ccStyle ? ccPadX : padding;
+            float contentWidth = padX * 2f;
             foreach (var line in lines)
             {
-                float w = padding * 2f;
+                float w = padX * 2f;
                 if (line.Ts.Length > 0) w += measurer.Measure(line.Ts);
                 w += measurer.Measure(line.Body);
                 contentWidth = Math.Max(contentWidth, w);
             }
-            canvasWidth = Math.Clamp((int)Math.Ceiling(contentWidth), (int)(240 * scale), maxWidthPx);
+            canvasWidth = Math.Clamp((int)Math.Ceiling(contentWidth),
+                ccStyle ? 1 : (int)(240 * scale), maxWidthPx);
         }
 
         // FORK: no height cap — frame height follows the user's font
         // size, max entries, and wrapped line count. A render failure
         // at absurd sizes is caught by the feed loop, not pre-clamped.
-        int canvasHeight = Math.Max((int)(240 * scale), (int)Math.Ceiling(TotalHeight()));
+        int canvasHeight = ccStyle
+            ? Math.Max(1, (int)Math.Ceiling(TotalHeight()))
+            : Math.Max((int)(240 * scale), (int)Math.Ceiling(TotalHeight()));
 
         using var wicBitmap = WicFactory.Value.CreateBitmap(
             (uint)canvasWidth, (uint)canvasHeight,
@@ -349,41 +362,64 @@ internal static class FeedRenderer
         {
             rt.BeginDraw();
             rt.Clear(new Color4(0, 0, 0, 0));
-            rt.FillRoundedRectangle(
-                new RoundedRectangle(new RectangleF(0, 0, canvasWidth, canvasHeight), cornerRadius, cornerRadius),
-                Brush(0x14, 0x14, 0x14, backgroundAlpha));
+            if (!ccStyle)
+                rt.FillRoundedRectangle(
+                    new RoundedRectangle(new RectangleF(0, 0, canvasWidth, canvasHeight), cornerRadius, cornerRadius),
+                    Brush(0x14, 0x14, 0x14, backgroundAlpha));
 
             float ascent = ArialAscent(fontSize);
             float y = padding + ascent;
+            float boxTop = 0;
             for (int i = 0; i < lines.Count; i++)
             {
                 var line = lines[i];
                 if (line.FirstOfEntry && i > 0)
                 {
-                    float sepY = y - ascent - entryGap * 0.5f;
-                    rt.DrawLine(new Vector2(padding, sepY),
-                        new Vector2(canvasWidth - padding, sepY),
-                        Brush(0x3A, 0x3A, 0x3A, textAlpha), 2 * scale); // separator follows brightness
+                    if (ccStyle) boxTop += entryGap;
+                    else
+                    {
+                        float sepY = y - ascent - entryGap * 0.5f;
+                        rt.DrawLine(new Vector2(padding, sepY),
+                            new Vector2(canvasWidth - padding, sepY),
+                            Brush(0x3A, 0x3A, 0x3A, textAlpha), 2 * scale); // separator follows brightness
+                    }
                 }
 
+                float baseline = y;
                 float x = padding;
+                if (ccStyle)
+                {
+                    float lineWidth = ccPadX * 2f
+                        + (line.Ts.Length > 0 ? measurer.Measure(line.Ts) : 0)
+                        + measurer.Measure(line.Body);
+                    float radius = Math.Min(cornerRadius, lineHeight / 2f);
+                    rt.FillRoundedRectangle(
+                        new RoundedRectangle(new RectangleF(0, boxTop, lineWidth, lineHeight), radius, radius),
+                        Brush(0x14, 0x14, 0x14, backgroundAlpha));
+                    baseline = boxTop + ascent + (lineHeight - fontSize * 1.12f) / 2f;
+                    x = ccPadX;
+                }
                 if (line.Ts.Length > 0)
                 {
                     // FORK: live (interim) entries render dimmed (60%
                     // opacity, like the host feed's live entry) so they
                     // read as provisional.
-                    DrawText(rt, dc, measurer, line.Ts, x, y,
+                    DrawText(rt, dc, measurer, line.Ts, x, baseline,
                         Brush(0x99, 0x99, 0x99, line.IsLive && !state.Config.InterimEllipsis ? (byte)(textAlpha * 153 / 255) : textAlpha));
                     x += measurer.Measure(line.Ts);
                 }
 
-                DrawText(rt, dc, measurer, line.Body, x, y,
+                DrawText(rt, dc, measurer, line.Body, x, baseline,
                     Brush(line.Color.R, line.Color.G, line.Color.B,
                         line.IsLive && !state.Config.InterimEllipsis ? (byte)(textAlpha * 153 / 255) : textAlpha));
 
-                y += lineHeight;
-                bool entryEnds = i + 1 >= lines.Count || lines[i + 1].FirstOfEntry;
-                if (entryEnds && i + 1 < lines.Count) y += entryGap;
+                if (ccStyle) boxTop += lineHeight;
+                else
+                {
+                    y += lineHeight;
+                    bool entryEnds = i + 1 >= lines.Count || lines[i + 1].FirstOfEntry;
+                    if (entryEnds && i + 1 < lines.Count) y += entryGap;
+                }
             }
             rt.EndDraw();
         }

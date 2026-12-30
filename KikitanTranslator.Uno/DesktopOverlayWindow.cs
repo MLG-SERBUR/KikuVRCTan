@@ -24,6 +24,7 @@ public sealed class DesktopOverlayWindow
     private byte _panelAlpha = 120;
     private byte _textAlpha = 255;
     private int _cornerRadius = 7; // display px
+    private bool _ccStyle;
     private bool _visible;
     private bool _hiddenByUser;
     private bool _wasEnabled;
@@ -85,7 +86,7 @@ public sealed class DesktopOverlayWindow
         if (entries.Count == 0 || _hiddenByUser) { SetVisible(false); return; }
         _displaySec = Math.Max(0, cfg.OverlayDisplayDurationSecDesktop);
         _fadeSec = Math.Max(0, cfg.OverlayFadeoutDurationSecDesktop);
-        var signature = cfg.SecondSourceColor + cfg.OverlayInterimEllipsis + string.Join("|", entries.Select(e =>
+        var signature = cfg.SecondSourceColor + cfg.OverlayInterimEllipsis + cfg.DesktopOverlayCcStyle + string.Join("|", entries.Select(e =>
             $"{e.Timestamp.Ticks}:{e.Source}:{e.Original}:{e.Translation}:{e.IsLive}"));
         if (signature != _signature) { _signature = signature; _lastChange = DateTime.Now; }
         if (Expired()) { SetVisible(false); return; }
@@ -105,6 +106,7 @@ public sealed class DesktopOverlayWindow
         _panelAlpha = (byte)(Math.Clamp(cfg.OverlayOpacityDesktop, 0, 100) * 255 / 100);
         _textAlpha = (byte)(Math.Clamp(cfg.OverlayTextPercentDesktop, 0, 100) * 255 / 100);
         _cornerRadius = Math.Clamp(cfg.OverlayCornerRadiusDesktop, 0, 40);
+        _ccStyle = cfg.DesktopOverlayCcStyle;
         SetVisible(true);
         if (_hwnd != IntPtr.Zero) PostMessage(_hwnd, WM_RENDER, IntPtr.Zero, IntPtr.Zero);
     }
@@ -201,7 +203,7 @@ public sealed class DesktopOverlayWindow
         FeedFrame frame;
         // Render directly at display scale: DirectWrite AA at final
         // size, no bilinear downscale breaking up glyph edges.
-        try { frame = FeedRenderer.DrawFeedToFrame(_state, _anchor, shrinkToContent: true, backgroundAlpha: _panelAlpha, textAlpha: _textAlpha, cornerRadius: _cornerRadius, scale: (float)baseScale); }
+        try { frame = FeedRenderer.DrawFeedToFrame(_state, _anchor, shrinkToContent: true, backgroundAlpha: _panelAlpha, textAlpha: _textAlpha, cornerRadius: _cornerRadius, scale: (float)baseScale, ccStyle: _ccStyle); }
         catch { return; } // absurd sizes etc: keep last frame
         _y += _h - frame.Height; // bottom edge stays put, grows upward
         _w = frame.Width; _h = frame.Height;

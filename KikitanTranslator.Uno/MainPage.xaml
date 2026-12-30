@@ -186,6 +186,14 @@
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="DesktopOverlayCcStyleLabel" Text="CC style (tight line boxes)" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                <ToggleSwitch x:Name="DesktopOverlayCcStyleBox" Grid.Column="1" OnContent="" OffContent="" MinWidth="0" />
+                            </Grid>
+                            <Grid Margin="0,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="DesktopOverlayHideWhenSteamVrLabel" Text="Hide when SteamVR is active" VerticalAlignment="Center" TextWrapping="Wrap" />
                                 <ToggleSwitch x:Name="DesktopOverlayHideWhenSteamVrBox" Grid.Column="1" OnContent="" OffContent="" MinWidth="0" />
                             </Grid>

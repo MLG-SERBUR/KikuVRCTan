@@ -194,6 +194,10 @@ public class ConfigObject : INotifyPropertyChanged
     [JsonIgnore] public string SecondSourceColor { get=>_secondSourceColor; set{ if(_secondSourceColor!=value){_secondSourceColor=value;OnPropertyChanged();} } }
     [JsonProperty("overlay_interim_ellipsis")] private bool _overlayInterimEllipsis;
     [JsonIgnore] public bool OverlayInterimEllipsis { get=>_overlayInterimEllipsis; set{ if(_overlayInterimEllipsis!=value){_overlayInterimEllipsis=value;OnPropertyChanged();} } }
+    // Desktop overlay CC style: per-line tight background boxes
+    // instead of one panel. Desktop only; VR unchanged.
+    [JsonProperty("desktop_overlay_cc_style")] private bool _desktopOverlayCcStyle;
+    [JsonIgnore] public bool DesktopOverlayCcStyle { get=>_desktopOverlayCcStyle; set{ if(_desktopOverlayCcStyle!=value){_desktopOverlayCcStyle=value;OnPropertyChanged();} } }
 
     [JsonProperty("translation_only")] private bool _translationOnly = false;
 

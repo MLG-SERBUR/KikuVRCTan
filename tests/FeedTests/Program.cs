@@ -259,5 +259,29 @@ Render("no-timestamps", new FeedPipeState
     Check(bmp3.Width == 240, $"render shrink empty: width {bmp3.Width} (min width, still transparent)");
 }
 
+// CC style (desktop only): per-line tight boxes. Long line over a
+// short one — beside the short line is transparent, inside its box
+// is panel alpha, and no panel padding inflates the height.
+{
+    var ccConfig = new FeedPipeConfig { ShowTimestamps = false, DesktopOverlay = true, Desktop = new FeedPipeAnchorConfig { FontSize = 64, MaxEntries = 6, Opacity = 85, WidthCm = 90, ShowOriginal = false } };
+    var frame = FeedRenderer.DrawFeedToFrame(new FeedPipeState
+    {
+        Counter = 14,
+        Config = ccConfig,
+        Entries =
+        [
+            new() { Timestamp = new DateTime(2026, 10, 10, 12, 10, 0), FromDesktop = true, Original = "", Translation = "a much longer first caption line here" },
+            new() { Timestamp = new DateTime(2026, 10, 10, 12, 10, 5), FromDesktop = true, Original = "", Translation = "short" },
+        ],
+    }, ccConfig.Desktop, shrinkToContent: true, backgroundAlpha: 120, ccStyle: true);
+    File.WriteAllBytes(Path.Combine("test-output", "cc-style.png"), FeedRenderer.EncodePng(frame));
+    byte AlphaAt(int x, int y) => frame.Pixels[(y * frame.Width + x) * 4 + 3];
+    Check(AlphaAt(frame.Width - 5, frame.Height - 5) == 0,
+        $"render cc style: beside short line transparent (w={frame.Width} h={frame.Height})");
+    Check(AlphaAt(5, frame.Height - 5) == 120,
+        "render cc style: inside short line box is panel alpha");
+    Check(frame.Height < 240, $"render cc style: tight height {frame.Height} (< 240 panel minimum)");
+}
+
 Console.WriteLine(failures.Count == 0 ? "ALL PASS" : $"{failures.Count} FAILURES");
 return failures.Count;
