@@ -222,8 +222,9 @@ internal static class FeedRenderer
         using var measurer = new TextMeasurer(fontSize);
 
         var lines = new List<FeedLine>();
-        // Live entry counts against max-entries, newest last.
-        var entries = state.Entries.TakeLast(Math.Max(1, render.MaxEntries)).ToList();
+        // Roll-up captions: paint-on live line at bottom, fixed
+        // max lines, older lines scroll out. Entries only source.
+        var entries = state.Entries;
         foreach (var e in entries)
         {
             var ts = state.Config.ShowTimestamps ? $"[{e.Timestamp:HH:mm:ss}] " : "";
@@ -259,6 +260,9 @@ internal static class FeedRenderer
                 }
             }
         }
+
+        if (lines.Count > Math.Max(1, render.MaxEntries))
+            lines.RemoveRange(0, lines.Count - Math.Max(1, render.MaxEntries));
 
         // FORK: no placeholder. An empty feed renders fully transparent, so
         // the overlay shows nothing until the first message arrives — never

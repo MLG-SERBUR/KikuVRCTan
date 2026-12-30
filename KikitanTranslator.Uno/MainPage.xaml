@@ -189,7 +189,7 @@
                                     <ColumnDefinition Width="124" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock x:Name="MaxEntriesDesktopLabel" Text="Max entries:" VerticalAlignment="Center" />
+                                <TextBlock x:Name="MaxEntriesDesktopLabel" Text="Max lines:" VerticalAlignment="Center" />
                                 <NumberBox x:Name="MaxEntriesDesktopBox" Grid.Column="1" Minimum="1" Maximum="12" SmallChange="1"
                                            SpinButtonPlacementMode="Inline" />
                             </Grid>
@@ -320,7 +320,7 @@
                                     <ColumnDefinition Width="124" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock x:Name="MaxEntriesHmdLabel" Text="Max entries:" VerticalAlignment="Center" />
+                                <TextBlock x:Name="MaxEntriesHmdLabel" Text="Max lines:" VerticalAlignment="Center" />
                                 <NumberBox x:Name="MaxEntriesHmdBox" Grid.Column="1" Minimum="1" Maximum="12" SmallChange="1"
                                            SpinButtonPlacementMode="Inline" />
                             </Grid>
@@ -430,7 +430,7 @@
                                     <ColumnDefinition Width="124" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock x:Name="MaxEntriesLeftLabel" Text="Max entries:" VerticalAlignment="Center" />
+                                <TextBlock x:Name="MaxEntriesLeftLabel" Text="Max lines:" VerticalAlignment="Center" />
                                 <NumberBox x:Name="MaxEntriesLeftBox" Grid.Column="1" Minimum="1" Maximum="12" SmallChange="1"
                                            SpinButtonPlacementMode="Inline" />
                             </Grid>
@@ -540,7 +540,7 @@
                                     <ColumnDefinition Width="124" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock x:Name="MaxEntriesRightLabel" Text="Max entries:" VerticalAlignment="Center" />
+                                <TextBlock x:Name="MaxEntriesRightLabel" Text="Max lines:" VerticalAlignment="Center" />
                                 <NumberBox x:Name="MaxEntriesRightBox" Grid.Column="1" Minimum="1" Maximum="12" SmallChange="1"
                                            SpinButtonPlacementMode="Inline" />
                             </Grid>
