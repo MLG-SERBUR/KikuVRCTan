@@ -124,7 +124,7 @@ public sealed class FeedItemView : INotifyPropertyChanged
         set { if (_mainText != value) { _mainText = value; OnPropertyChanged(); } }
     }
     public required Brush Accent { get; init; }
-    public Brush? TextBrush { get; init; }
+    public required Brush TextBrush { get; init; }
     private Visibility _transcriptionVisibility;
     public required Visibility TranscriptionVisibility
     {
@@ -1345,6 +1345,15 @@ public sealed partial class MainPage : Page
 
     private SolidColorBrush SecondSourceBrush() =>
         new(ParseHexColor(_cfg.SecondSourceColor));
+    // Bound Foreground must never be null (renders transparent);
+    // first/mic entries use the theme's primary text brush.
+    private Brush DefaultTextBrush() =>
+        Application.Current.Resources.TryGetValue("TextFillColorPrimaryBrush", out var brush)
+            && brush is Brush themeBrush
+            ? themeBrush
+            : new SolidColorBrush(ActualTheme == ElementTheme.Dark
+                ? Windows.UI.Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF)
+                : Windows.UI.Color.FromArgb(0xFF, 0x00, 0x00, 0x00));
     private static Windows.UI.Color ParseHexColor(string s)
     {
         s = s.Trim().TrimStart('#');
@@ -1521,7 +1530,7 @@ public sealed partial class MainPage : Page
                 ? (hasTranslation ? FeedEntry.Bidi(e.Translation) : "…")
                 : stamp + FeedEntry.Bidi(e.Original) + liveSuffix,
             Accent = e.Source.Length > 0 ? SecondSourceBrush() : e.FromDesktop ? IncomingAccent : OwnAccent,
-            TextBrush = e.Source.Length > 0 ? SecondSourceBrush() : null,
+            TextBrush = e.Source.Length > 0 ? SecondSourceBrush() : DefaultTextBrush(),
             TranscriptionVisibility = showSubtext
                 ? Visibility.Visible : Visibility.Collapsed,
             IsLive = live,
