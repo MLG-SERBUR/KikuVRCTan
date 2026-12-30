@@ -730,6 +730,9 @@ public sealed partial class MainPage : Page
         MicLabel.Text = T("Mic:");
         DesktopAudioLabel.Text = T("Incoming:");
         SecondIncomingModeLabel.Text = T("Second incoming mode");
+        FirstIncomingLabel.Text = T("First incoming app:");
+        FirstAppBox.PlaceholderText = T("App name");
+        FirstAppPickButton.Content = T("Pick...");
         SecondIncomingLabel.Text = T("Second incoming app:");
         SecondAppBox.PlaceholderText = T("App name");
         SecondAppPickButton.Content = T("Pick...");
@@ -964,6 +967,11 @@ public sealed partial class MainPage : Page
             _cfg.SecondIncomingEnabled = SecondIncomingEnabledBox.IsOn;
             UpdateSecondIncomingUi();
         };
+        FirstAppBox.LostFocus += (_, _) => CommitFirstApp();
+        FirstAppBox.KeyDown += (_, e) =>
+        {
+            if (e.Key == VirtualKey.Enter) CommitFirstApp();
+        };
         SecondAppBox.LostFocus += (_, _) => CommitSecondApp();
         SecondAppBox.KeyDown += (_, e) =>
         {
@@ -1160,6 +1168,9 @@ public sealed partial class MainPage : Page
             SendToChatboxBox.IsChecked = _cfg.SendToChatbox;
             TranslateMySpeechBox.IsOn = _cfg.MicTranslation;
             SecondIncomingEnabledBox.IsOn = _cfg.SecondIncomingEnabled;
+            FirstAppBox.Text = _cfg.DesktopAudioDevice.StartsWith(Loopback.ProcessPrefix)
+                ? _cfg.DesktopAudioDevice[Loopback.ProcessPrefix.Length..]
+                : _cfg.DesktopAudioDevice.Length == 0 ? "VRChat" : "";
             SecondAppBox.Text = _cfg.SecondDesktopAudioDevice.StartsWith(Loopback.ProcessPrefix)
                 ? _cfg.SecondDesktopAudioDevice[Loopback.ProcessPrefix.Length..] : "";
             UpdateSecondIncomingUi();
@@ -1304,6 +1315,19 @@ public sealed partial class MainPage : Page
     private async Task PickCustomAppAsync() =>
         await PickAppAsync(app => { CustomAppBox.Text = app; CommitCustomApp(); });
 
+    private async void FirstAppPickButton_Click(object sender, RoutedEventArgs e) =>
+        await PickAppAsync(app => { FirstAppBox.Text = app; CommitFirstApp(); });
+
+    private void CommitFirstApp()
+    {
+        if (_loading) return;
+        var name = FirstAppBox.Text.Trim();
+        if (name.Length == 0) return;
+        _cfg.DesktopAudioDevice = name.Equals("VRChat", StringComparison.OrdinalIgnoreCase)
+            ? "" : Loopback.ProcessPrefix + name;
+        RefreshDesktopAudio();
+    }
+
     private async void SecondAppPickButton_Click(object sender, RoutedEventArgs e) =>
         await PickAppAsync(app => { SecondAppBox.Text = app; CommitSecondApp(); });
 
@@ -1386,6 +1410,9 @@ public sealed partial class MainPage : Page
             else if (cfg == Loopback.DefaultOutputSentinel) idx = 3;
             else idx = DesktopAudioCombo.Items.IndexOf(cfg);
             DesktopAudioCombo.SelectedIndex = idx >= 0 ? idx : 0;
+            FirstAppBox.Text = cfg.StartsWith(Loopback.ProcessPrefix)
+                ? cfg[Loopback.ProcessPrefix.Length..]
+                : cfg.Length == 0 ? "VRChat" : "";
             CustomAppBox.Visibility = idx == 2
                 ? Visibility.Visible : Visibility.Collapsed;
         }

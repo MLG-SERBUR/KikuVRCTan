@@ -885,6 +885,16 @@
                             <TextBlock x:Name="SecondIncomingModeLabel" Text="Second incoming mode" VerticalAlignment="Center" TextWrapping="Wrap" />
                             <ToggleSwitch x:Name="SecondIncomingEnabledBox" Grid.Column="1" OnContent="" OffContent="" MinWidth="0" />
                         </Grid>
+                        <TextBlock x:Name="FirstIncomingLabel" Text="First incoming app:" Margin="0,0,0,2" />
+                        <Grid ColumnSpacing="6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="FirstAppBox" PlaceholderText="App name" />
+                            <Button x:Name="FirstAppPickButton" Grid.Column="1" Content="Pick..."
+                                    MinHeight="36" Padding="8,4" Click="FirstAppPickButton_Click" />
+                        </Grid>
                         <TextBlock x:Name="SecondIncomingLabel" Text="Second incoming app:" Margin="0,0,0,2" />
                         <Grid ColumnSpacing="6">
                             <Grid.ColumnDefinitions>
