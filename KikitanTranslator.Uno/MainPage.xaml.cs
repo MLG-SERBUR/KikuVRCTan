@@ -743,10 +743,10 @@ public sealed partial class MainPage : Page
         ToolTipService.SetToolTip(CloudflareTokenLink, $"{T("Get a Cloudflare API token")} — https://dash.cloudflare.com/profile/api-tokens");
         RefreshKeyLinkFlyouts();
         UpdateEngineKeyWarnings();
-        MaxEntriesDesktopLabel.Text = T("Max entries:");
-        MaxEntriesHmdLabel.Text = T("Max entries:");
-        MaxEntriesLeftLabel.Text = T("Max entries:");
-        MaxEntriesRightLabel.Text = T("Max entries:");
+        MaxEntriesDesktopLabel.Text = T("Max lines:");
+        MaxEntriesHmdLabel.Text = T("Max lines:");
+        MaxEntriesLeftLabel.Text = T("Max lines:");
+        MaxEntriesRightLabel.Text = T("Max lines:");
         OverlayFontSizeDesktopLabel.Text = T("Font size:");
         OverlayFontSizeHmdLabel.Text = T("Font size:");
         OverlayFontSizeLeftLabel.Text = T("Font size:");
