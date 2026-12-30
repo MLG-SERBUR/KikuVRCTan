@@ -85,7 +85,7 @@
                             <Button x:Name="UpdateButton" Grid.Column="1" ToolTipService.ToolTip="Download update"
                                     HorizontalAlignment="Right" MinHeight="36" Padding="8,4"
                                     Visibility="Collapsed" Click="UpdateButton_Click">
-                                <FontIcon Glyph="&#xE896;" FontSize="16" />
+                                <FontIcon x:Name="UpdateButtonIcon" Glyph="&#xE896;" FontSize="16" />
                             </Button>
                             <Button x:Name="LangButton" Grid.Column="2" MinHeight="36" Padding="8,4" Click="LangButton_Click"
                                     HorizontalAlignment="Right">
