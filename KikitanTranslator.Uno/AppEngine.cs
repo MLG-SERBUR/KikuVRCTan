@@ -521,7 +521,8 @@ public sealed class AppEngine : IDisposable
         {
             IRecognizer rDesktop = CreateRecognizer(loopback, null);
             var kikitan = new Kikitan(rDesktop, _translator, errorHandler, true,
-                interimTranslator: CreateInterimTranslatorForPipeline());
+                interimTranslator: second ? null : CreateInterimTranslatorForPipeline(),
+                transcriptionOnly: second);
             kikitan.OnRecognizerStatusChanged += status => ForwardRecognizerStatus(true, status);
             // Same live/final split as the mic side. Each incoming
             // source keeps its own live entry for feed and overlay.

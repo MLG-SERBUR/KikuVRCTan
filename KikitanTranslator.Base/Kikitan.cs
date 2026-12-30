@@ -44,7 +44,7 @@ public class Kikitan : IDisposable
     {
         var delayedBusy = DelayedOutputBusy();
         var delayedAllowed = translationUpdate
-            || AppConfig.ConfigObject.SpeechToTextOnly;
+            || TranscriptionOnly;
         foreach (var output in _outputs)
         {
             if (output.IsDelayed() && !delayedAllowed) continue;
@@ -55,6 +55,8 @@ public class Kikitan : IDisposable
 
     private bool _running;
     private bool _isLoopback;
+    private readonly bool _transcriptionOnly;
+    private bool TranscriptionOnly => _transcriptionOnly || AppConfig.ConfigObject.SpeechToTextOnly;
     // FORK: optional gate checked at recognition time (not send time).
     // Used as a backstop for recognition results that arrive while muted.
     private readonly Func<bool>? _shouldProcess;
@@ -106,7 +108,7 @@ public class Kikitan : IDisposable
 
     public event OnRecognizerStatus? OnRecognizerStatusChanged;
 
-    public Kikitan(IRecognizer recognizer, ITranslator translator, IErrorHandler errorHandler, bool loopback, Func<bool>? shouldProcess = null, Action<bool>? onTyping = null, ITranslator? interimTranslator = null)
+    public Kikitan(IRecognizer recognizer, ITranslator translator, IErrorHandler errorHandler, bool loopback, Func<bool>? shouldProcess = null, Action<bool>? onTyping = null, ITranslator? interimTranslator = null, bool transcriptionOnly = false)
     {
         _recognizer = recognizer;
         _translator = translator;
@@ -114,6 +116,7 @@ public class Kikitan : IDisposable
         _errorHandler = errorHandler;
         _shouldProcess = shouldProcess;
         _onTyping = onTyping;
+        _transcriptionOnly = transcriptionOnly;
 
         recognizer.OnRecognitionReceived += (text, final) => OnRecognition(text, final);
         recognizer.OnRecognizerStatusChanged += OnRecognizerStatus;
@@ -132,7 +135,7 @@ public class Kikitan : IDisposable
         // whatever it was before (default "ja"), so the loopback
         // recognizer would transcribe as that stale language. In that
         // mode transcribe in the From language instead, like the mic.
-        var language = _isLoopback && !AppConfig.ConfigObject.SpeechToTextOnly
+        var language = _isLoopback && !TranscriptionOnly
             ? AppConfig.ConfigObject.TargetLanguage
             : AppConfig.ConfigObject.SourceLanguage;
         _recognizer.Start(language, _errorHandler);
@@ -225,7 +228,7 @@ public class Kikitan : IDisposable
             {
                 SendInterimToOutputs(text.Split("|")[0], text.Split("|")[1], translationUpdate: true);
             }
-            else if (_interimTranslator != null && !AppConfig.ConfigObject.SpeechToTextOnly)
+            else if (_interimTranslator != null && !TranscriptionOnly)
             {
                 SendInterim(text);
             }
@@ -520,7 +523,7 @@ public class Kikitan : IDisposable
                 var translationTimer = System.Diagnostics.Stopwatch.StartNew();
                 try
                 {
-                    if (AppConfig.ConfigObject.SpeechToTextOnly)
+                    if (TranscriptionOnly)
                     {
                         Log.Debug($"[KKTN] Translation skipped (transcription only): desktop={_isLoopback}, chars={item.Text.Length}");
                         translated = "";
