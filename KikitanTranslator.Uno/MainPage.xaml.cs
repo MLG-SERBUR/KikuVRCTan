@@ -110,11 +110,26 @@ public sealed class LeftWrapPanel : Panel
 // "…" until its final replaces it.
 public sealed class FeedItemView : INotifyPropertyChanged
 {
-    public required FeedEntry Entry { get; init; }
-    public required string Transcription { get; init; }
-    public required string MainText { get; init; }
+    public required FeedEntry Entry { get; set; }
+    private string _transcription = "";
+    public required string Transcription
+    {
+        get => _transcription;
+        set { if (_transcription != value) { _transcription = value; OnPropertyChanged(); } }
+    }
+    private string _mainText = "";
+    public required string MainText
+    {
+        get => _mainText;
+        set { if (_mainText != value) { _mainText = value; OnPropertyChanged(); } }
+    }
     public required Brush Accent { get; init; }
-    public required Visibility TranscriptionVisibility { get; init; }
+    private Visibility _transcriptionVisibility;
+    public required Visibility TranscriptionVisibility
+    {
+        get => _transcriptionVisibility;
+        set { if (_transcriptionVisibility != value) { _transcriptionVisibility = value; OnPropertyChanged(); } }
+    }
     public required bool IsLive { get; init; }
     public double Opacity => IsLive ? 0.6 : 1;
 
@@ -1401,14 +1416,22 @@ public sealed partial class MainPage : Page
             {
                 _feedItems.Add(view);
                 TrimFeedItems();
+                slot = view;
+            }
+            else if (_feedItems.Contains(slot))
+            {
+                // Mutate in place: replacing the item recreates the
+                // ListView container every interim, flickering text.
+                slot.Entry = view.Entry;
+                slot.Transcription = view.Transcription;
+                slot.MainText = view.MainText;
+                slot.TranscriptionVisibility = view.TranscriptionVisibility;
             }
             else
             {
-                var idx = _feedItems.IndexOf(slot);
-                if (idx >= 0) _feedItems[idx] = view;
-                else _feedItems.Add(view);
+                _feedItems.Add(view);
+                slot = view;
             }
-            slot = view;
             }
         if (update.FromDesktop) _liveDesktopItem = slot; else _liveMicItem = slot;
     }
