@@ -925,7 +925,7 @@ public sealed partial class MainPage : Page
             // follow the system default (empty config), not a fixed device.
             _cfg.Microphone = name == _defaultMicItem ? "" : name;
         };
-        DesktopAudioCombo.SelectionChanged += (_, _) =>
+        DesktopAudioCombo.SelectionChanged += async (_, _) =>
         {
             if (DesktopAudioCombo.SelectedItem is not string name) return;
             CustomAppBox.Visibility = name == _customAppItem
@@ -943,6 +943,7 @@ public sealed partial class MainPage : Page
                 var n when n == _defaultOutputItem => Loopback.DefaultOutputSentinel,
                 _ => name,
             };
+            if (name == _customAppItem) await PickCustomAppAsync();
         };
         // FORK: commit the custom process name on focus loss / Enter,
         // not per keystroke — each config change restarts the engine.
@@ -1278,6 +1279,33 @@ public sealed partial class MainPage : Page
     private string _discordOnlyItem = "";
     private string _customAppItem = "";
     private string _defaultOutputItem = "";
+
+    private async Task PickCustomAppAsync()
+    {
+        var apps = System.Diagnostics.Process.GetProcesses()
+            .Where(p => p.MainWindowHandle != IntPtr.Zero)
+            .Select(p => p.ProcessName)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        var list = new ListView { ItemsSource = apps, SelectionMode = ListViewSelectionMode.Single, MaxHeight = 360 };
+        var dialog = new ContentDialog
+        {
+            Title = T("Custom app..."),
+            Content = list,
+            PrimaryButtonText = T("Select"),
+            CloseButtonText = T("Cancel"),
+            DefaultButton = ContentDialogButton.Primary,
+            XamlRoot = this.XamlRoot,
+        };
+        list.DoubleTapped += (_, _) => dialog.Hide();
+        if (await dialog.ShowAsync() == ContentDialogResult.Primary
+            && list.SelectedItem is string app)
+        {
+            CustomAppBox.Text = app;
+            CommitCustomApp();
+        }
+    }
 
     private void CommitCustomApp()
     {
