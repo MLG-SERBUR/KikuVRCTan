@@ -1493,21 +1493,24 @@ public sealed partial class MainPage : Page
         App.ShouldShutdownUpdateCheck = () =>
             _cfg.AutoUpdateMode == 3 && !_updateDownloaded;
         App.ShutdownUpdateCheck = async () => await _updater.CheckAsync();
-        if (Updater.IsDevBuild && _cfg.DevOverlaySeed)
+        if (Updater.IsDevBuild)
         {
-            _engine.Feed.Add(true, "Dev build overlay test seed.", "Dev build overlay test seed.");
-            // Dev feed-scroll test: continuous numbered entries.
-            var n = 0;
-            // Field, not local: local timer gets GC'd, entries stop.
-            _devFeedTimer = DispatcherQueue.CreateTimer();
-            _devFeedTimer.Interval = TimeSpan.FromSeconds(2);
-            _devFeedTimer.Tick += (_, _) =>
+            if (_cfg.DevOverlaySeed)
             {
-                n++;
-                var text = $"[{n}] " + DevTestText(n);
-                _engine.Feed.Add(true, text, text);
-            };
-            _devFeedTimer.Start();
+                _engine.Feed.Add(true, "Dev build overlay test seed.", "Dev build overlay test seed.");
+                // Dev feed-scroll test: continuous numbered entries.
+                var n = 0;
+                // Field, not local: local timer gets GC'd, entries stop.
+                _devFeedTimer = DispatcherQueue.CreateTimer();
+                _devFeedTimer.Interval = TimeSpan.FromSeconds(2);
+                _devFeedTimer.Tick += (_, _) =>
+                {
+                    n++;
+                    var text = $"[{n}] " + DevTestText(n);
+                    _engine.Feed.Add(true, text, text);
+                };
+                _devFeedTimer.Start();
+            }
             if (_engine.IsInitialized)
                 _ = Task.Run(() => { try { _engine.Start(); } catch { } });
             else
