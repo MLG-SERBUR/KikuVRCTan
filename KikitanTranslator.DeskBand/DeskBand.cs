@@ -23,7 +23,7 @@ namespace KikitanTranslator.DeskBand
     [ComVisible(true)]
     [Guid(ClassId)]
     [ProgId("KikitanTranslator.DeskBand")]
-    public sealed class KikuDeskBand : IDeskBand, IObjectWithSite, IPersistStream
+    public sealed class KikuDeskBand : IDeskBand2, IObjectWithSite, IPersistStream, IInputObject
     {
         internal const string ClassId = "215a1535-1691-4ef3-b08e-fe86b5e5f4c1";
         private const string DeskBandCategory = "{00021492-0000-0000-C000-000000000046}";
@@ -89,6 +89,44 @@ namespace KikitanTranslator.DeskBand
             return 0;
         }
 
+        // IDeskBand2: composition. ExplorerPatcher's taskbar queries
+        // this right after SetSite; missing it crashed Explorer
+        // (ctor + SetSite logged, then 0xc0000409, no GetBandInfo).
+        private bool _compositionEnabled;
+
+        public int CanRenderComposited(out bool pfCanRenderComposited)
+        {
+            Log("CanRenderComposited");
+            pfCanRenderComposited = true;
+            return 0;
+        }
+
+        public int SetCompositionState(bool fCompositionEnabled)
+        {
+            Log("SetCompositionState " + fCompositionEnabled);
+            _compositionEnabled = fCompositionEnabled;
+            try { _control.Invalidate(); } catch { }
+            return 0;
+        }
+
+        public int GetCompositionState(out bool pfCompositionEnabled)
+        {
+            Log("GetCompositionState");
+            pfCompositionEnabled = _compositionEnabled;
+            return 0;
+        }
+
+        // IInputObject: no keyboard input, but the shell queries it.
+        public int UIActivateIO(bool fActivate, ref MSG pMsg)
+        {
+            Log("UIActivateIO " + fActivate);
+            return 0;
+        }
+
+        public int HasFocusIO() => 1; // S_FALSE
+
+        public int TranslateAcceleratorIO(ref MSG pMsg) => 1; // S_FALSE
+
         // IObjectWithSite
         public void SetSite(object pUnkSite)
         {
@@ -117,9 +155,9 @@ namespace KikitanTranslator.DeskBand
         }
 
         // IPersist / IPersistStream: no persisted state.
-        public int GetClassID(out Guid pClassID) { pClassID = new Guid(ClassId); return 0; }
+        public int GetClassID(out Guid pClassID) { Log("GetClassID"); pClassID = new Guid(ClassId); return 0; }
         public int IsDirty() => 1; // S_FALSE
-        public int Load(IStream pStm) => 0;
+        public int Load(IStream pStm) { Log("IPersistStream.Load"); return 0; }
         public int Save(IStream pStm, bool fClearDirty) => 0;
         public int GetSizeMax(out long pcbSize) { pcbSize = 0; return 0; }
 
@@ -306,6 +344,35 @@ namespace KikitanTranslator.DeskBand
     public interface IDeskBand : IDockingWindow
     {
         [PreserveSig] int GetBandInfo(uint dwBandID, uint dwViewMode, ref DESKBANDINFO pdbi);
+    }
+
+    [ComImport, Guid("79D16DE4-ABEE-4021-8D9D-9169B261D657"),
+     InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    public interface IDeskBand2 : IDeskBand
+    {
+        [PreserveSig] int CanRenderComposited([MarshalAs(UnmanagedType.Bool)] out bool pfCanRenderComposited);
+        [PreserveSig] int SetCompositionState([MarshalAs(UnmanagedType.Bool)] bool fCompositionEnabled);
+        [PreserveSig] int GetCompositionState([MarshalAs(UnmanagedType.Bool)] out bool pfCompositionEnabled);
+    }
+
+    [ComImport, Guid("68284FAA-6A48-11D0-8C78-00C04FD918B4"),
+     InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    public interface IInputObject
+    {
+        [PreserveSig] int UIActivateIO([MarshalAs(UnmanagedType.Bool)] bool fActivate, ref MSG pMsg);
+        [PreserveSig] int HasFocusIO();
+        [PreserveSig] int TranslateAcceleratorIO(ref MSG pMsg);
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct MSG
+    {
+        public IntPtr hwnd;
+        public uint message;
+        public IntPtr wParam;
+        public IntPtr lParam;
+        public uint time;
+        public POINTL pt;
     }
 
     [ComImport, Guid("FC4801A3-2BA9-11CF-A229-00AA003D7352"),
