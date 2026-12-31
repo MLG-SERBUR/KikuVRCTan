@@ -157,7 +157,7 @@ jobs:
             } else {
               gh release create $tag `
                 --title "Download KikuVRCTan" `
-                --notes "Latest automated build. Download KikuVRCTan-portable.zip, extract anywhere, run KikuVRCTan.exe."
+                --notes "1. Download [KikuVRCTan-portable.zip](https://github.com/MLG-SERBUR/KikuVRCTan/releases/download/feed-overlay-latest/KikuVRCTan-portable.zip).`n2. Extract it anywhere.`n3. Run KikuVRCTan.exe."
             }
           }
           $release = gh api "repos/MLG-SERBUR/KikuVRCTan/releases/tags/$tag" | ConvertFrom-Json
