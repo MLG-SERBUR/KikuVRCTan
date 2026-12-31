@@ -2157,12 +2157,26 @@ public sealed partial class MainPage : Page
         }
     }
 
-    // FORK: scrolling the settings pane must never change a dropdown the
-    // cursor happens to pass over — the wheel only counts while the list
-    // is open. (Touch scrolling was flipping languages/recognizers.)
+    // Scrolling a pane must never change a dropdown the cursor happens
+    // to pass over — the wheel only counts for the dropdown while its
+    // list is open. Closed, forward the wheel to the containing
+    // ScrollViewer so the pane still scrolls. (Touch scrolling was
+    // flipping languages/recognizers; Handled alone blocked scrolling.)
     private void ComboBox_PointerWheelChanged(object sender, PointerRoutedEventArgs e)
     {
-        if (sender is ComboBox cb && !cb.IsDropDownOpen) e.Handled = true;
+        if (sender is not ComboBox cb || cb.IsDropDownOpen) return;
+        e.Handled = true;
+        var properties = e.GetCurrentPoint(cb).Properties;
+        if (properties.IsHorizontalMouseWheel || properties.MouseWheelDelta == 0) return;
+        for (DependencyObject? el = VisualTreeHelper.GetParent(cb); el != null;
+             el = VisualTreeHelper.GetParent(el))
+        {
+            if (el is ScrollViewer pane)
+            {
+                pane.ChangeView(null, pane.VerticalOffset - properties.MouseWheelDelta, null, true);
+                break;
+            }
+        }
     }
 
     private void ManualBox_KeyDown(object sender, KeyRoutedEventArgs e)
