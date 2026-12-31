@@ -150,9 +150,15 @@ jobs:
           $tag = if ($env:GITHUB_REF_NAME -eq "dev") { "dev" } else { "feed-overlay-latest" }
           gh release view $tag 2>$null
           if ($LASTEXITCODE -ne 0) {
-            gh release create $tag --prerelease `
-              --title "KikuVRCTan (feed-overlay latest)" `
-              --notes "Latest automated build of the feed-overlay branch. Download KikuVRCTan-portable.zip, extract anywhere, run KikuVRCTan.exe."
+            if ($env:GITHUB_REF_NAME -eq "dev") {
+              gh release create $tag --prerelease `
+                --title "KikuVRCTan (feed-overlay latest)" `
+                --notes "Latest automated build of the feed-overlay branch. Download KikuVRCTan-portable.zip, extract anywhere, run KikuVRCTan.exe."
+            } else {
+              gh release create $tag `
+                --title "Download KikuVRCTan" `
+                --notes "Latest automated build. Download KikuVRCTan-portable.zip, extract anywhere, run KikuVRCTan.exe."
+            }
           }
           $release = gh api "repos/MLG-SERBUR/KikuVRCTan/releases/tags/$tag" | ConvertFrom-Json
           $uploadUrl = $release.upload_url -replace '\{\?name,label\}', '?name=KikuVRCTan-portable.zip'
