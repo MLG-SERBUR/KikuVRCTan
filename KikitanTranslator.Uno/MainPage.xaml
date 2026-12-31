@@ -72,6 +72,15 @@
                     <ScrollViewer x:Name="MainScroll" HorizontalAlignment="Stretch"
                                   HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled">
                 <StackPanel x:Name="MainContent" Spacing="12" HorizontalAlignment="Left">
+                    <!-- Metro hero: square bordered Start/Stop, status below. -->
+                    <StackPanel HorizontalAlignment="Stretch" Spacing="6">
+                        <Button x:Name="StartStopButton" Content="Loading..." IsEnabled="False"
+                                ContentTemplate="{StaticResource ButtonTextTemplate}"
+                                HorizontalAlignment="Stretch" MinWidth="320" MinHeight="64"
+                                CornerRadius="0" BorderThickness="3" Background="Transparent"
+                                FontSize="28" FontWeight="Light" Click="StartStopButton_Click" />
+                        <TextBlock x:Name="StatusText" Text="○ Stopped" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
                     <StackPanel HorizontalAlignment="Stretch" Spacing="6">
                         <Grid HorizontalAlignment="Stretch" ColumnSpacing="6">
                             <Grid.ColumnDefinitions>
@@ -955,23 +964,13 @@
             </Grid.RowDefinitions>
             <Grid x:Name="ManualInputGrid" Grid.Row="2" HorizontalAlignment="Stretch" Margin="0,8,8,8">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" MinWidth="0" />
                     <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <!-- State, not a button: glyph+word show whether it is
-                     live; the Start/Stop button beside Send is the action.
-                     Always visible, menu open or closed. -->
-                <TextBlock x:Name="StatusText" Text="○ Stopped" VerticalAlignment="Center"
-                           Margin="8,0,8,0" MaxWidth="220" TextTrimming="CharacterEllipsis" />
-                <TextBox x:Name="ManualBox" Grid.Column="1" MinWidth="0" HorizontalAlignment="Stretch"
+                <TextBox x:Name="ManualBox" MinWidth="0" HorizontalAlignment="Stretch"
                          PlaceholderText="Send message..."
                          KeyDown="ManualBox_KeyDown" TextChanged="ManualBox_TextChanged" />
-                <Button x:Name="StartStopButton" Grid.Column="2" Content="Loading..." IsEnabled="False" ContentTemplate="{StaticResource ButtonTextTemplate}"
-                        Style="{StaticResource AccentButtonStyle}"
-                        MinHeight="36" Padding="8,4" Margin="6,0,0,0" Click="StartStopButton_Click" />
-                <Button x:Name="SendButton" Grid.Column="3" Content="Send" ContentTemplate="{StaticResource ButtonTextTemplate}"
+                <Button x:Name="SendButton" Grid.Column="1" Content="Send" ContentTemplate="{StaticResource ButtonTextTemplate}"
                         Width="76" MinHeight="36" Padding="6,4" Margin="6,0,0,0" Click="SendButton_Click" />
             </Grid>
             <!-- FORK: message-selection bar. A layout row, not a floating

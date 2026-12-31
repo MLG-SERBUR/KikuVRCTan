@@ -330,8 +330,24 @@ public sealed partial class MainPage : Page
         _ => msg,
     };
 
-    // Live-state indicator by the chat box: state only, never a button
-    // (Start/Stop beside it is the action). Recognizer connecting or
+    // Metro hero button top of Main: green ▶ Start, red ■ Stop,
+    // gray while busy/loading. Status text below it is the state.
+    private void RefreshStartStopButton()
+    {
+        var (label, color) = _startStopBusy
+            ? (T(_startStopBusyLabel), Windows.UI.Color.FromArgb(255, 128, 128, 128))
+            : !_engine.IsInitialized
+                ? ("Loading...", Windows.UI.Color.FromArgb(255, 128, 128, 128))
+                : _engine.IsRunning
+                    ? ($"■ {T("Stop")}", Windows.UI.Color.FromArgb(255, 207, 34, 46))
+                    : ($"▶ {T("Start")}", Windows.UI.Color.FromArgb(255, 46, 160, 67));
+        StartStopButton.Content = label;
+        StartStopButton.Foreground = new SolidColorBrush(color);
+        StartStopButton.BorderBrush = new SolidColorBrush(color);
+    }
+
+    // Live-state indicator under the hero button: state only, never a
+    // button (the hero button is the action). Recognizer connecting or
     // disconnected while running reads as reconnecting; other messages
     // (errors, translator notes) pass through with a warning glyph.
     private void SetStatusIndicator(string msg)
@@ -714,9 +730,7 @@ public sealed partial class MainPage : Page
         LeftSectionHeader.Text = T("Left hand");
         RightSectionHeader.Text = T("Right hand");
 
-        StartStopButton.Content = _startStopBusy ? T(_startStopBusyLabel)
-            : !_engine.IsInitialized ? T("Starting…")
-            : _engine.IsRunning ? T("Stop") : T("Start");
+        RefreshStartStopButton();
         ClearFeedButton.Content = T("Clear feed");
         CheckUpdatesButton.Content = T("Check for updates");
         MaintenanceGroupHeader.Text = T("Maintenance");
@@ -1615,7 +1629,7 @@ public sealed partial class MainPage : Page
         // until it is ready; an init failure leaves Start disabled and
         // puts the error in the status line instead of dying pre-window.
         StartStopButton.IsEnabled = _engine.IsInitialized;
-        StartStopButton.Content = _engine.IsInitialized ? T("Start") : "Loading...";
+        RefreshStartStopButton();
         if (!_engine.IsInitialized)
         {
             _lastStatus = "Starting…";
@@ -1624,7 +1638,7 @@ public sealed partial class MainPage : Page
         _engine.Initialized += () => DispatcherQueue.TryEnqueue(() =>
         {
             StartStopButton.IsEnabled = true;
-            StartStopButton.Content = T("Start");
+            RefreshStartStopButton();
             if (_lastStatus == "Starting…")
             {
                 _lastStatus = "Stopped";
@@ -1641,7 +1655,7 @@ public sealed partial class MainPage : Page
             _lastStatus = msg;
             SetStatusIndicator(msg);
             if (!_startStopBusy && _engine.IsInitialized)
-                StartStopButton.Content = _engine.IsRunning ? T("Stop") : T("Start");
+                RefreshStartStopButton();
         });
         BergamotTranslator.StatusChanged += msg => DispatcherQueue.TryEnqueue(() =>
         {
@@ -1751,7 +1765,7 @@ public sealed partial class MainPage : Page
         var starting = !_engine.IsRunning;
         _startStopBusyLabel = starting ? "Starting…" : "Stopping…";
         StartStopButton.IsEnabled = false;
-        StartStopButton.Content = T(_startStopBusyLabel);
+        RefreshStartStopButton();
         SetStatusIndicator(_startStopBusyLabel);
         try
         {
@@ -1761,7 +1775,7 @@ public sealed partial class MainPage : Page
         {
             _startStopBusy = false;
             StartStopButton.IsEnabled = true;
-            StartStopButton.Content = _engine.IsRunning ? T("Stop") : T("Start");
+            RefreshStartStopButton();
             SetStatusIndicator(_engine.IsRunning ? "Running" : "Stopped");
         }
     }
