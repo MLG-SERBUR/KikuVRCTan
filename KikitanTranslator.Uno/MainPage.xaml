@@ -79,9 +79,6 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <Button x:Name="StartStopButton" Content="Loading..." IsEnabled="False" ContentTemplate="{StaticResource ButtonTextTemplate}"
-                                    Style="{StaticResource AccentButtonStyle}"
-                                    HorizontalAlignment="Left" MinHeight="36" Padding="8,4" Click="StartStopButton_Click" />
                             <Button x:Name="UpdateButton" Grid.Column="1" ToolTipService.ToolTip="Download update"
                                     HorizontalAlignment="Right" MinHeight="36" Padding="8,4"
                                     Visibility="Collapsed" Click="UpdateButton_Click">
@@ -99,7 +96,6 @@
                                 </Grid>
                             </Button>
                         </Grid>
-                        <TextBlock x:Name="StatusText" Text="Stopped" Margin="0,6,0,0" />
                         <!-- FORK: update status on its own line so download
                              progress never interrupts engine status. -->
                         <TextBlock x:Name="UpdateStatusText" Margin="0,2,0,0" Visibility="Collapsed" Tapped="UpdateStatusText_Tapped" />
@@ -959,13 +955,23 @@
             </Grid.RowDefinitions>
             <Grid x:Name="ManualInputGrid" Grid.Row="2" HorizontalAlignment="Stretch" Margin="0,8,8,8">
                 <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" MinWidth="0" />
                     <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <TextBox x:Name="ManualBox" MinWidth="0" HorizontalAlignment="Stretch"
+                <!-- State, not a button: glyph+word show whether it is
+                     live; the Start/Stop button beside Send is the action.
+                     Always visible, menu open or closed. -->
+                <TextBlock x:Name="StatusText" Text="○ Stopped" VerticalAlignment="Center"
+                           Margin="8,0,8,0" MaxWidth="220" TextTrimming="CharacterEllipsis" />
+                <TextBox x:Name="ManualBox" Grid.Column="1" MinWidth="0" HorizontalAlignment="Stretch"
                          PlaceholderText="Send message..."
                          KeyDown="ManualBox_KeyDown" TextChanged="ManualBox_TextChanged" />
-                <Button x:Name="SendButton" Grid.Column="1" Content="Send" ContentTemplate="{StaticResource ButtonTextTemplate}"
+                <Button x:Name="StartStopButton" Grid.Column="2" Content="Loading..." IsEnabled="False" ContentTemplate="{StaticResource ButtonTextTemplate}"
+                        Style="{StaticResource AccentButtonStyle}"
+                        MinHeight="36" Padding="8,4" Margin="6,0,0,0" Click="StartStopButton_Click" />
+                <Button x:Name="SendButton" Grid.Column="3" Content="Send" ContentTemplate="{StaticResource ButtonTextTemplate}"
                         Width="76" MinHeight="36" Padding="6,4" Margin="6,0,0,0" Click="SendButton_Click" />
             </Grid>
             <!-- FORK: message-selection bar. A layout row, not a floating

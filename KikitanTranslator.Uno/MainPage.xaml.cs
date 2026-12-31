@@ -330,6 +330,27 @@ public sealed partial class MainPage : Page
         _ => msg,
     };
 
+    // Live-state indicator by the chat box: state only, never a button
+    // (Start/Stop beside it is the action). Recognizer connecting or
+    // disconnected while running reads as reconnecting; other messages
+    // (errors, translator notes) pass through with a warning glyph.
+    private void SetStatusIndicator(string msg)
+    {
+        var (glyph, label, color) = msg switch
+        {
+            "Running" => ("●", T("Running"), Windows.UI.Color.FromArgb(255, 46, 160, 67)),
+            "Stopped" => ("○", T("Stopped"), Windows.UI.Color.FromArgb(255, 128, 128, 128)),
+            "Starting…" or "Stopping…" => ("◌", T(msg), Windows.UI.Color.FromArgb(255, 128, 128, 128)),
+            "Mic connecting…" or "Desktop connecting…"
+                or "Mic disconnected" or "Desktop disconnected"
+                => ("⚠", T("Reconnecting"), Windows.UI.Color.FromArgb(255, 210, 153, 34)),
+            _ => ("⚠", TranslateStatus(msg), Windows.UI.Color.FromArgb(255, 210, 153, 34)),
+        };
+        StatusText.Text = $"{glyph} {label}";
+        StatusText.Foreground = new SolidColorBrush(color);
+        ToolTipService.SetToolTip(StatusText, TranslateStatus(msg));
+    }
+
     private bool _recognizerComboFocused;
 
     // FORK: inline SenseVoice language note under the recognizer
@@ -714,7 +735,7 @@ public sealed partial class MainPage : Page
         AdvancedCopySelectedButton.Content = T("Advanced copy...");
         CancelSelectionButton.Content = T("Cancel");
         ToolTipService.SetToolTip(UpdateButton, T(_updateDownloaded ? "Restart to update" : "Download update"));
-        StatusText.Text = TranslateStatus(_lastStatus);
+        SetStatusIndicator(_lastStatus);
         if (_lastUpdateStatus.Length > 0)
             UpdateStatusText.Text = TranslateStatus(_lastUpdateStatus);
         MutedText.Text = _engine.IsMuted ? T("MUTED") : "";
@@ -1598,7 +1619,7 @@ public sealed partial class MainPage : Page
         if (!_engine.IsInitialized)
         {
             _lastStatus = "Starting…";
-            StatusText.Text = TranslateStatus(_lastStatus);
+            SetStatusIndicator(_lastStatus);
         }
         _engine.Initialized += () => DispatcherQueue.TryEnqueue(() =>
         {
@@ -1607,23 +1628,25 @@ public sealed partial class MainPage : Page
             if (_lastStatus == "Starting…")
             {
                 _lastStatus = "Stopped";
-                StatusText.Text = TranslateStatus(_lastStatus);
+                SetStatusIndicator(_lastStatus);
             }
         });
         _engine.InitializationFailed += msg => DispatcherQueue.TryEnqueue(() =>
         {
             _lastStatus = msg;
-            StatusText.Text = msg;
+            SetStatusIndicator(msg);
         });
         _engine.StatusChanged += msg => DispatcherQueue.TryEnqueue(() =>
         {
             _lastStatus = msg;
-            StatusText.Text = TranslateStatus(msg);
+            SetStatusIndicator(msg);
+            if (!_startStopBusy && _engine.IsInitialized)
+                StartStopButton.Content = _engine.IsRunning ? T("Stop") : T("Start");
         });
         BergamotTranslator.StatusChanged += msg => DispatcherQueue.TryEnqueue(() =>
         {
             _lastStatus = msg;
-            StatusText.Text = TranslateStatus(msg);
+            SetStatusIndicator(msg);
             RefreshTranslatorItems();
             RefreshAddonUi();
         });
@@ -1729,6 +1752,7 @@ public sealed partial class MainPage : Page
         _startStopBusyLabel = starting ? "Starting…" : "Stopping…";
         StartStopButton.IsEnabled = false;
         StartStopButton.Content = T(_startStopBusyLabel);
+        SetStatusIndicator(_startStopBusyLabel);
         try
         {
             await Task.Run(() => { if (starting) _engine.Start(); else _engine.Stop(); });
@@ -1738,6 +1762,7 @@ public sealed partial class MainPage : Page
             _startStopBusy = false;
             StartStopButton.IsEnabled = true;
             StartStopButton.Content = _engine.IsRunning ? T("Stop") : T("Start");
+            SetStatusIndicator(_engine.IsRunning ? "Running" : "Stopped");
         }
     }
 
