@@ -1,5 +1,5 @@
 // FORK (feed-overlay): simple self-updater for the portable distribution.
-// Compares a version.txt on the feed-overlay-latest release against the local
+// Compares a version.txt on the latest release against the local
 // one; on mismatch downloads KikuVRCTan-portable.zip, then applies it with a
 // batch script that copies the new files over after this process exits
 // (config.json is preserved). The user clicks "Restart to update" when ready.
@@ -16,7 +16,7 @@ public sealed class Updater
 {
     private static string ReleaseBase =>
         "https://github.com/MLG-SERBUR/KikuVRCTan/releases/download/"
-        + (AppConfig.ConfigObject.UseDevBuilds ? "dev" : "feed-overlay-latest");
+        + (AppConfig.ConfigObject.UseDevBuilds ? "dev" : "latest");
 
     // channel.txt ships in the zip ("master"/"dev"); dev builds
     // auto-start, auto-restart on update, and seed the overlay.
