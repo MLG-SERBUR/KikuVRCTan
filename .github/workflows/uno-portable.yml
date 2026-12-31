@@ -147,7 +147,10 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          $tag = if ($env:GITHUB_REF_NAME -eq "dev") { "dev" } else { "feed-overlay-latest" }
+          # Master dual-publishes: "latest" primary, "feed-overlay-latest"
+          # mirror so installed builds polling the old tag keep updating.
+          $tags = if ($env:GITHUB_REF_NAME -eq "dev") { @("dev") } else { @("latest", "feed-overlay-latest") }
+          foreach ($tag in $tags) {
           gh release view $tag 2>$null
           if ($LASTEXITCODE -ne 0) {
             if ($env:GITHUB_REF_NAME -eq "dev") {
@@ -157,7 +160,7 @@ jobs:
             } else {
               gh release create $tag `
                 --title "Download KikuVRCTan" `
-                --notes "1. Download [KikuVRCTan-portable.zip](https://github.com/MLG-SERBUR/KikuVRCTan/releases/download/feed-overlay-latest/KikuVRCTan-portable.zip).`n2. Extract it anywhere.`n3. Run KikuVRCTan.exe."
+                --notes "1. Download [KikuVRCTan-portable.zip](https://github.com/MLG-SERBUR/KikuVRCTan/releases/download/latest/KikuVRCTan-portable.zip).`n2. Extract it anywhere.`n3. Run KikuVRCTan.exe."
             }
           }
           $release = gh api "repos/MLG-SERBUR/KikuVRCTan/releases/tags/$tag" | ConvertFrom-Json
@@ -183,3 +186,4 @@ jobs:
           }
           if (-not $uploaded) { throw "Portable zip upload failed after 4 attempts" }
           gh release upload $tag version.txt KikuVRCTan-update.zip --clobber
+          }

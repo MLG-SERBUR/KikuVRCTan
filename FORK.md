@@ -384,7 +384,7 @@ is the record. If upstream revives, reassess then.
 No installer — KikuVRCTan is portable. The workflow publishes a
 self-contained, single-file win-x64 build (`PublishSingleFile`; the zip holds
 the two exes, `silero_vad.onnx`, the `Assets/flags/` pictures, and `version.txt`) as
-`KikuVRCTan-portable.zip`, attached to the `feed-overlay-latest` prerelease
+`KikuVRCTan-portable.zip`, attached to the `latest` release (mirrored to `feed-overlay-latest` for older installed builds)
 (and as a workflow artifact).
 
 Download, extract anywhere, run `KikuVRCTan.exe`. Everything
